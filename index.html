@@ -48,6 +48,7 @@ input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
 @keyframes pulse{50%{opacity:.25}}
 .chip.install{background:var(--accent);color:var(--accent-ink);border-color:transparent;font-weight:600}
 .chip.install svg{width:16px;height:16px}
+@media (max-width:430px){.chip.install span{display:none}.chip.install{padding:6px 10px}header.top .row{gap:8px}}
 .install-card{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .install-card .qr{width:132px;height:132px;background:#fff;border-radius:10px;padding:6px;flex:none}
 .install-card .txt{flex:1;min-width:200px}
@@ -59,7 +60,7 @@ input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
 /* ---------- App shell ---------- */
 header.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px}
 header.top .row{max-width:1000px;margin:0 auto;display:flex;align-items:center;gap:12px}
-header.top h1{font-size:22px;margin:0;flex:1}
+header.top h1{font-size:22px;margin:0;flex:1;white-space:nowrap;min-width:0}
 header.top h1 span{color:var(--accent)}
 main{max-width:1000px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom,0px) + var(--badge,0px))}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:calc(env(safe-area-inset-bottom,0px) + var(--badge,0px))}
@@ -179,7 +180,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 
 <header class="top"><div class="row">
   <h1>Story <span>Shelf</span></h1>
-  <button class="chip install hidden" id="installBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Install</button>
+  <button class="chip install hidden" id="installBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Install</span></button>
   <button class="chip" id="syncChip" data-go="settings"><i></i><span>…</span></button>
   <button class="icon-btn" id="themeBtn" aria-label="Switch light or dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
 </div></header>
@@ -288,7 +289,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 <dialog id="dlg"><form method="dialog">
   <h3 id="dlgTitle"></h3>
   <div id="dlgBody"></div>
-  <div class="acts"><button class="btn ghost" value="cancel">Cancel</button><button class="btn" value="ok" id="dlgOk">OK</button></div>
+  <div class="acts"><button class="btn ghost" value="cancel" id="dlgCancel">Cancel</button><button class="btn" value="ok" id="dlgOk">OK</button></div>
 </form></dialog>
 <div id="toast" role="status"></div>
 
@@ -358,8 +359,9 @@ let toastT; function toast(msg){ const t = $("#toast"); t.textContent = msg; t.c
 const urls = new Map();
 function coverURL(s){ if (!s.cover) return null; let u = urls.get(s.id); if (!u || u.blob !== s.cover) { if (u) URL.revokeObjectURL(u.url); u = { blob: s.cover, url: URL.createObjectURL(s.cover) }; urls.set(s.id, u); } return u.url; }
 function coverHTML(s, cls = ""){ const u = coverURL(s); return u ? `<img class="${cls}" src="${u}" alt="" loading="lazy">` : `<div class="ph ${cls}">${esc(s.title)}</div>`; }
-function ask(title, bodyHTML, okText = "OK"){
+function ask(title, bodyHTML, okText = "OK", infoOnly = false){
   const d = $("#dlg"); $("#dlgTitle").textContent = title; $("#dlgBody").innerHTML = bodyHTML; $("#dlgOk").textContent = okText;
+  $("#dlgCancel").classList.toggle("hidden", infoOnly);
   d.showModal(); const f = d.querySelector("input,textarea"); if (f) { f.focus(); f.select?.(); }
   return new Promise(res => d.addEventListener("close", () => res(d.returnValue === "ok" ? (f ? f.value : true) : null), { once: true }));
 }
@@ -1004,7 +1006,7 @@ function installHelp(){
 }
 async function install(){
   if (installPrompt) { installPrompt.prompt(); await installPrompt.userChoice.catch(() => {}); installPrompt = null; renderInstall(); return; }
-  await ask("Install Story Shelf", installHelp(), "Got it");
+  await ask("Install Story Shelf", installHelp(), "Got it", true);
 }
 function renderInstall(){
   const standalone = isStandalone();
@@ -1021,7 +1023,7 @@ function renderInstall(){
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="copyLink">Copy link</button>${navigator.share ? '<button class="btn ghost" id="shareLink">Share link</button>' : ""}</div></div>
     </div>`;
   $("#installNow")?.addEventListener("click", install);
-  $("#copyLink").onclick = async () => { try { await navigator.clipboard.writeText(INSTALL_URL); toast("Link copied"); } catch { await ask("Install link", `<input type="text" readonly value="${INSTALL_URL}">`, "Done"); } };
+  $("#copyLink").onclick = async () => { try { await navigator.clipboard.writeText(INSTALL_URL); toast("Link copied"); } catch { await ask("Install link", `<input type="text" readonly value="${INSTALL_URL}">`, "Done", true); } };
   $("#shareLink")?.addEventListener("click", () => navigator.share({ title: "Story Shelf", text: "Read PDF stories like a book", url: INSTALL_URL }).catch(() => {}));
 }
 $("#installBtn").onclick = install;
