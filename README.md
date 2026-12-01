@@ -11,11 +11,11 @@ It is a single page (`index.html`) with no build step. PDFs are drawn with [PDF.
 
 ## Setup
 
-Publish this folder on any static host (it is on Netlify). It must be served over HTTPS. There is nothing else to set up: no database and no login.
+It is published with GitHub Pages at **https://huxsiraj-gif.github.io/story-shelf/** (Settings → Pages → Deploy from a branch → `main`, `/ (root)`); every push to `main` updates the site. Any static host works, as long as it serves HTTPS. There is nothing else to set up: no database and no login.
 
 ## Android app (APK)
 
-`android/` holds a small Android app with Dhivehi Vaahaka packed inside it: the build copies the web app into the APK, and the app shows it full screen from its own private address. It needs no network, works fully offline, and shows nothing added by a web host (such as Netlify's badge). It has its own icon, a PDF picker and the Back button working inside the app. Because the app carries its own copy, **rebuild the APK after changing the web app** (and raise `versionCode`). The built file is published at `/dhivehi-vaahaka.apk` on the site.
+`android/` holds a small Android app with Dhivehi Vaahaka packed inside it: the build copies the web app into the APK, and the app shows it full screen from its own private address. It needs no network, works fully offline, and shows nothing added by a web host (such as Netlify's badge). It has its own icon, a PDF picker and the Back button working inside the app. Because the app carries its own copy, **rebuild the APK after changing the web app** (and raise `versionCode`). The built file is published at https://huxsiraj-gif.github.io/story-shelf/dhivehi-vaahaka.apk.
 
 To build it (no Gradle or Android Studio needed):
 
