@@ -1,13 +1,13 @@
 {
-  "name": "Story Shelf",
-  "short_name": "Stories",
-  "description": "Read your PDF stories like a book, with bookmarks and a reading log",
+  "name": "Dhivehi Vaahaka",
+  "short_name": "Vaahaka",
+  "description": "Read your PDF stories like a book, with bookmarks and a reading log. Dedicated to Saudhiyya Ali.",
   "start_url": "./",
   "scope": "./",
   "id": "./",
   "display": "standalone",
-  "background_color": "#f4ede1",
-  "theme_color": "#7a3e1d",
+  "background_color": "#0f5c6b",
+  "theme_color": "#f4ede1",
   "icons": [
     {
       "src": "icon-192.png",

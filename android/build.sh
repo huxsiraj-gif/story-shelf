@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds story-shelf.apk without Gradle, using the Android tools from Ubuntu's packages:
+# Builds dhivehi-vaahaka.apk without Gradle, using the Android tools from Ubuntu's packages:
 #   sudo apt-get install android-sdk-platform-23 android-sdk-build-tools apksigner zipalign
 # Signing key: KEYSTORE=/path/story-shelf.keystore KEYSTORE_PASS=... ./build.sh
 # Keep the same keystore for every update: Android only installs an update signed with the same key.
@@ -17,6 +17,6 @@ javac -nowarn -Xlint:-options -source 8 -target 8 -bootclasspath "$JAR" -d build
 aapt package -f -M AndroidManifest.xml -S res -I "$JAR" -F build/unaligned.apk
 (cd build && aapt add unaligned.apk classes.dex >/dev/null)
 zipalign -f -p 4 build/unaligned.apk build/aligned.apk
-apksigner sign --ks "$KEYSTORE" --ks-pass env:KEYSTORE_PASS --out story-shelf.apk build/aligned.apk
-apksigner verify --print-certs story-shelf.apk | head -3
-echo "Built $(pwd)/story-shelf.apk"
+apksigner sign --ks "$KEYSTORE" --ks-pass env:KEYSTORE_PASS --out dhivehi-vaahaka.apk build/aligned.apk
+apksigner verify --print-certs dhivehi-vaahaka.apk | head -3
+echo "Built $(pwd)/dhivehi-vaahaka.apk"

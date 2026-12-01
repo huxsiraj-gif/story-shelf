@@ -1,4 +1,9 @@
-# Story Shelf
+# Dhivehi Vaahaka (ދިވެހި ވާހަކަ)
+
+![Dhivehi Vaahaka](brand/logo-full.png)
+
+*Dedicated to my loving wife, Saudhiyya Ali.*
+
 
 Read your PDF stories like a book. Upload PDFs on the Settings page, pick one from the shelf, and turn the pages. You can bookmark pages (with notes) and see a log of everything you have read. Everything is kept on the device (in the browser's storage), so it works offline and nothing is sent anywhere. Stories are not shared between devices.
 
@@ -10,14 +15,14 @@ Publish this folder on any static host (it is on Netlify). It must be served ove
 
 ## Android app (APK)
 
-`android/` holds a small Android app that opens Story Shelf full screen, with its own icon, a PDF picker and the Back button working inside the app. The web app lives on the website, so the Android app picks up every website update by itself. The built file is published at `/story-shelf.apk` on the site.
+`android/` holds a small Android app that opens Story Shelf full screen, with its own icon, a PDF picker and the Back button working inside the app. The web app lives on the website, so the Android app picks up every website update by itself. The built file is published at `/dhivehi-vaahaka.apk` on the site.
 
 To build it (no Gradle or Android Studio needed):
 
 ```bash
 sudo apt-get install android-sdk-platform-23 android-sdk-build-tools apksigner zipalign
 KEYSTORE=/path/story-shelf.keystore KEYSTORE_PASS=... android/build.sh
-cp android/story-shelf.apk .
+cp android/dhivehi-vaahaka.apk .
 ```
 
 **Keep the keystore and its password safe and private** (never commit them). Android only installs an update that is signed with the same key, so a lost key means users must uninstall and reinstall. When you change the Android code, raise `versionCode` in `android/AndroidManifest.xml`.
@@ -28,5 +33,7 @@ cp android/story-shelf.apk .
 | --- | --- |
 | `index.html` | The whole app |
 | `sw.js` | Offline support |
-| `manifest.webmanifest`, `icon.svg` | Lets you install it as an app |
+| `manifest.webmanifest`, `icon*.png`, `icon.svg` | Lets you install it as an app |
+| `brand/` | The logo (`icon.svg`) and the full logo with the names and dedication |
+| `fonts/` | Noto Sans Thaana (SIL Open Font License) for the Dhivehi text |
 | `lib/` | PDF.js |

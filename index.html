@@ -3,18 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#7a3e1d">
+<meta name="theme-color" content="#f4ede1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17120e" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Dhivehi Vaahaka: read your PDF stories like a book, with bookmarks and a reading log. Dedicated to Saudhiyya Ali.">
+<meta property="og:title" content="Dhivehi Vaahaka">
+<meta property="og:description" content="Read stories like a book. Dedicated with love to Saudhiyya Ali.">
+<meta property="og:image" content="https://story-shelf-pmgf.netlify.app/brand/logo-full.png">
+<meta property="og:type" content="website">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Stories">
+<meta name="apple-mobile-web-app-title" content="Vaahaka">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<title>Story Shelf</title>
+<title>Dhivehi Vaahaka</title>
 <style>
+@font-face{font-family:"Thaana";src:url(fonts/NotoSansThaana-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Thaana";src:url(fonts/NotoSansThaana-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
 :root{
+  --brand:#0b4652;--heart:#d94a3a;
   --bg:#f4ede1;--paper:#fffaf1;--card:#fffdf8;--ink:#2b1d12;--mute:#7b6656;--line:rgba(43,29,18,.12);
   --accent:#a3501f;--accent-ink:#fff;--chip:rgba(163,80,31,.10);--shadow:0 6px 18px rgba(60,35,15,.14);
   --desk:#5b3a24;--desk2:#3d2616;--ribbon:#c0392b;
@@ -23,15 +32,17 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){
   --bg:#17120e;--paper:#efe6d6;--card:#231b15;--ink:#f1e6d8;--mute:#b7a391;--line:rgba(241,230,216,.12);
   --accent:#e08a4f;--accent-ink:#1a120c;--chip:rgba(224,138,79,.14);--shadow:0 6px 18px rgba(0,0,0,.4);
-  --desk:#1e1712;--desk2:#0f0b08;color-scheme:dark}}
+  --desk:#1e1712;--desk2:#0f0b08;--brand:#8fd8d2;color-scheme:dark}}
 :root[data-theme=dark]{
   --bg:#17120e;--paper:#efe6d6;--card:#231b15;--ink:#f1e6d8;--mute:#b7a391;--line:rgba(241,230,216,.12);
   --accent:#e08a4f;--accent-ink:#1a120c;--chip:rgba(224,138,79,.14);--shadow:0 6px 18px rgba(0,0,0,.4);
-  --desk:#1e1712;--desk2:#0f0b08;color-scheme:dark}
+  --desk:#1e1712;--desk2:#0f0b08;--brand:#8fd8d2;color-scheme:dark}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden}
-h1,h2,h3,.serif{font-family:Georgia,"Iowan Old Style","Palatino Linotype",serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif,"Thaana";overflow-x:hidden}
+h1,h2,h3,.serif{font-family:Georgia,"Iowan Old Style","Palatino Linotype",serif,"Thaana"}
+.dv{font-family:"Thaana",sans-serif;direction:rtl}
+.book h3,.continue h3,.item b,#rTitle{unicode-bidi:plaintext}
 button{font:inherit;color:inherit;cursor:pointer}
 .btn{border:0;border-radius:10px;padding:10px 16px;min-height:44px;background:var(--accent);color:var(--accent-ink);font-weight:600}
 .btn.ghost{background:var(--chip);color:var(--accent)}
@@ -56,8 +67,28 @@ input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
 /* ---------- App shell ---------- */
 header.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px}
 header.top .row{max-width:1000px;margin:0 auto;display:flex;align-items:center;gap:12px}
-header.top h1{font-size:22px;margin:0;flex:1;white-space:nowrap;min-width:0}
+header.top .brand{flex:1;min-width:0;display:flex;align-items:center;gap:10px}
+header.top .brand img{width:38px;height:38px;border-radius:10px;flex:none;box-shadow:0 2px 6px rgba(8,47,58,.3)}
+header.top h1{font-size:21px;line-height:1.05;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--brand)}
 header.top h1 span{color:var(--accent)}
+header.top .brand small{display:block;font-size:12px;line-height:1.3;color:var(--accent);font-weight:700}
+.dedication{text-align:center;margin:36px 0 4px;color:var(--mute);font:italic 14px/1.5 Georgia,serif}
+.dedication b,.about p b,#splash p b{white-space:nowrap}
+.dedication b{font-style:normal;color:var(--heart)}
+.about{display:flex;gap:16px;align-items:center}
+.about img{width:72px;height:72px;border-radius:18px;flex:none;box-shadow:0 4px 12px rgba(8,47,58,.3)}
+.about h3{margin:0;font-size:20px;color:var(--brand)}
+.about .dv{font-size:18px;color:var(--accent);font-weight:700;text-align:left;margin:2px 0 6px}
+.about p{margin:0;font:italic 14px/1.45 Georgia,serif;color:var(--mute)}
+.about p b{font-style:normal;color:var(--heart)}
+#splash{position:fixed;inset:0;z-index:100;display:grid;place-items:center;text-align:center;padding:24px;background:linear-gradient(160deg,#fbf6ec,#efe2cc);transition:opacity .5s}
+#splash.out{opacity:0;pointer-events:none}
+#splash img{width:132px;height:132px;border-radius:30px;box-shadow:0 14px 34px rgba(8,47,58,.35);animation:rise .7s ease-out}
+#splash h2{font:700 30px/1.1 Georgia,serif;color:#0b4652;margin:22px 0 4px}
+#splash .dv{font-size:24px;font-weight:700;color:#c2452f;text-align:center}
+#splash p{font:italic 16px/1.5 Georgia,serif;color:#7b6656;margin:22px 0 0}
+#splash p b{font-style:normal;color:#c2452f}
+@keyframes rise{from{transform:translateY(14px) scale(.94);opacity:0}to{transform:none;opacity:1}}
 main{max-width:1000px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom,0px) + var(--badge,0px))}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:calc(env(safe-area-inset-bottom,0px) + var(--badge,0px))}
 nav.tabs button{flex:1;max-width:160px;border:0;background:transparent;padding:8px 4px 10px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--mute)}
@@ -173,9 +204,13 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 </style>
 </head>
 <body>
+<div id="splash" role="dialog" aria-label="Dhivehi Vaahaka">
+  <div><img src="icon.svg" alt=""><h2>Dhivehi Vaahaka</h2><div class="dv">ދިވެހި ވާހަކަ</div>
+  <p>Dedicated to my loving wife,<br><b>Saudhiyya Ali ♥</b></p></div>
+</div>
 
 <header class="top"><div class="row">
-  <h1>Story <span>Shelf</span></h1>
+  <div class="brand"><img src="icon.svg" alt=""><div style="min-width:0"><h1>Dhivehi <span>Vaahaka</span></h1><small class="dv">ދިވެހި ވާހަކަ</small></div></div>
   <button class="chip install hidden" id="installBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Install</span></button>
   <button class="icon-btn" id="themeBtn" aria-label="Switch light or dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
 </div></header>
@@ -194,6 +229,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
       <p>Add PDF stories from the Settings page.</p>
       <button class="btn" data-go="settings">Add stories</button>
     </div>
+    <p class="dedication">Dedicated to my loving wife, <b>Saudhiyya Ali ♥</b></p>
   </section>
 
   <!-- Bookmarks -->
@@ -243,6 +279,13 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
       </div>
       <p style="margin:12px 0 0;font-size:13px;color:var(--mute)">Stories, bookmarks and the reading log are kept on this device, so everything works offline. They are not shared with your other devices, and clearing this browser&#39;s data or uninstalling the app removes them.</p>
     </div>
+
+    <div class="section-title">About</div>
+    <div class="card about">
+      <img src="icon.svg" alt="">
+      <div><h3 class="serif">Dhivehi Vaahaka</h3><div class="dv">ދިވެހި ވާހަކަ</div>
+      <p>Dedicated to my loving wife, <b>Saudhiyya Ali ♥</b></p></div>
+    </div>
   </section>
 </main>
 
@@ -289,7 +332,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 import * as pdfjs from "./lib/pdf.min.mjs";
 pdfjs.GlobalWorkerOptions.workerSrc = new URL("./lib/pdf.worker.min.mjs", location.href).href;
 
-/* Story Shelf keeps everything on this device (IndexedDB): the PDFs, covers,
+/* Dhivehi Vaahaka keeps everything on this device (IndexedDB): the PDFs, covers,
    bookmarks and reading log. Nothing is sent anywhere. */
 const uuid = () => crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
 
@@ -729,24 +772,24 @@ const isAndroid = /android/i.test(navigator.userAgent);
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const SHARE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg>';
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); installPrompt = e; renderInstall(); });
-addEventListener("appinstalled", () => { installPrompt = null; toast("Story Shelf is installed. Open it from your home screen."); renderInstall(); });
+addEventListener("appinstalled", () => { installPrompt = null; toast("Dhivehi Vaahaka is installed. Open it from your home screen."); renderInstall(); });
 function installHelp(){
   return isIOS
-    ? `<ol class="steps"><li>Tap the <b>Share</b> button ${SHARE_ICON} in Safari's toolbar.</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>. Story Shelf appears on your home screen.</li></ol>`
-    : `<ol class="steps"><li>Open your browser's menu (<b>⋮</b> or <b>…</b>).</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li><li>Confirm. Story Shelf appears with your other apps.</li></ol>`;
+    ? `<ol class="steps"><li>Tap the <b>Share</b> button ${SHARE_ICON} in Safari's toolbar.</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>. Dhivehi Vaahaka appears on your home screen.</li></ol>`
+    : `<ol class="steps"><li>Open your browser's menu (<b>⋮</b> or <b>…</b>).</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li><li>Confirm. Dhivehi Vaahaka appears with your other apps.</li></ol>`;
 }
 async function install(){
   if (installPrompt) { installPrompt.prompt(); await installPrompt.userChoice.catch(() => {}); installPrompt = null; renderInstall(); return; }
-  await ask("Install Story Shelf", installHelp(), "Got it", true);
+  await ask("Install Dhivehi Vaahaka", installHelp(), "Got it", true);
 }
 function renderInstall(){
   const standalone = isStandalone();
   $("#installBtn").classList.toggle("hidden", standalone || !(installPrompt || isIOS));
   const box = $("#installCard"); if (!box) return;
-  const here = standalone ? `<p style="margin:0 0 6px"><b>✓ Installed.</b> You are using the Story Shelf app.</p>`
-    : `<p style="margin:0 0 10px">Put Story Shelf on your home screen so it opens like any other app, full screen and offline too.</p>
+  const here = standalone ? `<p style="margin:0 0 6px"><b>✓ Installed.</b> You are using the Dhivehi Vaahaka app.</p>`
+    : `<p style="margin:0 0 10px">Put Dhivehi Vaahaka on your home screen so it opens like any other app, full screen and offline too.</p>
        ${installPrompt ? `<button class="btn" id="installNow">Install on this device</button>` : installHelp()}
-       ${isAndroid ? `<p style="margin:12px 0 0;font-size:14px">Prefer an app file? <a href="story-shelf.apk" download>Download the Android app (APK)</a></p>` : ""}`;
+       ${isAndroid ? `<p style="margin:12px 0 0;font-size:14px">Prefer an app file? <a href="dhivehi-vaahaka.apk" download>Download the Android app (APK)</a></p>` : ""}`;
   box.innerHTML = `${here}
     <div class="install-card" style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
       <img class="qr" src="install-qr.svg" alt="QR code for the install link">
@@ -756,7 +799,7 @@ function renderInstall(){
     </div>`;
   $("#installNow")?.addEventListener("click", install);
   $("#copyLink").onclick = async () => { try { await navigator.clipboard.writeText(INSTALL_URL); toast("Link copied"); } catch { await ask("Install link", `<input type="text" readonly value="${INSTALL_URL}">`, "Done", true); } };
-  $("#shareLink")?.addEventListener("click", () => navigator.share({ title: "Story Shelf", text: "Read PDF stories like a book", url: INSTALL_URL }).catch(() => {}));
+  $("#shareLink")?.addEventListener("click", () => navigator.share({ title: "Dhivehi Vaahaka", text: "Dhivehi Vaahaka: read stories like a book", url: INSTALL_URL }).catch(() => {}));
 }
 $("#installBtn").onclick = install;
 
@@ -779,6 +822,13 @@ function fitBadge(){
 new MutationObserver(fitBadge).observe(document.body, { childList: true });
 addEventListener("resize", fitBadge);
 setTimeout(fitBadge, 1500);
+
+/* ================= Opening screen ================= */
+{
+  const sp = $("#splash"), hide = () => { sp.classList.add("out"); setTimeout(() => sp.remove(), 600); };
+  sp.addEventListener("click", hide);
+  setTimeout(hide, 1800);
+}
 
 /* ================= Start ================= */
 go("library");

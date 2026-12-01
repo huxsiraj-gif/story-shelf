@@ -16,7 +16,8 @@ import android.webkit.WebViewClient;
 import android.widget.Toast;
 
 /**
- * Story Shelf for Android: a full-screen window onto the Story Shelf web app.
+ * Dhivehi Vaahaka for Android: a full-screen window onto the Dhivehi Vaahaka web app.
+ * (The package name stays com.storyshelf.reader so installed copies can update.)
  * The app itself lives on the website, so it updates whenever the site does;
  * stories opened once stay readable offline (the web app keeps them on the phone).
  */

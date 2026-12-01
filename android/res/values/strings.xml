@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Story Shelf</string>
+    <string name="app_name">Dhivehi Vaahaka</string>
     <string name="choose_pdf">Choose PDF stories</string>
-    <string name="offline">No connection. Connect to the internet once to open Story Shelf.</string>
+    <string name="offline">No connection. Connect to the internet once to open Dhivehi Vaahaka.</string>
 </resources>
