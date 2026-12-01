@@ -1,0 +1,9 @@
+# Plain static site: no build step, publish this folder as it is.
+[build]
+  publish = "."
+
+# Always fetch a fresh service worker so app updates reach phones quickly.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
