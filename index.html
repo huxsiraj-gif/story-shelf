@@ -994,7 +994,9 @@ $("#drawerList").addEventListener("click", e => {
 /* ================= Install as an app ================= */
 const INSTALL_URL = "https://story-shelf-pmgf.netlify.app/?install";
 let installPrompt = null;
-const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const inAndroidApp = / StoryShelfApp\//.test(navigator.userAgent);
+const isStandalone = () => inAndroidApp || matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isAndroid = /android/i.test(navigator.userAgent);
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const SHARE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg>';
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); installPrompt = e; renderInstall(); });
@@ -1014,7 +1016,8 @@ function renderInstall(){
   const box = $("#installCard"); if (!box) return;
   const here = standalone ? `<p style="margin:0 0 6px"><b>✓ Installed.</b> You are using the Story Shelf app.</p>`
     : `<p style="margin:0 0 10px">Put Story Shelf on your home screen so it opens like any other app, full screen and offline too.</p>
-       ${installPrompt ? `<button class="btn" id="installNow">Install on this device</button>` : installHelp()}`;
+       ${installPrompt ? `<button class="btn" id="installNow">Install on this device</button>` : installHelp()}
+       ${isAndroid ? `<p style="margin:12px 0 0;font-size:14px">Prefer an app file? <a href="story-shelf.apk" download>Download the Android app (APK)</a></p>` : ""}`;
   box.innerHTML = `${here}
     <div class="install-card" style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
       <img class="qr" src="install-qr.svg" alt="QR code for the install link">

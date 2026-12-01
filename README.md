@@ -11,6 +11,20 @@ It is a single page (`index.html`) with no build step. PDFs are drawn with [PDF.
 3. **Publish** this folder on any static host (for example GitHub Pages or Netlify). It must be served over HTTPS.
 4. Open the app, go to **Settings → Account & sync**, and enter the project URL, the publishable (anon) key (**Project Settings → API Keys**), your email and your password.
 
+## Android app (APK)
+
+`android/` holds a small Android app that opens Story Shelf full screen, with its own icon, a PDF picker and the Back button working inside the app. The web app lives on the website, so the Android app picks up every website update by itself. The built file is published at `/story-shelf.apk` on the site.
+
+To build it (no Gradle or Android Studio needed):
+
+```bash
+sudo apt-get install android-sdk-platform-23 android-sdk-build-tools apksigner zipalign
+KEYSTORE=/path/story-shelf.keystore KEYSTORE_PASS=... android/build.sh
+cp android/story-shelf.apk .
+```
+
+**Keep the keystore and its password safe and private** (never commit them). Android only installs an update that is signed with the same key, so a lost key means users must uninstall and reinstall. When you change the Android code, raise `versionCode` in `android/AndroidManifest.xml`.
+
 ## Files
 
 | File | What it is |
