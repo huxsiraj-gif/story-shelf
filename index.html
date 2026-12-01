@@ -6,7 +6,12 @@
 <meta name="theme-color" content="#7a3e1d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Stories">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Story Shelf</title>
 <style>
 :root{
@@ -41,6 +46,13 @@ input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .chip i{width:8px;height:8px;border-radius:50%;background:var(--mute);flex:none}
 .chip.ok i{background:#3a9d5d}.chip.busy i{background:var(--accent);animation:pulse 1s infinite}.chip.warn i{background:#d08a1f}.chip.bad i{background:#c0392b}
 @keyframes pulse{50%{opacity:.25}}
+.chip.install{background:var(--accent);color:var(--accent-ink);border-color:transparent;font-weight:600}
+.chip.install svg{width:16px;height:16px}
+.install-card{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.install-card .qr{width:132px;height:132px;background:#fff;border-radius:10px;padding:6px;flex:none}
+.install-card .txt{flex:1;min-width:200px}
+.steps{margin:6px 0 0;padding-left:20px}.steps li{margin:6px 0}
+.steps svg{width:18px;height:18px;vertical-align:-3px}
 .field label{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px}
 .banner{display:block;width:100%;text-align:left;border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);background:var(--chip);color:var(--ink);border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:14px}
 
@@ -167,6 +179,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 
 <header class="top"><div class="row">
   <h1>Story <span>Shelf</span></h1>
+  <button class="chip install hidden" id="installBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Install</button>
   <button class="chip" id="syncChip" data-go="settings"><i></i><span>…</span></button>
   <button class="icon-btn" id="themeBtn" aria-label="Switch light or dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
 </div></header>
@@ -204,6 +217,9 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
   <section id="v-settings" class="hidden">
     <div class="section-title" style="margin-top:4px">Account &amp; sync</div>
     <div class="card" id="acct"></div>
+
+    <div class="section-title">Install the app</div>
+    <div class="card" id="installCard"></div>
 
     <div class="section-title">Add stories</div>
     <label class="drop" id="drop">
@@ -549,7 +565,7 @@ function go(v){
   document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("on", b.dataset.go === v));
   scrollTo(0, 0);
   RENDER[v]();
-  if (v === "settings") renderAccount();
+  if (v === "settings") { renderAccount(); renderInstall(); }
 }
 let rrT; function rerender(){ clearTimeout(rrT); rrT = setTimeout(() => RENDER[view](), 100); }
 document.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
@@ -973,6 +989,43 @@ $("#drawerList").addEventListener("click", e => {
   if (j && !e.target.closest("button")) { $("#drawer").classList.remove("open"); jump(+j.dataset.jump); }
 });
 
+/* ================= Install as an app ================= */
+const INSTALL_URL = "https://story-shelf-pmgf.netlify.app/?install";
+let installPrompt = null;
+const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const SHARE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg>';
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installPrompt = e; renderInstall(); });
+addEventListener("appinstalled", () => { installPrompt = null; toast("Story Shelf is installed. Open it from your home screen."); renderInstall(); });
+function installHelp(){
+  return isIOS
+    ? `<ol class="steps"><li>Tap the <b>Share</b> button ${SHARE_ICON} in Safari's toolbar.</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>. Story Shelf appears on your home screen.</li></ol>`
+    : `<ol class="steps"><li>Open your browser's menu (<b>⋮</b> or <b>…</b>).</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li><li>Confirm. Story Shelf appears with your other apps.</li></ol>`;
+}
+async function install(){
+  if (installPrompt) { installPrompt.prompt(); await installPrompt.userChoice.catch(() => {}); installPrompt = null; renderInstall(); return; }
+  await ask("Install Story Shelf", installHelp(), "Got it");
+}
+function renderInstall(){
+  const standalone = isStandalone();
+  $("#installBtn").classList.toggle("hidden", standalone || !(installPrompt || isIOS));
+  const box = $("#installCard"); if (!box) return;
+  const here = standalone ? `<p style="margin:0 0 6px"><b>✓ Installed.</b> You are using the Story Shelf app.</p>`
+    : `<p style="margin:0 0 10px">Put Story Shelf on your home screen so it opens like any other app, full screen and offline too.</p>
+       ${installPrompt ? `<button class="btn" id="installNow">Install on this device</button>` : installHelp()}`;
+  box.innerHTML = `${here}
+    <div class="install-card" style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
+      <img class="qr" src="install-qr.svg" alt="QR code for the install link">
+      <div class="txt"><b>Install on another phone or tablet</b>
+        <p style="margin:4px 0 10px;font-size:14px;color:var(--mute)">Scan this code with the phone's camera, or send it the link.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="copyLink">Copy link</button>${navigator.share ? '<button class="btn ghost" id="shareLink">Share link</button>' : ""}</div></div>
+    </div>`;
+  $("#installNow")?.addEventListener("click", install);
+  $("#copyLink").onclick = async () => { try { await navigator.clipboard.writeText(INSTALL_URL); toast("Link copied"); } catch { await ask("Install link", `<input type="text" readonly value="${INSTALL_URL}">`, "Done"); } };
+  $("#shareLink")?.addEventListener("click", () => navigator.share({ title: "Story Shelf", text: "Read PDF stories like a book", url: INSTALL_URL }).catch(() => {}));
+}
+$("#installBtn").onclick = install;
+
 /* ================= Room for the host's badge ================= */
 // Netlify's free plan pins a "Powered by Netlify" badge to the bottom-right corner, and it cannot be
 // turned off. When it overlaps the bottom bars, lift them above it so no button sits underneath.
@@ -995,6 +1048,12 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Start ================= */
 go("library");
+renderInstall();
+// Opened from the install link or QR code: show how to install (once the browser has had a moment to offer its prompt).
+if (new URLSearchParams(location.search).has("install")) {
+  history.replaceState(null, "", location.pathname);
+  if (!isStandalone()) setTimeout(() => { if (!installPrompt || isIOS) go("settings"); install(); }, 1200);
+}
 setStatus();
 sync();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
