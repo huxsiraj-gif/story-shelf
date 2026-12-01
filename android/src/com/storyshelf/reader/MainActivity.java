@@ -10,20 +10,28 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
+
 /**
- * Dhivehi Vaahaka for Android: a full-screen window onto the Dhivehi Vaahaka web app.
+ * Dhivehi Vaahaka for Android.
+ * The web app is packed inside the APK (assets/www) and served to the WebView from a private
+ * https address, so it opens without any network, fully offline, with nothing added by a host.
  * (The package name stays com.storyshelf.reader so installed copies can update.)
- * The app itself lives on the website, so it updates whenever the site does;
- * stories opened once stay readable offline (the web app keeps them on the phone).
  */
 public class MainActivity extends Activity {
-    private static final String HOST = "story-shelf-pmgf.netlify.app";
-    private static final String START_URL = "https://" + HOST + "/";
+    // Reserved by Android for serving an app's own assets to its WebView; never reaches the network.
+    private static final String HOST = "appassets.androidplatform.net";
+    private static final String START_URL = "https://" + HOST + "/index.html";
     private static final int PICK_PDF = 1;
 
     private WebView web;
@@ -61,6 +69,13 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+                Uri u = req.getUrl();
+                if (!HOST.equals(u.getHost())) return null;
+                return asset(u.getPath());
+            }
+
+            @Override
             public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
                 if (req.isForMainFrame()) {
                     Toast.makeText(MainActivity.this, R.string.offline, Toast.LENGTH_LONG).show();
@@ -89,6 +104,38 @@ public class MainActivity extends Activity {
 
         if (saved != null) web.restoreState(saved);
         else web.loadUrl(START_URL);
+    }
+
+    /** Serves a file from assets/www for the app's private address. */
+    private WebResourceResponse asset(String path) {
+        if (path == null || path.isEmpty() || path.equals("/")) path = "/index.html";
+        Map<String, String> headers = new HashMap<String, String>();
+        headers.put("Cache-Control", "no-cache");
+        if (path.contains("..")) return notFound(headers);
+        try {
+            InputStream in = getAssets().open("www" + path);
+            String type = mime(path);
+            String charset = type.startsWith("text/") || type.endsWith("json") ? "utf-8" : null;
+            return new WebResourceResponse(type, charset, 200, "OK", headers, in);
+        } catch (IOException e) {
+            return notFound(headers);
+        }
+    }
+
+    private static WebResourceResponse notFound(Map<String, String> headers) {
+        return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", headers, new ByteArrayInputStream(new byte[0]));
+    }
+
+    private static String mime(String path) {
+        String p = path.toLowerCase();
+        if (p.endsWith(".html")) return "text/html";
+        if (p.endsWith(".mjs") || p.endsWith(".js")) return "text/javascript";
+        if (p.endsWith(".css")) return "text/css";
+        if (p.endsWith(".svg")) return "image/svg+xml";
+        if (p.endsWith(".png")) return "image/png";
+        if (p.endsWith(".woff2")) return "font/woff2";
+        if (p.endsWith(".webmanifest") || p.endsWith(".json")) return "application/json";
+        return "application/octet-stream";
     }
 
     @Override

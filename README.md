@@ -15,7 +15,7 @@ Publish this folder on any static host (it is on Netlify). It must be served ove
 
 ## Android app (APK)
 
-`android/` holds a small Android app that opens Story Shelf full screen, with its own icon, a PDF picker and the Back button working inside the app. The web app lives on the website, so the Android app picks up every website update by itself. The built file is published at `/dhivehi-vaahaka.apk` on the site.
+`android/` holds a small Android app with Dhivehi Vaahaka packed inside it: the build copies the web app into the APK, and the app shows it full screen from its own private address. It needs no network, works fully offline, and shows nothing added by a web host (such as Netlify's badge). It has its own icon, a PDF picker and the Back button working inside the app. Because the app carries its own copy, **rebuild the APK after changing the web app** (and raise `versionCode`). The built file is published at `/dhivehi-vaahaka.apk` on the site.
 
 To build it (no Gradle or Android Studio needed):
 

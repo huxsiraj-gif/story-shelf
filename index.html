@@ -841,7 +841,8 @@ if (new URLSearchParams(location.search).has("install")) {
 // Tidy up what the earlier sync version left behind (login details and its upload queue).
 try { ["sb", "cfg", "lastSync"].forEach(k => localStorage.removeItem("ss-" + k)); } catch {}
 clear("queue").catch(() => {});
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+// The Android app carries its own files, so only the website needs the offline service worker.
+if ("serviceWorker" in navigator && !inAndroidApp) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
 </html>

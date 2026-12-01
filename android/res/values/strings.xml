@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">Dhivehi Vaahaka</string>
     <string name="choose_pdf">Choose PDF stories</string>
-    <string name="offline">No connection. Connect to the internet once to open Dhivehi Vaahaka.</string>
+    <string name="offline">Dhivehi Vaahaka could not open. Please reinstall the app.</string>
 </resources>
