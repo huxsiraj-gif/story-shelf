@@ -129,6 +129,14 @@ nav.tabs button.on{color:var(--accent);font-weight:600}
 .item .body q{display:block;font-size:13px;font-style:italic;margin-top:2px;quotes:"“" "”"}
 .item.click{cursor:pointer}
 .item.click:hover{border-color:var(--accent)}
+#rdlg h3{margin:0 0 6px}
+.rd-help{margin:0 0 12px;font-size:14px;color:var(--mute)}
+#rdWord{font-family:"Thaana",sans-serif;font-size:24px;text-align:right;min-height:56px}
+.rd-phon{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;font-size:13px;color:var(--mute)}
+.rd-phon input{margin-top:2px;accent-color:var(--accent)}
+#rdRecent{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px;direction:rtl}
+#rdRecent .rd-label{width:100%;direction:ltr;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+#rdRecent button{border:0;font-size:16px;padding:4px 12px;cursor:pointer}
 .pill{display:inline-block;background:var(--chip);color:var(--accent);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}
 .group-h{display:flex;align-items:center;gap:10px;margin:18px 0 8px}
 .group-h h3{margin:0;font-size:17px;flex:1}
@@ -219,6 +227,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 <header class="top"><div class="row">
   <div class="brand"><img src="icon.svg" alt=""><div style="min-width:0"><h1>Dhivehi <span>Vaahaka</span></h1><small class="dv">ދިވެހި ވާހަކަ</small></div></div>
   <button class="chip install hidden" id="installBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Install</span></button>
+  <button class="icon-btn" id="dictBtn" aria-label="Look up a word in Radheef" title="Radheef"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H13M4 19.5V5.5A2.5 2.5 0 0 1 6.5 3H20v7"/><circle cx="17" cy="16" r="3.2"/><path d="M19.4 18.4L22 21"/></svg></button>
   <button class="icon-btn" id="themeBtn" aria-label="Switch light or dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
 </div></header>
 
@@ -310,6 +319,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
   <div class="bar-top">
     <button class="icon-btn" id="rClose" aria-label="Close book"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
     <div class="title" id="rTitle"></div>
+    <button class="icon-btn" id="rDict" aria-label="Look up a word in Radheef" title="Radheef"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H13M4 19.5V5.5A2.5 2.5 0 0 1 6.5 3H20v7"/><circle cx="17" cy="16" r="3.2"/><path d="M19.4 18.4L22 21"/></svg></button>
     <button class="icon-btn" id="rMark" aria-label="Bookmark this page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></button>
     <button class="icon-btn" id="rFull" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <button class="icon-btn" id="rMarks" aria-label="Bookmarks in this story"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
@@ -336,6 +346,14 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
   <h3 id="dlgTitle"></h3>
   <div id="dlgBody"></div>
   <div class="acts"><button class="btn ghost" value="cancel" id="dlgCancel">Cancel</button><button class="btn" value="ok" id="dlgOk">OK</button></div>
+</form></dialog>
+<dialog id="rdlg"><form method="dialog">
+  <h3 class="serif">Look up a word in Radheef</h3>
+  <p class="rd-help">Type the word. Radheef opens and the word is copied, so you can paste it into Radheef&#39;s search box.</p>
+  <input type="text" id="rdWord" dir="rtl" lang="dv" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ބަސް" aria-label="Word to look up">
+  <label class="rd-phon"><input type="checkbox" id="rdPhon"> <span>Turn English letters into Thaana as I type (phonetic keyboard, one key per letter: <b>divehi</b> → <span class="dv">ދިވެހި</span>, <b>vAhaka</b> → <span class="dv">ވާހަކަ</span>)</span></label>
+  <div id="rdRecent"></div>
+  <div class="acts"><button class="btn ghost" value="cancel">Close</button><button class="btn" type="button" id="rdGo">Open Radheef</button></div>
 </form></dialog>
 <div id="toast" role="status"></div>
 
@@ -806,7 +824,7 @@ $("#rClose").onclick = () => closeReader();
 $("#rSlider").oninput = e => { const p = +e.target.value; $("#rPg").textContent = `${p} / ${R.story.pages}`; };
 $("#rSlider").onchange = e => { R.page = +e.target.value; draw(); };
 addEventListener("keydown", e => {
-  if (!R.story || $("#dlg").open) return;
+  if (!R.story || $("#dlg").open || $("#rdlg").open || e.target.closest?.("input,textarea")) return;
   if (e.key === "PageDown" || e.key === " ") { e.preventDefault(); turn(1); }
   else if (e.key === "PageUp") { e.preventDefault(); turn(-1); }
   else if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); turn((e.key === "ArrowLeft") === R.rtl ? 1 : -1); }
@@ -854,6 +872,52 @@ $("#drawerList").addEventListener("click", e => {
   const j = e.target.closest("[data-jump]");
   if (j && !e.target.closest("button")) { $("#drawer").classList.remove("open"); jump(+j.dataset.jump); }
 });
+
+/* ================= Radheef (Dhivehi dictionary) ================= */
+// Radheef has no public API or per-word link, so the app copies the word and opens the official site.
+const RADHEEF_URL = "https://www.radheef.mv/";
+// The common phonetic Thaana keyboard layout: English letters typed in the box become Thaana.
+const PHONETIC = { q:"ް", w:"އ", e:"ެ", r:"ރ", t:"ތ", y:"ޔ", u:"ު", i:"ި", o:"ޮ", p:"ޕ", a:"ަ", s:"ސ", d:"ދ", f:"ފ", g:"ގ", h:"ހ", j:"ޖ", k:"ކ", l:"ލ", z:"ޒ", c:"ޗ", v:"ވ", b:"ބ", n:"ނ", m:"މ",
+  Q:"ޤ", W:"ޢ", E:"ޭ", R:"ޜ", T:"ޓ", Y:"ޠ", U:"ޫ", I:"ީ", O:"ޯ", A:"ާ", S:"ށ", D:"ޑ", G:"ޣ", H:"ޙ", J:"ޛ", K:"ޚ", L:"ޅ", Z:"ޡ", X:"ޘ", C:"ޝ", V:"ޥ", B:"ޞ", N:"ޏ", M:"ޟ" };
+const toThaana = t => t.replace(/[A-Za-z]/g, ch => PHONETIC[ch] || ch);
+function renderRecent(){
+  const list = pref("rdRecent", []);
+  $("#rdRecent").innerHTML = list.length ? `<div class="rd-label">Recent words</div>` + list.map(w => `<button type="button" class="pill dv" data-rd="${esc(w)}">${esc(w)}</button>`).join("") : "";
+}
+function openRadheef(){
+  $("#rdWord").value = ""; $("#rdPhon").checked = pref("rdPhon", true); renderRecent();
+  $("#rdlg").showModal(); setTimeout(() => $("#rdWord").focus(), 60);
+}
+function copyText(t){
+  // The old copy command works inside the Android app too and runs before the browser takes focus.
+  const ta = document.createElement("textarea"); ta.value = t; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+  document.body.appendChild(ta); ta.select(); let ok = false;
+  try { ok = document.execCommand("copy"); } catch {}
+  ta.remove();
+  if (!ok && navigator.clipboard) { navigator.clipboard.writeText(t).catch(() => {}); ok = true; }
+  return ok;
+}
+function lookUp(word){
+  word = (word || "").trim();
+  if (!word) { $("#rdWord").focus(); toast("Type a word first"); return; }
+  setPref("rdRecent", [word, ...pref("rdRecent", []).filter(w => w !== word)].slice(0, 12));
+  $("#rdlg").close(); // first: while the box is open the rest of the page is locked, and copying happens there
+  const copied = copyText(word);
+  const a = document.createElement("a"); a.href = RADHEEF_URL; a.target = "_blank"; a.rel = "noopener";
+  document.body.appendChild(a); a.click(); a.remove();
+  toast(copied ? `“${word}” copied. Paste it into Radheef’s search box.` : `Type “${word}” into Radheef’s search box.`);
+}
+$("#dictBtn").onclick = openRadheef;
+$("#rDict").onclick = openRadheef;
+$("#rdGo").onclick = () => lookUp($("#rdWord").value);
+$("#rdWord").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); lookUp(e.target.value); } });
+$("#rdWord").addEventListener("input", e => {
+  if (!$("#rdPhon").checked) return;
+  const el = e.target, pos = el.selectionStart, v = toThaana(el.value);
+  if (v !== el.value) { el.value = v; el.setSelectionRange(pos, pos); } // one letter in, one letter out: the cursor stays put
+});
+$("#rdPhon").onchange = e => setPref("rdPhon", e.target.checked);
+$("#rdRecent").addEventListener("click", e => { const b = e.target.closest("[data-rd]"); if (b) lookUp(b.dataset.rd); });
 
 /* ================= Install as an app ================= */
 const INSTALL_URL = "https://huxsiraj-gif.github.io/story-shelf/?install";
