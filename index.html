@@ -162,6 +162,12 @@ nav.tabs button.on{color:var(--accent);font-weight:600}
 #reader .icon-btn:hover{background:rgba(255,255,255,.12)}
 #reader .icon-btn.on{color:#ff8a7a}
 .stage{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;perspective:2200px;padding:calc(6px + env(safe-area-inset-top,0px)) calc(6px + env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) calc(6px + env(safe-area-inset-left,0px))}
+#reader.rtl .spread{flex-direction:row-reverse}
+#reader.rtl .bar-bot{flex-direction:row-reverse}
+#reader.rtl #rSlider{direction:rtl}
+#reader.rtl #rPrev svg,#reader.rtl #rNext svg{transform:scaleX(-1)}
+.dirrow{padding:12px 12px 0}
+.dirrow .btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .spread{position:relative;display:flex;box-shadow:0 18px 40px rgba(0,0,0,.5);border-radius:4px;transform-style:preserve-3d}
 .page{position:relative;background:var(--paper);overflow:hidden;display:grid;place-items:center}
 .page canvas{display:block}
@@ -321,6 +327,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
   </div>
   <aside class="drawer" id="drawer">
     <header><h3 class="serif">Bookmarks</h3><button class="icon-btn" id="drawerClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></header>
+    <div class="dirrow"><button class="btn ghost" id="dirBtn"></button></div>
     <div class="list" id="drawerList"></div>
   </aside>
 </div>
@@ -509,7 +516,8 @@ async function renderSettings(){
   const cached = new Set(await keys("files"));
   const state = s => cached.has(s.id) ? "" : `<br><span style="color:#c0392b">The PDF is missing from this device. Delete this story and add it again.</span>`;
   $("#manageList").innerHTML = stories.length ? stories.map(s => `<div class="item">${coverHTML(s, "thumb")}
-    <div class="body"><b>${esc(s.title)}</b><span>${s.pages} pages · ${fmtSize(s.size)}${state(s)}</span></div>
+    <div class="body"><b>${esc(s.title)}</b><span>${s.pages} pages · ${fmtSize(s.size)}${s.dir ? `<br>Pages turn ${dirLabel(s.dir)}` : ""}${state(s)}</span></div>
+    <button class="icon-btn" data-dir="${s.id}" aria-label="Switch page direction" title="Switch page direction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 7h13l-4-4M17 17H4l4 4"/></svg></button>
     <button class="icon-btn" data-rename="${s.id}" aria-label="Rename"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
     <button class="icon-btn" data-remove="${s.id}" aria-label="Delete story"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button></div>`).join("")
     : `<p style="color:var(--mute);margin:0">No stories yet. Add a PDF above.</p>`;
@@ -542,15 +550,33 @@ async function addFiles(files){
       let title = f.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").trim();
       try { const m = await doc.getMetadata(); const t = m?.info?.Title?.trim(); if (t && t.length > 2 && !/^untitled|\.(docx?|pdf)$/i.test(t)) title = t; } catch {}
       const cover = await renderThumb(doc);
+      const dir = await detectDir(doc);
       const id = uuid();
       await put("files", { id, blob: new Blob([buf], { type: "application/pdf" }) });
-      await put("stories", { id, title, pages: doc.numPages, size: f.size, cover, addedAt: Date.now(), lastPage: 1, lastOpened: 0 });
+      await put("stories", { id, title, pages: doc.numPages, size: f.size, cover, addedAt: Date.now(), lastPage: 1, lastOpened: 0, dir });
       task.destroy(); ok++;
     } catch (err) { console.error(err); toast(`Could not read ${f.name}`); }
   }
   prog.textContent = ok ? `Added ${ok} ${ok === 1 ? "story" : "stories"} to your shelf.` : "";
   renderSettings();
 }
+/* Page direction: Dhivehi books turn right to left, English ones left to right.
+   Thaana text means Dhivehi; clear English text means English. Anything else (scanned pages,
+   PDFs made with the older Dhivehi fonts, which store Thaana as Latin letters) counts as Dhivehi. */
+async function detectDir(doc){
+  let thaana = 0, english = 0;
+  try {
+    for (let n = 1; n <= Math.min(doc.numPages, 4); n++) {
+      const text = (await (await doc.getPage(n)).getTextContent()).items.map(i => i.str).join(" ");
+      thaana += (text.match(/[\u0780-\u07BF]/g) || []).length;
+      english += (text.toLowerCase().match(/\b(the|and|was|of|to|in|is|it|he|she|they|his|her|a|said|upon)\b/g) || []).length;
+    }
+  } catch {}
+  if (thaana > 5) return "rtl";
+  return english >= 8 ? "ltr" : "rtl";
+}
+const dirLabel = d => d === "ltr" ? "left to right (English)" : "right to left (Dhivehi)";
+
 async function renderThumb(doc){
   const page = await doc.getPage(1);
   const v1 = page.getViewport({ scale: 1 });
@@ -561,6 +587,11 @@ async function renderThumb(doc){
   return new Promise(r => c.toBlob(r, "image/jpeg", .82));
 }
 document.addEventListener("click", async e => {
+  const dv = e.target.closest("[data-dir]");
+  if (dv) {
+    const st = await get("stories", dv.dataset.dir); const dir = st.dir === "ltr" ? "rtl" : "ltr";
+    await patch("stories", st.id, { dir }); toast(`“${st.title}”: pages now turn ${dirLabel(dir)}`); renderSettings(); return;
+  }
   const rn = e.target.closest("[data-rename]"), rm = e.target.closest("[data-remove]");
   if (rn) {
     const s = await get("stories", rn.dataset.rename);
@@ -628,6 +659,8 @@ async function openStory(id, page){
     return;
   }
   R.task = pdfjs.getDocument({ data: await f.blob.arrayBuffer() }); R.doc = await R.task.promise;
+  if (!s.dir) { s.dir = await detectDir(R.doc); await patch("stories", id, { dir: s.dir }); } // stories added before directions existed
+  setDir(s.dir);
   R.session = { id: uuid(), storyId: s.id, title: s.title, start: Date.now(), end: Date.now(), fromPage: R.page, toPage: R.page, seen: new Set(), saved: false };
   s.lastOpened = Date.now(); await patch("stories", id, { lastOpened: s.lastOpened });
   await loadMarks(); await draw(); $("#rLoading").classList.add("hidden");
@@ -635,6 +668,19 @@ async function openStory(id, page){
   const hints = pref("fsHints", 0);
   if (hints < 3) { setPref("fsHints", hints + 1); setTimeout(() => R.story && toast("Tap the middle of the page to show or hide the controls"), 2800); }
 }
+function setDir(dir){
+  R.rtl = dir !== "ltr";
+  reader.classList.toggle("rtl", R.rtl);
+  $("#dirBtn").innerHTML = `<span>Pages turn ${dirLabel(dir)}</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 7h13l-4-4M17 17H4l4 4"/></svg>`;
+}
+$("#dirBtn").onclick = async () => {
+  if (!R.story) return;
+  R.story.dir = R.rtl ? "ltr" : "rtl";
+  await patch("stories", R.story.id, { dir: R.story.dir });
+  setDir(R.story.dir); draw();
+  toast(`Pages now turn ${dirLabel(R.story.dir)}`);
+};
+
 async function closeReader(fromPop){
   if (!R.story) return;
   await saveSession(); R.session = null;
@@ -692,7 +738,9 @@ async function buildPages(start){
   const list = pagesOf(start);
   const els = await Promise.all(list.map(async (n, i) => {
     const d = document.createElement("div");
-    d.className = "page " + (R.two ? (i === 0 ? "left" : "right") : "single");
+    // Dhivehi spreads are mirrored (row-reverse): the first page of a pair sits on the right.
+    const onLeft = R.rtl ? i === 1 : i === 0;
+    d.className = "page " + (R.two ? (onLeft ? "left" : "right") : "single");
     d.style.width = w + "px"; d.style.height = h + "px";
     if (n) { d.dataset.n = n; d.appendChild(await renderCanvas(n, w, h)); if (R.marks.some(m => m.page === n)) d.insertAdjacentHTML("beforeend", '<span class="rib"></span>'); }
     else d.style.background = "transparent";
@@ -713,9 +761,11 @@ async function draw(dir){
     // The page being turned: the outgoing page lies on top and rotates away.
     const turning = dir > 0 ? old[old.length - 1] : old[0];
     const flip = document.createElement("div");
-    flip.className = "flip " + (dir > 0 ? "fwd" : "back");
+    // Which way the page swings on screen: forward swings left in English books, right in Dhivehi ones.
+    const swing = R.rtl ? -dir : dir;
+    flip.className = "flip " + (swing > 0 ? "fwd" : "back");
     flip.style.width = w + "px";
-    if (R.two) flip.style[dir > 0 ? "left" : "right"] = w + "px"; else flip.style.left = "0";
+    if (R.two) flip.style[swing > 0 ? "left" : "right"] = w + "px"; else flip.style.left = "0";
     if (turning?.firstChild) flip.appendChild(turning.firstChild);
     if (R.two && turning?.dataset.n == null) flip.style.background = "transparent";
     spread.replaceChildren(...els, flip);
@@ -749,16 +799,17 @@ async function jump(p){ const dir = p > R.page ? 1 : -1; R.page = p; await draw(
 
 $("#rPrev").onclick = () => turn(-1);
 $("#rNext").onclick = () => turn(1);
-$("#tapL").onclick = () => turn(-1);
-$("#tapR").onclick = () => turn(1);
+$("#tapL").onclick = () => turn(R.rtl ? 1 : -1);
+$("#tapR").onclick = () => turn(R.rtl ? -1 : 1);
 $("#tapM").onclick = () => reader.classList.contains("immersive") ? showBars(false) : reader.classList.add("immersive");
 $("#rClose").onclick = () => closeReader();
 $("#rSlider").oninput = e => { const p = +e.target.value; $("#rPg").textContent = `${p} / ${R.story.pages}`; };
 $("#rSlider").onchange = e => { R.page = +e.target.value; draw(); };
 addEventListener("keydown", e => {
   if (!R.story || $("#dlg").open) return;
-  if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") { e.preventDefault(); turn(1); }
-  else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); turn(-1); }
+  if (e.key === "PageDown" || e.key === " ") { e.preventDefault(); turn(1); }
+  else if (e.key === "PageUp") { e.preventDefault(); turn(-1); }
+  else if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); turn((e.key === "ArrowLeft") === R.rtl ? 1 : -1); }
   else if (e.key === "Escape") { $("#drawer").classList.contains("open") ? $("#drawer").classList.remove("open") : closeReader(); }
   else if (e.key.toLowerCase() === "b") toggleMark();
 });
@@ -767,7 +818,7 @@ let sx = null, sy = 0;
 $("#stage").addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
 $("#stage").addEventListener("touchend", e => {
   if (sx == null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
-  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { e.preventDefault(); turn(dx < 0 ? 1 : -1); }
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { e.preventDefault(); turn((dx < 0) !== R.rtl ? 1 : -1); }
 });
 let rt; addEventListener("resize", () => { if (!R.doc) return; clearTimeout(rt); rt = setTimeout(() => draw(), 200); });
 
