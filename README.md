@@ -18,6 +18,7 @@ It is published with GitHub Pages at **https://huxsiraj-gif.github.io/story-shel
 Everything is kept on the device and works offline. Logging in (Settings → Account & sync, email and password) also saves stories, bookmarks and the reading log to the **story-shelf** Supabase project, so they are the same on every device and survive reinstalling. The project address and publishable key are built into `index.html`; they are public by design, and row-level security keeps every row and file private to its owner.
 
 - Tables `stories`, `story_bookmarks`, `story_log`, keyed per account by `(user_id, id)`; PDFs and covers in the private `stories` bucket under `<user id>/`. The full setup is in `supabase.sql` (safe to run again).
+- **Bookmarks & reading position** (Settings → Account & sync): *This phone only* (default) shares only the stories through the account, so several people can use one account and each phone keeps its own bookmarks, page and reading log; *Shared* syncs those too.
 - Changes are queued on the device and sent when online; other devices' changes come in when the app opens, comes back to the front, or on **Sync now**. On login, anything on the device that the account does not have yet (an older shelf, a restored backup) is uploaded.
 - Supabase's free plan allows 1 GB of files and 50 MB per file. A bigger PDF stays on the device it was added on.
 - Accounts can be made in the app (**Create account**; Supabase sends a confirmation email) or in the Supabase dashboard (Authentication → Users → Add user, with *Auto confirm*).

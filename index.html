@@ -541,19 +541,27 @@ async function removeFiles(paths){ await ok(await sb(`/storage/v1/object/stories
 // (deleted here → deleted there). "clear:<table>:<time>" removes everything older than <time>.
 const TABLE = { story: "stories", bm: "story_bookmarks", log: "story_log" };
 const STORE = { story: "stories", bm: "marks", log: "reads" };
+// "Bookmarks & reading position": on "device" (the default) the account shares only the stories, so
+// several people can share one account and still each keep their own bookmarks, page and reading log.
+const personalOnDevice = () => pref("personal", "device") === "device";
 const toRow = {
-  story: s => ({ id: s.id, title: s.title, pages: s.pages, size: s.size, added_at: iso(s.addedAt), last_page: s.lastPage, last_opened: iso(s.lastOpened), dir: s.dir || null, updated_at: new Date().toISOString() }),
+  // Columns left out of an upsert keep their stored value, so a phone keeping its reading position to itself
+  // never overwrites another phone's.
+  story: s => ({ id: s.id, title: s.title, pages: s.pages, size: s.size, added_at: iso(s.addedAt), dir: s.dir || null, updated_at: new Date().toISOString(),
+    ...(personalOnDevice() ? {} : { last_page: s.lastPage, last_opened: iso(s.lastOpened) }) }),
   bm: m => ({ id: m.id, story_id: m.storyId, page: m.page, note: m.note || "", created_at: iso(m.createdAt) }),
   log: l => ({ id: l.id, story_id: l.storyId, title: l.title, started_at: iso(l.start), ended_at: iso(l.end), from_page: l.fromPage, to_page: l.toPage, pages_viewed: l.pagesViewed || 1 }),
 };
 const fromRow = {
-  story: r => ({ id: r.id, title: r.title, pages: r.pages, size: +r.size, addedAt: msOf(r.added_at), lastPage: r.last_page, lastOpened: msOf(r.last_opened), ...(r.dir ? { dir: r.dir } : {}), uploaded: true }),
+  story: r => ({ id: r.id, title: r.title, pages: r.pages, size: +r.size, addedAt: msOf(r.added_at), ...(r.dir ? { dir: r.dir } : {}), uploaded: true,
+    ...(personalOnDevice() ? {} : { lastPage: r.last_page, lastOpened: msOf(r.last_opened) }) }),
   bm: r => ({ id: r.id, storyId: r.story_id, page: r.page, note: r.note, createdAt: msOf(r.created_at) }),
   log: r => ({ id: r.id, storyId: r.story_id, title: r.title, start: msOf(r.started_at), end: msOf(r.ended_at), fromPage: r.from_page, toPage: r.to_page, pagesViewed: r.pages_viewed }),
 };
 let qseq = Date.now();
 async function enqueue(key){
   if (!SB) return; // not logged in: nothing to send (logging in uploads what is missing)
+  if (personalOnDevice() && /^(bm|log|clear):/.test(key)) return; // bookmarks and the log stay on this phone
   await tx("queue", "readwrite", async o => { const e = await wrap(o.get(key)); o.put(e ? { ...e, ver: e.ver + 1 } : { key, seq: ++qseq, ver: 1 }); });
   soon();
 }
@@ -609,7 +617,7 @@ async function mergeInto(kind, rows){
       if (pending.has(kind + ":" + r.id)) continue;
       const m = fromRow[kind](r), cur = lm.get(r.id);
       if (cur && Object.keys(m).every(k => cur[k] === m[k])) continue;
-      o.put({ ...(cur || {}), ...m }); n++;
+      o.put({ ...(kind === "story" && !cur ? { lastPage: 1, lastOpened: 0 } : {}), ...(cur || {}), ...m }); n++; // a new book starts at page 1
     }
     for (const l of locals) if (!seen.has(l.id) && !pending.has(kind + ":" + l.id) && !l.syncError && (kind !== "story" || l.uploaded)) { o.delete(l.id); removed.push(l.id); n++; }
     return n;
@@ -623,12 +631,17 @@ async function uploadMissing(){
   const [rs, rb, rl] = await Promise.all([rest.list("stories", "&select=id"), rest.list("story_bookmarks", "&select=id"), rest.list("story_log", "&select=id")]);
   const has = new Set([...rs, ...rb, ...rl].map(r => r.id));
   for (const st of await all("stories")) if (!has.has(st.id)) { await patch("stories", st.id, { uploaded: false, syncError: null }); await enqueue("story:" + st.id); }
+  if (personalOnDevice()) return;
   for (const m of await all("marks")) if (!has.has(m.id)) await enqueue("bm:" + m.id);
   for (const r of await all("reads")) if (!has.has(r.id)) await enqueue("log:" + r.id);
 }
 async function pull(){
-  const [rs, rb, rl] = await Promise.all([rest.list("stories"), rest.list("story_bookmarks"), rest.list("story_log", "&order=started_at.desc&limit=2000")]);
-  const n = (await mergeInto("story", rs)) + (await mergeInto("bm", rb)) + (await mergeInto("log", rl));
+  const rs = await rest.list("stories");
+  let n = await mergeInto("story", rs);
+  if (!personalOnDevice()) {
+    const [rb, rl] = await Promise.all([rest.list("story_bookmarks"), rest.list("story_log", "&order=started_at.desc&limit=2000")]);
+    n += (await mergeInto("bm", rb)) + (await mergeInto("log", rl));
+  }
   if (n) rerender();
   fetchCovers();
 }
@@ -803,7 +816,25 @@ function renderAccount(statusOnly){
   }
   box.innerHTML = `<div class="setrow"><div style="min-width:0"><b>Logged in</b><br><span style="color:var(--mute);font-size:14px;word-break:break-all">${esc(SB.email)}</span></div><span class="chip" id="acctState"><i></i></span></div>
     <p style="margin:6px 0 12px;font-size:13px;color:var(--mute)">${lastErr && lastErr !== "Offline" ? "Last problem: " + esc(lastErr) + "<br>" : ""}Last synced: ${lastSync ? ago(lastSync).toLowerCase() : "not yet"}</p>
+    <div class="setrow" style="border-top:1px solid var(--line);margin-top:4px;padding-top:12px"><span>Bookmarks &amp; reading position</span>
+      <div class="seg" id="personalSeg"><button data-v="device">This phone only</button><button data-v="account">Shared</button></div></div>
+    <p style="margin:2px 0 12px;font-size:13px;color:var(--mute)">${personalOnDevice()
+      ? "The stories are shared by everyone using this account. Bookmarks, the page you are on and the reading log stay on this phone, so each person keeps their own."
+      : "Bookmarks, the page you are on and the reading log are shared by every phone using this account."}</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="syncNow">Sync now</button><button class="btn danger" id="logout">Log out</button></div>`;
+  $("#personalSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === pref("personal", "device")));
+  $("#personalSeg").onclick = async e => {
+    const b = e.target.closest("button"); if (!b || b.dataset.v === pref("personal", "device")) return;
+    setPref("personal", b.dataset.v); renderAccount();
+    if (b.dataset.v === "account") {
+      // Now shared: send this phone's bookmarks, log and reading positions up, then take in the account's.
+      for (const m of await all("marks")) await enqueue("bm:" + m.id);
+      for (const r of await all("reads")) await enqueue("log:" + r.id);
+      for (const st of await all("stories")) await enqueue("story:" + st.id);
+      toast("Bookmarks and reading position are now shared with your account");
+    } else toast("Bookmarks and reading position now stay on this phone");
+    sync();
+  };
   $("#syncNow").onclick = () => sync();
   $("#logout").onclick = logout;
   setStatus();
@@ -1172,7 +1203,7 @@ async function draw(dir){
   updateMarkBtn();
   R.story.lastPage = top;
   const sid = R.story.id;
-  patch("stories", sid, { lastPage: top, lastOpened: Date.now() }).then(() => enqueue("story:" + sid));
+  patch("stories", sid, { lastPage: top, lastOpened: Date.now() }).then(() => { if (!personalOnDevice()) enqueue("story:" + sid); });
   // Pre-load next page so turning feels instant
   const nx = top + 1; if (nx <= R.story.pages) R.doc.getPage(nx);
 }
