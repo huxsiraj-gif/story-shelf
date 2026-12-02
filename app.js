@@ -692,7 +692,7 @@ $("#clearLog").onclick = async () => { if (await ask("Clear reading log?", "<p s
 $("#clearBm").onclick = async () => { if (await ask("Remove all bookmarks?", "<p style='margin:0'>Every bookmark in every story will be removed.</p>", "Remove")) { await clear("marks"); enqueue("clear:story_bookmarks:" + Date.now()); toast("Bookmarks removed"); } };
 
 /* ================= Reader ================= */
-const R = { story: null, doc: null, task: null, page: 1, two: false, busy: false, session: null, marks: [] };
+const R = { story: null, doc: null, task: null, page: 1, two: false, busy: false, session: null, marks: [], zoom: 1 };
 const reader = $("#reader"), spread = $("#spread");
 
 /* ----- Full screen while reading ----- */
@@ -730,7 +730,7 @@ async function openStory(id, page){
   $("#rFull").classList.toggle("hidden", !canFullscreen());
   const s = await get("stories", id);
   if (!s) { setFullscreen(false); toast("Story not found"); return; }
-  R.story = s; R.page = page || s.lastPage || 1;
+  R.story = s; R.page = page || s.lastPage || 1; R.zoom = clampZoom(+pref("zoom", 1) || 1);
   reader.classList.remove("hidden", "immersive"); document.body.style.overflow = "hidden";
   $("#rTitle").textContent = s.title; $("#rLoading").textContent = "Opening book…"; $("#rLoading").classList.remove("hidden"); spread.classList.add("hidden");
   $("#rSlider").max = s.pages;
@@ -810,7 +810,8 @@ async function renderCanvas(n, w, h){
   const page = await R.doc.getPage(n);
   const v1 = page.getViewport({ scale: 1 });
   const scale = Math.min(w / v1.width, h / v1.height);
-  const dpr = Math.min(devicePixelRatio || 1, 2.5);
+  // Sharp text, but within the canvas size phones allow when zoomed in.
+  const dpr = Math.max(1, Math.min(devicePixelRatio || 1, 2.5, Math.sqrt(16e6 / Math.max(1, w * h))));
   const vp = page.getViewport({ scale: scale * dpr });
   const c = document.createElement("canvas");
   c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
@@ -819,13 +820,17 @@ async function renderCanvas(n, w, h){
   return c;
 }
 async function pageSize(){
-  const st = $("#stage"), cs = getComputedStyle(st);
+  const st = $("#stage"), cs = getComputedStyle(st), zoomed = st.classList.contains("zoomed"); // cs is live
+  const sl = st.scrollLeft, stp = st.scrollTop;
+  if (zoomed) st.classList.remove("zoomed"); // measure the fit-to-screen size
+  const done = () => { if (zoomed) { st.classList.add("zoomed"); st.scrollLeft = sl; st.scrollTop = stp; } };
   const W = st.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), H = st.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  done();
   const v = (await R.doc.getPage(Math.min(R.page, R.story.pages))).getViewport({ scale: 1 });
   const ratio = v.width / v.height;
   let w = R.two ? W / 2 : W, h = w / ratio;
   if (h > H) { h = H; w = h * ratio; }
-  return { w: Math.floor(w), h: Math.floor(h) };
+  return { w: Math.floor(w * R.zoom), h: Math.floor(h * R.zoom) };
 }
 async function buildPages(start){
   const { w, h } = await pageSize();
@@ -846,7 +851,7 @@ async function draw(dir){
   if (!R.doc) return;
   R.two = isTwo();
   R.page = Math.max(1, Math.min(R.story.pages, spreadStart(R.page)));
-  const anim = dir && pref("anim", "on") === "on" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const anim = dir && R.zoom === 1 && pref("anim", "on") === "on" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   const old = anim ? [...spread.children] : null;
   const { els, w } = await buildPages(R.page);
   if (!R.story) return; // closed while drawing
@@ -866,6 +871,9 @@ async function draw(dir){
     setTimeout(() => flip.remove(), 560);
   } else spread.replaceChildren(...els);
   spread.classList.remove("hidden");
+  $("#stage").classList.toggle("zoomed", R.zoom > 1);
+  if (dir && R.zoom > 1) $("#stage").scrollTop = 0; // a new page starts at its top
+  showZoom();
   // Track progress
   const visible = pagesOf(R.page).filter(Boolean);
   const top = Math.max(...visible);
@@ -906,14 +914,86 @@ addEventListener("keydown", e => {
   else if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); turn((e.key === "ArrowLeft") === R.rtl ? 1 : -1); }
   else if (e.key === "Escape") { $("#drawer").classList.contains("open") ? $("#drawer").classList.remove("open") : closeReader(); }
   else if (e.key.toLowerCase() === "b") toggleMark();
+  else if (e.key === "+" || e.key === "=") $("#zIn").click();
+  else if (e.key === "-") $("#zOut").click();
+  else if (e.key === "0") setZoom(1);
 });
 // Swipe to turn
 let sx = null, sy = 0;
-$("#stage").addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+let sl0 = 0;
+$("#stage").addEventListener("touchstart", e => {
+  if (e.touches.length > 1) { sx = null; return; }
+  sx = e.touches[0].clientX; sy = e.touches[0].clientY; sl0 = $("#stage").scrollLeft;
+}, { passive: true });
 $("#stage").addEventListener("touchend", e => {
-  if (sx == null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
-  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { e.preventDefault(); turn((dx < 0) !== R.rtl ? 1 : -1); }
+  if (sx == null || pinch) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+  if (!(Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5)) return;
+  if (R.zoom > 1) {
+    // Zoomed in: a swipe first moves across the page; it turns the page only from the page's edge.
+    const st = $("#stage"), max = st.scrollWidth - st.clientWidth;
+    const atEdge = dx < 0 ? sl0 >= max - 2 : sl0 <= 2;
+    if (!atEdge) return;
+  }
+  e.preventDefault(); turn((dx < 0) !== R.rtl ? 1 : -1);
 });
+
+/* ----- Zoom and page colour ----- */
+const ZOOMS = [1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
+const clampZoom = z => Math.min(4, Math.max(1, Math.round(z * 100) / 100));
+function showZoom(){ $("#zPct").textContent = Math.round(R.zoom * 100) + "%"; $("#zOut").disabled = R.zoom <= 1; $("#zIn").disabled = R.zoom >= 4; }
+// Changes the zoom keeping the point (cx, cy) on screen (default: the middle) where it was.
+async function setZoom(z, cx, cy){
+  z = clampZoom(z); if (!R.doc || z === R.zoom) return;
+  const st = $("#stage"), r = st.getBoundingClientRect();
+  cx ??= r.left + r.width / 2; cy ??= r.top + r.height / 2;
+  const sp = spread.getBoundingClientRect(), fx = (cx - sp.left) / sp.width, fy = (cy - sp.top) / sp.height;
+  R.zoom = z; setPref("zoom", z);
+  await draw();
+  const sp2 = spread.getBoundingClientRect();
+  st.scrollLeft += sp2.left + fx * sp2.width - cx;
+  st.scrollTop += sp2.top + fy * sp2.height - cy;
+  showBars(true);
+}
+$("#zIn").onclick = () => setZoom(ZOOMS.find(z => z > R.zoom + 0.01) ?? 4);
+$("#zOut").onclick = () => setZoom([...ZOOMS].reverse().find(z => z < R.zoom - 0.01) ?? 1);
+$("#zPct").onclick = () => setZoom(R.zoom > 1 ? 1 : 2);
+// Tapping a zoomed page: left / right third turns the page, the middle shows or hides the controls.
+$("#stage").addEventListener("click", e => {
+  if (R.zoom === 1 || !R.doc || e.target.closest(".tapzone")) return;
+  const r = $("#stage").getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
+  if (x < 0.25) turn(R.rtl ? 1 : -1); else if (x > 0.75) turn(R.rtl ? -1 : 1);
+  else reader.classList.contains("immersive") ? showBars(false) : reader.classList.add("immersive");
+});
+// Pinch with two fingers to zoom: the page follows the fingers, then is drawn again sharply.
+let pinch = null;
+const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+$("#stage").addEventListener("touchstart", e => {
+  if (e.touches.length !== 2 || !R.doc) return;
+  const t = e.touches, cx = (t[0].clientX + t[1].clientX) / 2, cy = (t[0].clientY + t[1].clientY) / 2, sp = spread.getBoundingClientRect();
+  pinch = { d0: dist(t), cx, cy, k: 1 };
+  spread.style.transformOrigin = `${cx - sp.left}px ${cy - sp.top}px`;
+}, { passive: true });
+$("#stage").addEventListener("touchmove", e => {
+  if (!pinch || e.touches.length !== 2) return;
+  e.preventDefault();
+  pinch.k = clampZoom(R.zoom * dist(e.touches) / pinch.d0) / R.zoom;
+  spread.style.transform = `scale(${pinch.k})`;
+}, { passive: false });
+$("#stage").addEventListener("touchend", e => {
+  if (!pinch || e.touches.length) return;
+  const { k, cx, cy } = pinch;
+  spread.style.transform = ""; spread.style.transformOrigin = "";
+  setTimeout(() => { pinch = null; }, 50);
+  if (Math.abs(k - 1) > 0.03) setZoom(R.zoom * k, cx, cy);
+});
+const TONES = { normal: "Normal", sepia: "Sepia", night: "Night" };
+function setTone(t){
+  if (!TONES[t]) t = "normal";
+  reader.classList.remove("tone-normal", "tone-sepia", "tone-night"); reader.classList.add("tone-" + t);
+  $("#zTone").innerHTML = `<i></i>${TONES[t]}`; $("#zTone").setAttribute("aria-label", `Page colour: ${TONES[t]}. Tap to change`);
+}
+$("#zTone").onclick = () => { const k = Object.keys(TONES), t = k[(k.indexOf(pref("tone", "normal")) + 1) % k.length]; setPref("tone", t); setTone(t); showBars(true); };
+setTone(pref("tone", "normal"));
 let rt; addEventListener("resize", () => { if (!R.doc) return; clearTimeout(rt); rt = setTimeout(() => draw(), 200); });
 
 /* ----- Bookmarks inside the reader ----- */
@@ -1269,7 +1349,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.23";
+const APP_VER = "1.24";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Settings sections ================= */
