@@ -325,6 +325,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
     <div class="section-title">Your stories</div>
     <div class="list" id="manageList"></div>
 
+    <div id="ownerSettings">
     <div class="section-title">Background photo</div>
     <div class="card">
       <div class="bg-pick">
@@ -334,8 +335,8 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
             <label class="btn ghost" style="cursor:pointer">Choose photo<input type="file" id="bgFile" accept="image/*" hidden></label>
             <button class="btn danger hidden" id="bgRemove">Remove</button>
           </div>
-          <div class="setrow hidden" id="bgStrengthRow"><span>Strength</span>
-            <div class="seg" id="bgSeg"><button data-v="soft">Soft</button><button data-v="medium">Medium</button><button data-v="strong">Strong</button></div></div>
+          <div class="setrow" id="bgStrengthRow"><span>Strength</span>
+            <div class="seg" id="bgSeg"><button data-v="soft">Soft</button><button data-v="medium">Medium</button><button data-v="strong">Strong</button><button data-v="off">Off</button></div></div>
         </div>
       </div>
       <label class="setrow hidden" id="bgShareRow" style="justify-content:flex-start;gap:10px;cursor:pointer;border-top:1px solid var(--line);margin-top:10px;padding-top:12px">
@@ -372,6 +373,8 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
       </div>
       <p id="backupInfo" style="margin:8px 0 0;font-size:13px;color:var(--mute)">A backup is one file with all your stories, bookmarks, reading log, added fonts and settings. Keep it safe, and use it to move your shelf to another phone, the Android app or the new web address. Restoring adds to what is here and never deletes anything.</p>
       <p style="margin:12px 0 0;font-size:13px;color:var(--mute)">Everything is kept on this device, so it works offline. When you are logged in, stories, bookmarks and the reading log are also saved to your account and kept the same on all your devices; otherwise clearing this browser&#39;s data or uninstalling the app removes them.</p>
+    </div>
+
     </div>
 
     <div class="section-title">About</div>
@@ -600,6 +603,11 @@ function applyRole(){
   $("#restoreLabel").classList.toggle("hidden", r);
   $("#dirBtn").parentElement.classList.toggle("hidden", r);
   $("#libEmptyAdd").classList.toggle("hidden", r);
+  // Only the owner changes settings: a reader's Settings keeps just Account & sync, Install and About.
+  $("#ownerSettings").classList.toggle("hidden", r);
+  $("#manageList").previousElementSibling?.classList.toggle("hidden", r);
+  $("#manageList").classList.toggle("hidden", r);
+  applyBgPhoto();
   $("#libEmpty p").textContent = r ? `No stories yet. ${SB.reader.ownerEmail} hasn't added any.` : "Add PDF stories from the Settings page.";
 }
 // Files live in the owner's folder; a reader downloads from there.
@@ -1678,7 +1686,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.20";
+const APP_VER = "1.21";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Updates ================= */
@@ -1714,13 +1722,17 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) chec
 // Kept in the "files" store as "bg:photo" (on this device only), resized so it stays small.
 const BG_FADE = { soft: .82, medium: .68, strong: .5 };
 let bgURL = null;
+// With no photo chosen, the app's own photo is used (brand/background.jpg, shared with the owner's permission).
+const BG_DEFAULT = "brand/background.jpg";
 async function applyBgPhoto(){
   const rec = await get("files", "bg:photo").catch(() => null);
-  if (bgURL) { URL.revokeObjectURL(bgURL); bgURL = null; }
-  document.body.classList.toggle("has-bg", !!rec);
-  if (rec) bgURL = URL.createObjectURL(rec.blob);
+  if (bgURL?.startsWith("blob:")) URL.revokeObjectURL(bgURL);
+  bgURL = null;
+  const strength = isReader() ? "medium" : pref("bgStrength", "medium"); // readers can't change it
+  if (strength !== "off") bgURL = rec ? URL.createObjectURL(rec.blob) : BG_DEFAULT;
+  document.body.classList.toggle("has-bg", !!bgURL);
   $("#bgPhoto").style.backgroundImage = bgURL ? `url("${bgURL}")` : "";
-  document.documentElement.style.setProperty("--bgfade", BG_FADE[pref("bgStrength", "medium")] ?? .68);
+  document.documentElement.style.setProperty("--bgfade", BG_FADE[strength] ?? .68);
   const sp = $("#splashPhoto"); if (sp) { sp.classList.toggle("hidden", !bgURL); if (bgURL) sp.src = bgURL; }
   renderBgSetting();
 }
@@ -1739,6 +1751,7 @@ async function syncBg(){
   if (!SB || SB.needLogin) return;
   bgShared = await accountBg();
   const local = await get("files", "bg:photo");
+  if (isReader() && local && local.source !== "account") { await del("files", "bg:photo"); await applyBgPhoto(); return syncBg(); } // readers always show the owner's photo
   if (bgShared && (!local || (local.source === "account" && local.etag !== bgShared.etag))) {
     const blob = await download(bgObjPath());
     await put("files", { id: "bg:photo", name: "Background photo", blob: new Blob([blob], { type: "image/jpeg" }), source: "account", etag: bgShared.etag });
@@ -1754,14 +1767,15 @@ async function shareBg(blob){
 async function renderBgSetting(){
   const local = await get("files", "bg:photo").catch(() => null);
   const owner = SB && !SB.needLogin && !isReader();
-  $("#bgShareRow").classList.toggle("hidden", !owner || !bgURL);
+  $("#bgShareRow").classList.toggle("hidden", !owner || !local);
   $("#bgShare").checked = !!bgShared && local?.source === "account";
   $("#bgNote").textContent = local?.source === "account"
     ? (isReader() ? `This photo comes from ${SB.reader.ownerEmail}'s library. Choose a photo to use your own on this phone instead.` : "Saved privately in your account: it shows on all your phones and to your readers.")
-    : "A photo behind the app's pages. It stays on this phone only: it is not uploaded or shared.";
+    : !local ? (pref("bgStrength", "medium") === "off" ? "Background photo is off on this phone." : "The app's own photo. Choose a photo to use a different one.")
+    : "A photo you chose for this phone. Tick the box to show it on all your phones and to your readers.";
   $("#bgThumb").style.backgroundImage = bgURL ? `url("${bgURL}")` : "";
-  $("#bgRemove").classList.toggle("hidden", !bgURL);
-  $("#bgStrengthRow").classList.toggle("hidden", !bgURL);
+  $("#bgRemove").classList.toggle("hidden", !local);   // removing a chosen photo goes back to the app's own
+  $("#bgRemove").textContent = "Use the app's photo";
   $("#bgSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === pref("bgStrength", "medium")));
 }
 async function shrinkPhoto(file, max = 1600){
