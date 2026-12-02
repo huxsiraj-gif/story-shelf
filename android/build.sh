@@ -9,9 +9,10 @@ SDK=${ANDROID_SDK:-/usr/lib/android-sdk}
 JAR="$SDK/platforms/android-23/android.jar"
 DX="$SDK/build-tools/29.0.3/dx"
 : "${KEYSTORE:?Set KEYSTORE to the signing keystore}"; : "${KEYSTORE_PASS:?Set KEYSTORE_PASS}"
+python3 ../tools/make-version.py   # the version list the apps update from (commit version.json too)
 rm -rf build && mkdir -p build/gen build/classes build/assets/www
 # The web app goes inside the APK, so the app needs no website and no network.
-(cd .. && cp -r index.html manifest.webmanifest icon.svg icon-192.png icon-512.png apple-touch-icon.png install-qr.svg lib fonts dict android/build/assets/www/)
+(cd .. && cp -r index.html manifest.webmanifest icon.svg icon-192.png icon-512.png apple-touch-icon.png install-qr.svg version.json lib fonts dict android/build/assets/www/)
 aapt package -f -m -J build/gen -M AndroidManifest.xml -S res -I "$JAR"
 javac -nowarn -Xlint:-options -source 8 -target 8 -bootclasspath "$JAR" -d build/classes \
   $(find src build/gen -name '*.java')

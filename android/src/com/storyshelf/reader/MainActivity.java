@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.util.Base64;
 import android.view.View;
 import android.webkit.JavascriptInterface;
+import org.json.JSONObject;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -31,6 +32,7 @@ import java.util.Map;
  * Dhivehi Vaahaka for Android.
  * The web app is packed inside the APK (assets/www) and served to the WebView from a private
  * https address, so it opens without any network, fully offline, with nothing added by a host.
+ * New versions of the web app arrive without reinstalling: see Updater.
  * (The package name stays com.storyshelf.reader so installed copies can update.)
  */
 public class MainActivity extends Activity {
@@ -44,6 +46,10 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> pendingPick;
     private boolean fullscreen = false;
     private OutputStream saveOut;
+    private Updater updater;
+    private boolean pageLoaded = false;
+    private String pendingJs = "";      // update notices that arrived before the page was ready
+    private long lastCheck = 0;
 
     /** Lets the reader hide the phone's status and navigation bars while a story is open. */
     public class Bridge {
@@ -119,6 +125,11 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(0xFFF4EDE1);
         applySystemBars();
 
+        int apkVersion = 0;
+        try { apkVersion = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception ignored) { }
+        updater = new Updater(this, apkVersion);
+        updater.tidy();
+
         web = new WebView(this);
         setContentView(web);
 
@@ -148,6 +159,12 @@ public class MainActivity extends Activity {
                 Uri u = req.getUrl();
                 if (!HOST.equals(u.getHost())) return null;
                 return asset(u.getPath());
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                pageLoaded = true;
+                if (!pendingJs.isEmpty()) { web.evaluateJavascript(pendingJs, null); pendingJs = ""; }
             }
 
             @Override
@@ -188,6 +205,25 @@ public class MainActivity extends Activity {
         else web.loadUrl(START_URL);
     }
 
+    /** Looks for a newer version (at most every 30 minutes, when the app comes to the front). */
+    private void checkForUpdate() {
+        if (System.currentTimeMillis() - lastCheck < 30 * 60 * 1000) return;
+        lastCheck = System.currentTimeMillis();
+        updater.check(new Updater.Listener() {
+            public void ready(String version) { tellPage("window.__appUpdated && window.__appUpdated(" + JSONObject.quote(version) + ")"); }
+            public void apkAvailable(String url, String version) { tellPage("window.__apkUpdate && window.__apkUpdate(" + JSONObject.quote(url) + "," + JSONObject.quote(version) + ")"); }
+        });
+    }
+
+    private void tellPage(final String js) {
+        runOnUiThread(new Runnable() {
+            public void run() {
+                if (pageLoaded) web.evaluateJavascript(js, null);
+                else pendingJs += js + ";";
+            }
+        });
+    }
+
     /** Serves a file from assets/www for the app's private address. */
     private WebResourceResponse asset(String path) {
         if (path == null || path.isEmpty() || path.equals("/")) path = "/index.html";
@@ -195,7 +231,7 @@ public class MainActivity extends Activity {
         headers.put("Cache-Control", "no-cache");
         if (path.contains("..")) return notFound(headers);
         try {
-            InputStream in = getAssets().open("www" + path);
+            InputStream in = updater.open(path.substring(1));
             String type = mime(path);
             String charset = type.startsWith("text/") || type.endsWith("json") ? "utf-8" : null;
             return new WebResourceResponse(type, charset, 200, "OK", headers, in);
@@ -266,5 +302,5 @@ public class MainActivity extends Activity {
     protected void onPause() { super.onPause(); web.onPause(); }
 
     @Override
-    protected void onResume() { super.onResume(); web.onResume(); }
+    protected void onResume() { super.onResume(); web.onResume(); checkForUpdate(); }
 }

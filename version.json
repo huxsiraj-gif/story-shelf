@@ -1,0 +1,56 @@
+{
+ "version": "1.19",
+ "apk": 20,
+ "minApk": 20,
+ "apkUrl": "https://huxsiraj-gif.github.io/story-shelf/dhivehi-vaahaka.apk",
+ "files": {
+  "index.html": {
+   "sha256": "68d83ee0a7a386640a2e75986ed3e4ba3702bd062560b573a45ad35ec23b86cf",
+   "size": 128287
+  },
+  "manifest.webmanifest": {
+   "sha256": "db85e131d39099b351b943295285893e1da80e3caa8f3d8cb337585c3989b737",
+   "size": 1026
+  },
+  "icon.svg": {
+   "sha256": "c81db2063883f2e9dd1aaf3cd9fac9ddb0a5d610a44f9b80ffdfd007914952e8",
+   "size": 2721
+  },
+  "icon-192.png": {
+   "sha256": "15b4d165dd333790b54f514722bf6c8f0803aed1c508fdffa4b553f3d09be940",
+   "size": 26270
+  },
+  "icon-512.png": {
+   "sha256": "fa24a885129e410cb7b2dde4361375818840f0ab94ad352ad74c39a39b84e209",
+   "size": 119738
+  },
+  "apple-touch-icon.png": {
+   "sha256": "3474c3af32f40ef8bc50e925f13573e036e55e26d5e6f1c6bddd05ae8fb75ea4",
+   "size": 17326
+  },
+  "install-qr.svg": {
+   "sha256": "5d57bbda72c644ba59b6213397289195f2d0992a2ffd01532a144b1f6a33472e",
+   "size": 8578
+  },
+  "lib/pdf.min.mjs": {
+   "sha256": "9fab0c910bf1484835c5c2aeb68f7eb3dfce7f9eb435a004526c5af86d70890c",
+   "size": 512483
+  },
+  "lib/pdf.worker.min.mjs": {
+   "sha256": "bc0d1b88ea0b66196b1d36a58ac243c6d92adfe725624e2a9fdd381bdf8ef434",
+   "size": 1312452
+  },
+  "fonts/NotoSansThaana-Bold.woff2": {
+   "sha256": "1cbb33a8897c2a934a000320175c7dc7bfa5d869471af0392c6d7c26cdd0a32a",
+   "size": 5368
+  },
+  "fonts/NotoSansThaana-Regular.woff2": {
+   "sha256": "5da53896ee782b2721497bb5518a22de9306e151b9a229954cc34729104bf492",
+   "size": 5384
+  },
+  "dict/radheef.json": {
+   "sha256": "f61637f26cfd491f382631085cb9444d3ac2ee1542749c9cee027f5892516f3a",
+   "size": 6577633
+  }
+ }
+}

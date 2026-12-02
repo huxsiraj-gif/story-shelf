@@ -44,6 +44,19 @@ cp android/dhivehi-vaahaka.apk .
 
 **Keep the keystore and its password safe and private** (never commit them). Android only installs an update that is signed with the same key, so a lost key means users must uninstall and reinstall. When you change the Android code, raise `versionCode` in `android/AndroidManifest.xml`.
 
+## Releasing an update
+
+Every app updates itself, so a release is just a push to `main`:
+
+1. Raise `APP_VER` in `index.html` (shown in the footer), and `versionCode` / `versionName` in `android/AndroidManifest.xml`.
+2. Build the Android app: `KEYSTORE=… KEYSTORE_PASS=… android/build.sh` (this also writes `version.json`), then `cp android/dhivehi-vaahaka.apk .`
+3. Commit everything, including `version.json`, and push. GitHub Pages publishes it within a minute or two.
+
+What users see:
+- **Website / home-screen app:** the new version loads the next time the app opens; a page left open shows *"v… is available – Update"*.
+- **Android app (1.19 and later):** it checks `version.json` when it comes to the front (every 30 minutes at most), downloads only the files that changed, checks their SHA-256, and shows *"v… is ready – Restart"*. Stories, bookmarks and settings are kept.
+- **Changes to the Android code itself** (`android/src`) still need the new APK installed. If the web app depends on that new code, raise `MIN_APK` in `tools/make-version.py` to the new `versionCode`: older apps then stay on their version and show *"A new Android app is available – Download"*.
+
 ## Files
 
 | File | What it is |
@@ -52,6 +65,7 @@ cp android/dhivehi-vaahaka.apk .
 | `sw.js` | Offline support |
 | `manifest.webmanifest`, `icon*.png`, `icon.svg` | Lets you install it as an app |
 | `brand/` | The logo (`icon.svg`) and the full logo with the names and dedication |
+| `version.json`, `tools/make-version.py`, `android/src/.../Updater.java` | Self-updating: the version list the apps check, its generator, and the Android app's updater |
 | `supabase.sql` | The Supabase tables, access rules and file bucket for Account & sync |
 | `dict/radheef.json`, `tools/build-dictionary.py` | The Radheef dictionary (Dhivehi Language Academy, used with permission) and the script that builds it |
 | `fonts/` | Noto Sans Thaana (SIL Open Font License) for the Dhivehi text |
