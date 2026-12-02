@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Base64;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -22,6 +23,7 @@ import android.widget.Toast;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -36,10 +38,12 @@ public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START_URL = "https://" + HOST + "/index.html";
     private static final int PICK_PDF = 1;
+    private static final int SAVE_FILE = 2;
 
     private WebView web;
     private ValueCallback<Uri[]> pendingPick;
     private boolean fullscreen = false;
+    private OutputStream saveOut;
 
     /** Lets the reader hide the phone's status and navigation bars while a story is open. */
     public class Bridge {
@@ -49,6 +53,42 @@ public class MainActivity extends Activity {
                 public void run() { fullscreen = on; applySystemBars(); }
             });
         }
+
+        /** Backups: ask where to save, then the page sends the file in base64 pieces. */
+        @JavascriptInterface
+        public void startSave(final String name) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("application/octet-stream");
+                    i.putExtra(Intent.EXTRA_TITLE, name);
+                    try { startActivityForResult(i, SAVE_FILE); }
+                    catch (ActivityNotFoundException e) { saveReady(false); }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean writeChunk(String base64) {
+            if (saveOut == null) return false;
+            try { saveOut.write(Base64.decode(base64, Base64.NO_WRAP)); return true; }
+            catch (Exception e) { return false; }
+        }
+
+        @JavascriptInterface
+        public boolean finishSave() {
+            if (saveOut == null) return false;
+            try { saveOut.close(); return true; }
+            catch (IOException e) { return false; }
+            finally { saveOut = null; }
+        }
+    }
+
+    private void saveReady(final boolean ok) {
+        runOnUiThread(new Runnable() {
+            public void run() { web.evaluateJavascript("window.__saveReady && window.__saveReady(" + ok + ")", null); }
+        });
     }
 
     private void applySystemBars() {
@@ -177,6 +217,15 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == SAVE_FILE) {
+            boolean ok = false;
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                try { saveOut = getContentResolver().openOutputStream(data.getData()); ok = saveOut != null; }
+                catch (Exception e) { saveOut = null; }
+            }
+            saveReady(ok);
+            return;
+        }
         if (requestCode != PICK_PDF || pendingPick == null) {
             super.onActivityResult(requestCode, resultCode, data);
             return;

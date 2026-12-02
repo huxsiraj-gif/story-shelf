@@ -320,6 +320,11 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
         <button class="btn danger" id="clearLog">Clear reading log</button>
         <button class="btn danger" id="clearBm">Remove all bookmarks</button>
       </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+        <button class="btn" id="backupBtn">Back up everything</button>
+        <label class="btn ghost" style="cursor:pointer">Restore from a backup<input type="file" id="restoreFile" hidden></label>
+      </div>
+      <p id="backupInfo" style="margin:8px 0 0;font-size:13px;color:var(--mute)">A backup is one file with all your stories, bookmarks, reading log, added fonts and settings. Keep it safe, and use it to move your shelf to another phone, the Android app or the new web address. Restoring adds to what is here and never deletes anything.</p>
       <p style="margin:12px 0 0;font-size:13px;color:var(--mute)">Stories, bookmarks and the reading log are kept on this device, so everything works offline. They are not shared with your other devices, and clearing this browser&#39;s data or uninstalling the app removes them.</p>
     </div>
 
@@ -900,6 +905,87 @@ $("#drawerList").addEventListener("click", e => {
   const j = e.target.closest("[data-jump]");
   if (j && !e.target.closest("button")) { $("#drawer").classList.remove("open"); jump(+j.dataset.jump); }
 });
+
+/* ================= Backup & restore ================= */
+// File layout: "VAAHAKA-BACKUP1\n", the header's length as 12 digits, the header (JSON), then the files
+// (PDFs, covers, fonts) one after another. The header gives each file's offset and size in that last part,
+// so restoring reads one file at a time instead of loading the whole backup into memory.
+const BK_MAGIC = "VAAHAKA-BACKUP1\n";
+const BK_PREFS = ["theme", "layout", "anim", "fs", "rdRecent", "rdPhon", "dvFont"];
+async function buildBackup(){
+  const [stories, marks, reads, files] = await Promise.all([all("stories"), all("marks"), all("reads"), all("files")]);
+  const parts = []; let offset = 0;
+  const add = blob => { const ref = { offset, size: blob.size, type: blob.type || "" }; parts.push(blob); offset += blob.size; return ref; };
+  const byId = new Map(files.map(f => [f.id, f]));
+  const header = { app: "Dhivehi Vaahaka", version: 1, created: Date.now(), stories: [], marks, reads, fonts: [], prefs: {} };
+  for (const s of stories) {
+    const { cover, ...meta } = s; const f = byId.get(s.id);
+    header.stories.push({ ...meta, pdf: f ? add(f.blob) : null, cover: cover ? add(cover) : null });
+  }
+  for (const f of files) if (String(f.id).startsWith("font:")) header.fonts.push({ id: f.id, name: f.name, data: add(f.blob) });
+  for (const k of BK_PREFS) { const v = pref(k, undefined); if (v !== undefined) header.prefs[k] = v; }
+  const json = new TextEncoder().encode(JSON.stringify(header));
+  return { blob: new Blob([BK_MAGIC, String(json.length).padStart(12, "0"), json, ...parts], { type: "application/octet-stream" }), count: stories.length };
+}
+const blobToBase64 = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+async function saveBackupFile(blob, name, progress){
+  if (appBridge?.startSave) {
+    // Android app: it asks where to save, then the file is handed over in pieces.
+    const ok = await new Promise(res => { window.__saveReady = res; appBridge.startSave(name); });
+    if (!ok) return false;
+    const CH = 1 << 20;
+    for (let i = 0; i < blob.size; i += CH) {
+      if (!appBridge.writeChunk(await blobToBase64(blob.slice(i, i + CH)))) { appBridge.finishSave(); throw new Error("write failed"); }
+      progress(Math.min(100, Math.round((i + CH) / blob.size * 100)));
+    }
+    return appBridge.finishSave();
+  }
+  const url = URL.createObjectURL(blob), a = document.createElement("a");
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return true;
+}
+$("#backupBtn").onclick = async () => {
+  const info = $("#backupInfo"), btn = $("#backupBtn"); btn.disabled = true;
+  try {
+    info.textContent = "Preparing the backup…";
+    const { blob, count } = await buildBackup();
+    const d = new Date(), name = `dhivehi-vaahaka-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.vaahaka`;
+    const saved = await saveBackupFile(blob, name, pct => { info.textContent = `Saving the backup… ${pct}%`; });
+    info.textContent = saved ? `Backup saved: ${name} (${count} ${count === 1 ? "story" : "stories"}, ${fmtSize(blob.size)}). Keep this file safe.` : "Backup not saved.";
+  } catch (e) { console.error(e); info.textContent = "The backup could not be saved. Please try again."; }
+  finally { btn.disabled = false; }
+};
+async function restoreBackup(file){
+  const head = await file.slice(0, BK_MAGIC.length + 12).text();
+  if (!head.startsWith(BK_MAGIC)) throw new Error("not a backup");
+  const len = parseInt(head.slice(BK_MAGIC.length), 10), start = BK_MAGIC.length + 12;
+  const header = JSON.parse(await file.slice(start, start + len).text());
+  const base = start + len, part = (ref, type) => ref ? new Blob([file.slice(base + ref.offset, base + ref.offset + ref.size)], { type: type || ref.type }) : null;
+  const have = new Set(await keys("stories")); let added = 0, skipped = 0;
+  for (const s of header.stories || []) {
+    if (have.has(s.id)) { skipped++; continue; }
+    const { pdf, cover, ...meta } = s;
+    if (pdf) await put("files", { id: s.id, blob: part(pdf, "application/pdf") });
+    await put("stories", { ...meta, cover: part(cover, "image/jpeg") });
+    added++;
+  }
+  for (const m of header.marks || []) if (!(await get("marks", m.id))) await put("marks", m);
+  for (const r of header.reads || []) if (!(await get("reads", r.id))) await put("reads", r);
+  for (const f of header.fonts || []) if (!(await get("files", f.id))) await put("files", { id: f.id, name: f.name, blob: part(f.data, "font/ttf") });
+  for (const [k, v] of Object.entries(header.prefs || {})) if (pref(k, undefined) === undefined) setPref(k, v);
+  return { added, skipped, marks: (header.marks || []).length };
+}
+$("#restoreFile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const info = $("#backupInfo"); info.textContent = "Restoring…";
+  try {
+    const r = await restoreBackup(f);
+    info.textContent = r.added ? `Restored ${r.added} ${r.added === 1 ? "story" : "stories"}${r.skipped ? ` (${r.skipped} already here)` : ""}, with their bookmarks and reading log.`
+      : `Nothing new to restore: ${r.skipped ? `all ${r.skipped} stories in this backup are already here` : "this backup has no stories"}.`;
+    toast("Backup restored"); applyTheme(); applyDvFont(); renderSettings();
+  } catch (err) { if (err.message !== "not a backup") console.error(err); info.textContent = err.message === "not a backup" ? "That file is not a Dhivehi Vaahaka backup." : "The backup could not be restored."; }
+};
 
 /* ================= Dhivehi font ================= */
 // A font the reader adds is kept in the "files" store as "font:<name>" and used only for Thaana letters
