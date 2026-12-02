@@ -125,10 +125,12 @@ public class MainActivity extends Activity {
                 pendingPick = callback;
                 Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
                 pick.addCategory(Intent.CATEGORY_OPENABLE);
-                pick.setType("application/pdf");
-                pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                boolean pdf = false;
+                for (String t : params.getAcceptTypes()) if (t != null && t.contains("pdf")) pdf = true;
+                pick.setType(pdf ? "application/pdf" : "*/*"); // fonts have no reliable file type on Android
+                pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
                 try {
-                    startActivityForResult(Intent.createChooser(pick, getString(R.string.choose_pdf)), PICK_PDF);
+                    startActivityForResult(Intent.createChooser(pick, getString(pdf ? R.string.choose_pdf : R.string.choose_file)), PICK_PDF);
                     return true;
                 } catch (ActivityNotFoundException e) {
                     pendingPick = null;
