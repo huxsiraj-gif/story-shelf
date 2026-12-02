@@ -13,6 +13,12 @@ It is a single page (`index.html`) with no build step. PDFs are drawn with [PDF.
 
 It is published with GitHub Pages at **https://huxsiraj-gif.github.io/story-shelf/** (Settings → Pages → Deploy from a branch → `main`, `/ (root)`); every push to `main` updates the site. Any static host works, as long as it serves HTTPS. There is nothing else to set up: no database and no login.
 
+## Dictionary (Radheef)
+
+The Radheef button (in the header and in the reader) searches **Radheef** (ދިވެހިބަހުގެ ރަދީފު), the official Dhivehi dictionary of the Dhivehi Language Academy, **included with the Academy's permission**. All 38,778 entries are in `dict/radheef.json`; the app loads them the first time the box opens and then works offline. Typing shows exact matches with their meanings, words that start with what was typed, and for a word with an ending (ވާހަކައެއް) the closest dictionary word (ވާހަކަ). Dotted Arabic letters match their plain Dhivehi twins, following the Academy's 2024 spelling rules.
+
+`dict/radheef.json` is built by `tools/build-dictionary.py` from `lexicon/radheef.jsonl` in [alee-ibrahim/dhivehi-rules](https://github.com/alee-ibrahim/dhivehi-rules).
+
 ## Android app (APK)
 
 `android/` holds a small Android app with Dhivehi Vaahaka packed inside it: the build copies the web app into the APK, and the app shows it full screen from its own private address. It needs no network, works fully offline, and shows nothing added by a web host (such as Netlify's badge). It has its own icon, a PDF picker and the Back button working inside the app. Because the app carries its own copy, **rebuild the APK after changing the web app** (and raise `versionCode`). The built file is published at https://huxsiraj-gif.github.io/story-shelf/dhivehi-vaahaka.apk.
@@ -35,5 +41,6 @@ cp android/dhivehi-vaahaka.apk .
 | `sw.js` | Offline support |
 | `manifest.webmanifest`, `icon*.png`, `icon.svg` | Lets you install it as an app |
 | `brand/` | The logo (`icon.svg`) and the full logo with the names and dedication |
+| `dict/radheef.json`, `tools/build-dictionary.py` | The Radheef dictionary (Dhivehi Language Academy, used with permission) and the script that builds it |
 | `fonts/` | Noto Sans Thaana (SIL Open Font License) for the Dhivehi text |
 | `lib/` | PDF.js |

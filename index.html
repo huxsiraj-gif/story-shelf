@@ -129,14 +129,29 @@ nav.tabs button.on{color:var(--accent);font-weight:600}
 .item .body q{display:block;font-size:13px;font-style:italic;margin-top:2px;quotes:"“" "”"}
 .item.click{cursor:pointer}
 .item.click:hover{border-color:var(--accent)}
-#rdlg h3{margin:0 0 6px}
-.rd-help{margin:0 0 12px;font-size:14px;color:var(--mute)}
+#rdlg{width:min(560px,calc(100vw - 20px));max-height:calc(100dvh - 20px);padding:16px}
+#rdlg[open]{display:flex;flex-direction:column}
+#rdlg form{display:flex;flex-direction:column;min-height:0;flex:1}
+.rd-head{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+.rd-head h3{margin:0;flex:1;color:var(--brand)}
+.rd-head h3 .dv{font-size:18px;color:var(--accent);margin-left:10px}
+#rdResults{flex:1;min-height:120px;overflow:auto;margin-top:12px;padding-right:2px;overscroll-behavior:contain}
+.rd-note{font-size:13px;color:var(--mute);margin:4px 0 8px}
+.rd-entry{direction:rtl;text-align:right;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:10px}
+.rd-hw{font:700 22px/1.5 "Thaana",sans-serif;color:var(--brand)}
+.rd-wc{display:inline-block;font:700 12px/1.6 "Thaana",sans-serif;color:var(--accent);background:var(--chip);border-radius:999px;padding:0 8px;margin-inline-start:8px;vertical-align:middle}
+.rd-senses{margin:4px 0 0;padding-inline-start:22px;font:17px/1.9 "Thaana",sans-serif}
+.rd-row{display:flex;width:100%;direction:rtl;gap:10px;align-items:baseline;border:0;border-bottom:1px solid var(--line);background:none;padding:9px 4px;text-align:right;cursor:pointer;color:inherit}
+.rd-row b{font:700 17px "Thaana",sans-serif;white-space:nowrap;color:var(--brand)}
+.rd-row span{font:14px "Thaana",sans-serif;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rd-credit{margin:10px 0 0;font-size:12px;color:var(--mute)}
+.rd-credit a{color:var(--accent)}
 #rdWord{font-family:"Thaana",sans-serif;font-size:24px;text-align:right;min-height:56px}
 .rd-phon{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;font-size:13px;color:var(--mute)}
 .rd-phon input{margin-top:2px;accent-color:var(--accent)}
-#rdRecent{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px;direction:rtl}
-#rdRecent .rd-label{width:100%;direction:ltr;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
-#rdRecent button{border:0;font-size:16px;padding:4px 12px;cursor:pointer}
+.rd-recent{display:flex;flex-wrap:wrap;gap:6px;direction:rtl}
+.rd-label{width:100%;direction:ltr;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin:4px 0 6px}
+.rd-recent button{border:0;font-size:16px;padding:4px 12px;cursor:pointer}
 .pill{display:inline-block;background:var(--chip);color:var(--accent);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}
 .group-h{display:flex;align-items:center;gap:10px;margin:18px 0 8px}
 .group-h h3{margin:0;font-size:17px;flex:1}
@@ -302,7 +317,8 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
     <div class="card about">
       <img src="icon.svg" alt="">
       <div><h3 class="serif">Dhivehi Vaahaka</h3><div class="dv">ދިވެހި ވާހަކަ</div>
-      <p>Dedicated to my loving wife, <b>Saudhiyya Ali ♥</b></p></div>
+      <p>Dedicated to my loving wife, <b>Saudhiyya Ali ♥</b></p>
+      <p style="margin-top:8px;font-style:normal;font-size:12px">Dictionary: Radheef (<span class="dv">ދިވެހިބަހުގެ ރަދީފު</span>) © Dhivehi Language Academy, used with permission.</p></div>
     </div>
   </section>
 </main>
@@ -347,13 +363,13 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
   <div id="dlgBody"></div>
   <div class="acts"><button class="btn ghost" value="cancel" id="dlgCancel">Cancel</button><button class="btn" value="ok" id="dlgOk">OK</button></div>
 </form></dialog>
-<dialog id="rdlg"><form method="dialog">
-  <h3 class="serif">Look up a word in Radheef</h3>
-  <p class="rd-help">Type the word. Radheef opens and the word is copied, so you can paste it into Radheef&#39;s search box.</p>
-  <input type="text" id="rdWord" dir="rtl" lang="dv" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ބަސް" aria-label="Word to look up">
+<dialog id="rdlg" aria-label="Radheef"><form method="dialog">
+  <div class="rd-head"><h3 class="serif">Radheef<span class="dv">ރަދީފު</span></h3>
+    <button class="icon-btn" value="cancel" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+  <input type="text" id="rdWord" dir="rtl" lang="dv" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ބަސް ލިޔުއްވާ" aria-label="Word to look up">
   <label class="rd-phon"><input type="checkbox" id="rdPhon"> <span>Turn English letters into Thaana as I type (phonetic keyboard, one key per letter: <b>divehi</b> → <span class="dv">ދިވެހި</span>, <b>vAhaka</b> → <span class="dv">ވާހަކަ</span>)</span></label>
-  <div id="rdRecent"></div>
-  <div class="acts"><button class="btn ghost" value="cancel">Close</button><button class="btn" type="button" id="rdGo">Open Radheef</button></div>
+  <div id="rdResults" aria-live="polite"></div>
+  <p class="rd-credit">Radheef (<span class="dv">ދިވެހިބަހުގެ ރަދީފު</span>) © Dhivehi Language Academy, used with permission. <a href="#" id="rdWeb">Open radheef.mv</a></p>
 </form></dialog>
 <div id="toast" role="status"></div>
 
@@ -874,22 +890,78 @@ $("#drawerList").addEventListener("click", e => {
 });
 
 /* ================= Radheef (Dhivehi dictionary) ================= */
-// Radheef has no public API or per-word link, so the app copies the word and opens the official site.
+// The whole Radheef (Dhivehi Language Academy, used with permission) ships with the app in
+// dict/radheef.json. It loads the first time the box opens and then works offline.
 const RADHEEF_URL = "https://www.radheef.mv/";
 // The common phonetic Thaana keyboard layout: English letters typed in the box become Thaana.
 const PHONETIC = { q:"ް", w:"އ", e:"ެ", r:"ރ", t:"ތ", y:"ޔ", u:"ު", i:"ި", o:"ޮ", p:"ޕ", a:"ަ", s:"ސ", d:"ދ", f:"ފ", g:"ގ", h:"ހ", j:"ޖ", k:"ކ", l:"ލ", z:"ޒ", c:"ޗ", v:"ވ", b:"ބ", n:"ނ", m:"މ",
   Q:"ޤ", W:"ޢ", E:"ޭ", R:"ޜ", T:"ޓ", Y:"ޠ", U:"ޫ", I:"ީ", O:"ޯ", A:"ާ", S:"ށ", D:"ޑ", G:"ޣ", H:"ޙ", J:"ޛ", K:"ޚ", L:"ޅ", Z:"ޡ", X:"ޘ", C:"ޝ", V:"ޥ", B:"ޞ", N:"ޏ", M:"ޟ" };
 const toThaana = t => t.replace(/[A-Za-z]/g, ch => PHONETIC[ch] || ch);
-function renderRecent(){
-  const list = pref("rdRecent", []);
-  $("#rdRecent").innerHTML = list.length ? `<div class="rd-label">Recent words</div>` + list.map(w => `<button type="button" class="pill dv" data-rd="${esc(w)}">${esc(w)}</button>`).join("") : "";
+// Dhivehi Language Academy (2024): dotted Arabic letters are written with their plain Dhivehi twin,
+// so a search matches either spelling. ޚ ޣ ޝ are Dhivehi sounds and stay as they are.
+const FOLD = { "ޘ":"ސ", "ޛ":"ޒ", "ޟ":"ޒ", "ޡ":"ޒ", "ޥ":"ވ", "ޜ":"ޝ", "ޙ":"ހ", "ޞ":"ސ", "ޠ":"ތ", "ޢ":"އ", "ޤ":"ގ" };
+const fold = t => t.normalize("NFC").replace(/[\u200B-\u200F\u0640]/g, "").replace(/[ޘޛޟޡޥޜޙޞޠޢޤ]/g, c => FOLD[c]).trim();
+const WORDCLASS = { "ނ":"ނަން", "މ":"މަޞްދަރު", "ނއ":"ނަން އިތުރު", "ކއ":"ކަން އިތުރު", "ބދ":"ބަހުރުވަ", "(ބދ":"ބަހުރުވަ" };
+let RDB = null, rdbLoading = null;
+function loadRadheef(){
+  return rdbLoading ||= fetch("dict/radheef.json").then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(d => {
+    const items = d.entries.map(([hw, wc, senses]) => ({ hw, wc, senses, key: fold(hw) }));
+    items.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+    const exact = new Map();
+    for (const it of items) { const l = exact.get(it.key); if (l) l.push(it); else exact.set(it.key, [it]); }
+    return (RDB = { items, exact, keys: items.map(i => i.key) });
+  }).catch(e => { rdbLoading = null; throw e; });
 }
+function searchRadheef(q){
+  const k = fold(q);
+  if (!k) return null;
+  const exact = RDB.exact.get(k) || [];
+  // A word with an ending (ވާހަކައެއް, ގޭގައި…): show the longest dictionary word it starts with.
+  let lo = 0, hi = RDB.keys.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (RDB.keys[m] < k) lo = m + 1; else hi = m; }
+  const starts = [], seen = new Set();
+  for (let i = lo; i < RDB.keys.length && starts.length < 40; i++) {
+    const key = RDB.keys[i]; if (!key.startsWith(k)) break;
+    if (key !== k && !seen.has(RDB.items[i].hw)) { seen.add(RDB.items[i].hw); starts.push(RDB.items[i]); }
+  }
+  // Only when nothing matches what has been typed so far, so half-typed words aren't cluttered.
+  let stem = [];
+  if (!exact.length && !starts.length) for (let n = k.length - 1; n >= 2; n--) { const hit = RDB.exact.get(k.slice(0, n)); if (hit) { stem = hit; break; } }
+  return { k, exact, stem, starts };
+}
+const entryHTML = e => `<div class="rd-entry"><div class="rd-hw">${esc(e.hw)}${WORDCLASS[e.wc] || e.wc ? `<span class="rd-wc">${esc(WORDCLASS[e.wc] || e.wc)}</span>` : ""}</div>
+  <ol class="rd-senses">${e.senses.map(x => `<li>${esc(x)}</li>`).join("")}</ol></div>`;
+function remember(word){ setPref("rdRecent", [word, ...pref("rdRecent", []).filter(w => w !== word)].slice(0, 12)); }
+async function renderRadheef(){
+  const box = $("#rdResults"), q = $("#rdWord").value;
+  if (!q.trim()) {
+    const list = pref("rdRecent", []);
+    box.innerHTML = list.length ? `<div class="rd-label">Recent words</div><div class="rd-recent">${list.map(w => `<button type="button" class="pill dv" data-rd="${esc(w)}">${esc(w)}</button>`).join("")}</div>`
+      : `<p class="rd-note">Type a Dhivehi word to see its meaning. ${RDB ? `${RDB.items.length.toLocaleString()} words, available offline.` : ""}</p>`;
+    return;
+  }
+  if (!RDB) {
+    box.innerHTML = `<p class="rd-note">Opening Radheef…</p>`;
+    try { await loadRadheef(); } catch { box.innerHTML = `<p class="rd-note">Radheef could not be loaded. Connect to the internet once and try again.</p>`; return; }
+    if ($("#rdWord").value !== q) return; // typing moved on
+  }
+  const r = searchRadheef(q); if (!r) return;
+  let html = "";
+  if (r.exact.length) html += r.exact.map(entryHTML).join("");
+  else if (r.stem.length) html += `<div class="rd-label">Closest word in Radheef</div>` + r.stem.map(entryHTML).join("");
+  if (r.starts.length) html += `<div class="rd-label">${r.exact.length || r.stem.length ? "More words" : "Words starting with"} <span class="dv">${esc(q.trim())}</span></div>` +
+    r.starts.map(e => `<button type="button" class="rd-row" data-rdhw="${esc(e.hw)}"><b>${esc(e.hw)}</b><span>${esc(e.senses[0])}</span></button>`).join("");
+  if (!html) html = `<p class="rd-note">No word found in Radheef. Check the spelling, or try the word without its ending.</p>`;
+  box.innerHTML = html; box.scrollTop = 0;
+}
+let rdT;
 function openRadheef(){
-  $("#rdWord").value = ""; $("#rdPhon").checked = pref("rdPhon", true); renderRecent();
-  $("#rdlg").showModal(); setTimeout(() => $("#rdWord").focus(), 60);
+  $("#rdWord").value = ""; $("#rdPhon").checked = pref("rdPhon", true);
+  $("#rdlg").showModal(); renderRadheef(); setTimeout(() => $("#rdWord").focus(), 60);
+  loadRadheef().then(() => { if (!$("#rdWord").value.trim()) renderRadheef(); }).catch(() => {});
 }
+function showWord(w){ $("#rdWord").value = w; remember(w); renderRadheef(); }
 function copyText(t){
-  // The old copy command works inside the Android app too and runs before the browser takes focus.
   const ta = document.createElement("textarea"); ta.value = t; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
   document.body.appendChild(ta); ta.select(); let ok = false;
   try { ok = document.execCommand("copy"); } catch {}
@@ -897,27 +969,31 @@ function copyText(t){
   if (!ok && navigator.clipboard) { navigator.clipboard.writeText(t).catch(() => {}); ok = true; }
   return ok;
 }
-function lookUp(word){
+// Radheef's own website, for anything beyond the dictionary text (it has no per-word link, so the word is copied).
+function openRadheefWeb(word){
   word = (word || "").trim();
-  if (!word) { $("#rdWord").focus(); toast("Type a word first"); return; }
-  setPref("rdRecent", [word, ...pref("rdRecent", []).filter(w => w !== word)].slice(0, 12));
-  $("#rdlg").close(); // first: while the box is open the rest of the page is locked, and copying happens there
-  const copied = copyText(word);
+  $("#rdlg").close(); // while the box is open the rest of the page is locked, and copying happens there
+  const copied = word && copyText(word);
   const a = document.createElement("a"); a.href = RADHEEF_URL; a.target = "_blank"; a.rel = "noopener";
   document.body.appendChild(a); a.click(); a.remove();
-  toast(copied ? `“${word}” copied. Paste it into Radheef’s search box.` : `Type “${word}” into Radheef’s search box.`);
+  if (copied) toast(`“${word}” copied. Paste it into Radheef’s search box.`);
 }
 $("#dictBtn").onclick = openRadheef;
 $("#rDict").onclick = openRadheef;
-$("#rdGo").onclick = () => lookUp($("#rdWord").value);
-$("#rdWord").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); lookUp(e.target.value); } });
+$("#rdWeb").onclick = e => { e.preventDefault(); openRadheefWeb($("#rdWord").value); };
+$("#rdWord").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); const w = e.target.value.trim(); if (w) { remember(w); renderRadheef(); } } });
 $("#rdWord").addEventListener("input", e => {
-  if (!$("#rdPhon").checked) return;
-  const el = e.target, pos = el.selectionStart, v = toThaana(el.value);
-  if (v !== el.value) { el.value = v; el.setSelectionRange(pos, pos); } // one letter in, one letter out: the cursor stays put
+  if ($("#rdPhon").checked) {
+    const el = e.target, pos = el.selectionStart, v = toThaana(el.value);
+    if (v !== el.value) { el.value = v; el.setSelectionRange(pos, pos); } // one letter in, one letter out: the cursor stays put
+  }
+  clearTimeout(rdT); rdT = setTimeout(renderRadheef, 120);
 });
 $("#rdPhon").onchange = e => setPref("rdPhon", e.target.checked);
-$("#rdRecent").addEventListener("click", e => { const b = e.target.closest("[data-rd]"); if (b) lookUp(b.dataset.rd); });
+$("#rdResults").addEventListener("click", e => {
+  const r = e.target.closest("[data-rd]"), h = e.target.closest("[data-rdhw]");
+  if (r) showWord(r.dataset.rd); else if (h) showWord(h.dataset.rdhw);
+});
 
 /* ================= Install as an app ================= */
 const INSTALL_URL = "https://huxsiraj-gif.github.io/story-shelf/?install";
