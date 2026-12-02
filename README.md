@@ -11,7 +11,16 @@ It is a single page (`index.html`) with no build step. PDFs are drawn with [PDF.
 
 ## Setup
 
-It is published with GitHub Pages at **https://huxsiraj-gif.github.io/story-shelf/** (Settings → Pages → Deploy from a branch → `main`, `/ (root)`); every push to `main` updates the site. Any static host works, as long as it serves HTTPS. There is nothing else to set up: no database and no login.
+It is published with GitHub Pages at **https://huxsiraj-gif.github.io/story-shelf/** (Settings → Pages → Deploy from a branch → `main`, `/ (root)`); every push to `main` updates the site. Any static host works, as long as it serves HTTPS.
+
+## Account & sync (Supabase)
+
+Everything is kept on the device and works offline. Logging in (Settings → Account & sync, email and password) also saves stories, bookmarks and the reading log to the **story-shelf** Supabase project, so they are the same on every device and survive reinstalling. The project address and publishable key are built into `index.html`; they are public by design, and row-level security keeps every row and file private to its owner.
+
+- Tables `stories`, `story_bookmarks`, `story_log`, keyed per account by `(user_id, id)`; PDFs and covers in the private `stories` bucket under `<user id>/`. The full setup is in `supabase.sql` (safe to run again).
+- Changes are queued on the device and sent when online; other devices' changes come in when the app opens, comes back to the front, or on **Sync now**. On login, anything on the device that the account does not have yet (an older shelf, a restored backup) is uploaded.
+- Supabase's free plan allows 1 GB of files and 50 MB per file. A bigger PDF stays on the device it was added on.
+- Accounts can be made in the app (**Create account**; Supabase sends a confirmation email) or in the Supabase dashboard (Authentication → Users → Add user, with *Auto confirm*).
 
 ## Dictionary (Radheef)
 
@@ -41,6 +50,7 @@ cp android/dhivehi-vaahaka.apk .
 | `sw.js` | Offline support |
 | `manifest.webmanifest`, `icon*.png`, `icon.svg` | Lets you install it as an app |
 | `brand/` | The logo (`icon.svg`) and the full logo with the names and dedication |
+| `supabase.sql` | The Supabase tables, access rules and file bucket for Account & sync |
 | `dict/radheef.json`, `tools/build-dictionary.py` | The Radheef dictionary (Dhivehi Language Academy, used with permission) and the script that builds it |
 | `fonts/` | Noto Sans Thaana (SIL Open Font License) for the Dhivehi text |
 | `lib/` | PDF.js |

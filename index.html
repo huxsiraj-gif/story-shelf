@@ -46,6 +46,7 @@ h1,h2,h3,.serif{font-family:Georgia,"Iowan Old Style","Palatino Linotype",serif,
 .dv{font-family:var(--dv),sans-serif;direction:rtl}
 .book h3,.continue h3,.item b,#rTitle{unicode-bidi:plaintext}
 button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--accent)}
 .btn{border:0;border-radius:10px;padding:10px 16px;min-height:44px;background:var(--accent);color:var(--accent-ink);font-weight:600}
 .btn.ghost{background:var(--chip);color:var(--accent)}
 .btn.danger{background:transparent;color:#c0392b;border:1px solid rgba(192,57,43,.35)}
@@ -57,6 +58,10 @@ input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .hidden{display:none!important}
 .chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--mute);display:inline-flex;gap:7px;align-items:center;min-height:36px;white-space:nowrap}
 .chip i{width:8px;height:8px;border-radius:50%;background:var(--mute);flex:none}
+.chip.sync{padding:6px 10px;min-height:36px;gap:6px}
+.chip.ok i{background:#3a9d5d}.chip.busy i{background:var(--accent);animation:pulse 1s infinite}.chip.warn i{background:#d08a1f}.chip.bad i{background:#c0392b}
+@keyframes pulse{50%{opacity:.25}}
+.field label{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px}
 .chip.install{background:var(--accent);color:var(--accent-ink);border-color:transparent;font-weight:600}
 .chip.install svg{width:16px;height:16px}
 @media (max-width:430px){.chip.install span{display:none}.chip.install{padding:6px 10px}header.top .row{gap:4px}header.top h1{font-size:18px}header.top .brand{gap:8px}header.top .brand img{width:34px;height:34px}}
@@ -247,6 +252,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 <header class="top"><div class="row">
   <div class="brand"><img src="icon.svg" alt=""><div style="min-width:0"><h1>Dhivehi <span>Vaahaka</span></h1><small class="dv">ދިވެހި ވާހަކަ</small></div></div>
   <button class="chip install hidden" id="installBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Install</span></button>
+  <button class="chip sync" id="syncChip" data-go="settings" aria-label="Sync"><i></i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-.5 9.5z"/></svg><span class="hidden">…</span></button>
   <button class="icon-btn" id="themeBtn" aria-label="Switch light or dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
 </div></header>
 
@@ -282,7 +288,10 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 
   <!-- Settings -->
   <section id="v-settings" class="hidden">
-    <div class="section-title" style="margin-top:4px">Install the app</div>
+    <div class="section-title" style="margin-top:4px">Account &amp; sync</div>
+    <div class="card" id="acct"></div>
+
+    <div class="section-title">Install the app</div>
     <div class="card" id="installCard"></div>
 
     <div class="section-title">Add stories</div>
@@ -325,7 +334,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
         <label class="btn ghost" style="cursor:pointer">Restore from a backup<input type="file" id="restoreFile" hidden></label>
       </div>
       <p id="backupInfo" style="margin:8px 0 0;font-size:13px;color:var(--mute)">A backup is one file with all your stories, bookmarks, reading log, added fonts and settings. Keep it safe, and use it to move your shelf to another phone, the Android app or the new web address. Restoring adds to what is here and never deletes anything.</p>
-      <p style="margin:12px 0 0;font-size:13px;color:var(--mute)">Stories, bookmarks and the reading log are kept on this device, so everything works offline. They are not shared with your other devices, and clearing this browser&#39;s data or uninstalling the app removes them.</p>
+      <p style="margin:12px 0 0;font-size:13px;color:var(--mute)">Everything is kept on this device, so it works offline. When you are logged in, stories, bookmarks and the reading log are also saved to your account and kept the same on all your devices; otherwise clearing this browser&#39;s data or uninstalling the app removes them.</p>
     </div>
 
     <div class="section-title">About</div>
@@ -458,6 +467,218 @@ function ask(title, bodyHTML, okText = "OK", infoOnly = false){
   return new Promise(res => d.addEventListener("close", () => res(d.returnValue === "ok" ? (f ? f.value : true) : null), { once: true }));
 }
 
+/* ================= Supabase (plain fetch, no library) ================= */
+// Dhivehi Vaahaka's own Supabase project. The address and publishable key are public by design:
+// every row and file is locked to its owner by row-level security.
+const SB_URL = "https://kxwuhibzlhdfaytufksu.supabase.co", SB_KEY = "sb_publishable_ac1NB_PiDL6bAqJlCjlyyg_A-ijh2SL";
+class NetErr extends Error {}
+class AuthErr extends Error {}
+class HttpErr extends Error { constructor(m, status, code){ super(m); this.status = status; this.code = code; } }
+let SB = pref("sb", null); // { url, key, email, uid, at, rt, exp, needLogin }
+if (SB && SB.url !== SB_URL) SB = null; // a login from the earlier test version belongs to another project
+const saveSB = () => setPref("sb", SB);
+async function http(url, opt = {}, ms = 30000){
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+  try { return await fetch(url, { ...opt, signal: ac.signal }); }
+  catch (e) { throw new NetErr(e.name === "AbortError" ? "The connection timed out" : "No connection"); }
+  finally { clearTimeout(t); }
+}
+const sess = j => ({ at: j.access_token, rt: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000 - 60000 });
+const authErr = (j, r, what) => new Error(j.error_description || j.msg || j.message || j.error || `${what} failed (${r.status})`);
+async function signIn(email, pw){
+  const r = await http(SB_URL + "/auth/v1/token?grant_type=password", { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email, password: pw }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw authErr(j, r, "Login");
+  return { url: SB_URL, key: SB_KEY, email, uid: j.user.id, ...sess(j) };
+}
+// New account. If the project asks new users to confirm their email first, there is no session yet.
+async function signUp(email, pw){
+  // The confirmation email links back to this app (where the project allows it).
+  const back = /^https:/.test(location.href) && !inAndroidApp ? `?redirect_to=${encodeURIComponent(location.origin + location.pathname)}` : "";
+  const r = await http(SB_URL + "/auth/v1/signup" + back, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email, password: pw }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw authErr(j, r, "Creating the account");
+  return j.access_token ? { url: SB_URL, key: SB_KEY, email, uid: j.user.id, ...sess(j) } : null;
+}
+async function token(force){
+  if (!SB || SB.needLogin) throw new AuthErr("Not logged in");
+  if (!force && SB.exp > Date.now()) return SB.at;
+  const r = await http(SB.url + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: { apikey: SB.key, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: SB.rt }) });
+  if (r.status >= 400 && r.status < 500) { SB.needLogin = true; saveSB(); throw new AuthErr("Your login has expired. Please log in again."); }
+  if (!r.ok) throw new NetErr("The server is busy");
+  Object.assign(SB, sess(await r.json())); saveSB(); return SB.at;
+}
+// One call to Supabase with the login headers; on 401 it refreshes the login once and retries.
+async function sb(path, opt = {}, ms){
+  for (let n = 0; ; n++) {
+    const at = await token(n > 0);
+    const r = await http(SB.url + path, { ...opt, headers: { apikey: SB.key, Authorization: "Bearer " + at, ...(opt.headers || {}) } }, ms);
+    if (r.status !== 401 || n > 0) return r;
+  }
+}
+async function ok(r, what){
+  if (r.ok) return r;
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 || r.status === 403 && /jwt/i.test(j.message || "")) throw new AuthErr("Your login has expired. Please log in again.");
+  throw new HttpErr(j.message || j.error || `${what} failed (${r.status})`, +j.statusCode || r.status, j.code);
+}
+const iso = t => t ? new Date(t).toISOString() : null;
+const msOf = s => s ? Date.parse(s) : 0;
+const rest = {
+  async list(table, q = ""){ return (await ok(await sb(`/rest/v1/${table}?select=*${q}`), "Loading")).json(); },
+  // Rows are keyed per account (user_id, id), so the same story can live in two accounts independently.
+  async upsert(table, row){ await ok(await sb(`/rest/v1/${table}?on_conflict=user_id,id`, { method: "POST", headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(row) }), "Saving"); },
+  async remove(table, filter){ await ok(await sb(`/rest/v1/${table}?${filter}`, { method: "DELETE" }), "Deleting"); },
+};
+const filePath = (id, ext) => `${SB.uid}/${id}.${ext}`;
+async function upload(path, blob, type){ await ok(await sb(`/storage/v1/object/stories/${path}`, { method: "POST", headers: { "Content-Type": type, "x-upsert": "true" }, body: blob }, 600000), "Upload"); }
+async function download(path){ return (await ok(await sb(`/storage/v1/object/authenticated/stories/${path}`, {}, 600000), "Download")).blob(); }
+async function removeFiles(paths){ await ok(await sb(`/storage/v1/object/stories`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prefixes: paths }) }), "Deleting files"); }
+
+/* ================= Sync queue ================= */
+// Queue keys: "story:<id>", "bm:<id>", "log:<id>" mean "make the server match this item as it is on this device now"
+// (deleted here → deleted there). "clear:<table>:<time>" removes everything older than <time>.
+const TABLE = { story: "stories", bm: "story_bookmarks", log: "story_log" };
+const STORE = { story: "stories", bm: "marks", log: "reads" };
+const toRow = {
+  story: s => ({ id: s.id, title: s.title, pages: s.pages, size: s.size, added_at: iso(s.addedAt), last_page: s.lastPage, last_opened: iso(s.lastOpened), dir: s.dir || null, updated_at: new Date().toISOString() }),
+  bm: m => ({ id: m.id, story_id: m.storyId, page: m.page, note: m.note || "", created_at: iso(m.createdAt) }),
+  log: l => ({ id: l.id, story_id: l.storyId, title: l.title, started_at: iso(l.start), ended_at: iso(l.end), from_page: l.fromPage, to_page: l.toPage, pages_viewed: l.pagesViewed || 1 }),
+};
+const fromRow = {
+  story: r => ({ id: r.id, title: r.title, pages: r.pages, size: +r.size, addedAt: msOf(r.added_at), lastPage: r.last_page, lastOpened: msOf(r.last_opened), ...(r.dir ? { dir: r.dir } : {}), uploaded: true }),
+  bm: r => ({ id: r.id, storyId: r.story_id, page: r.page, note: r.note, createdAt: msOf(r.created_at) }),
+  log: r => ({ id: r.id, storyId: r.story_id, title: r.title, start: msOf(r.started_at), end: msOf(r.ended_at), fromPage: r.from_page, toPage: r.to_page, pagesViewed: r.pages_viewed }),
+};
+let qseq = Date.now();
+async function enqueue(key){
+  if (!SB) return; // not logged in: nothing to send (logging in uploads what is missing)
+  await tx("queue", "readwrite", async o => { const e = await wrap(o.get(key)); o.put(e ? { ...e, ver: e.ver + 1 } : { key, seq: ++qseq, ver: 1 }); });
+  soon();
+}
+let soonT; function soon(ms = 1500){ clearTimeout(soonT); soonT = setTimeout(sync, ms); setStatus(); }
+
+async function pushOne(key){
+  const [kind, id, extra] = key.split(":");
+  if (kind === "clear") { await rest.remove(id, `${id === "story_log" ? "started_at" : "created_at"}=lte.${iso(+extra)}`); return; }
+  const local = await get(STORE[kind], id);
+  if (!local) {
+    await rest.remove(TABLE[kind], "id=eq." + encodeURIComponent(id));
+    if (kind === "story") await removeFiles([filePath(id, "pdf"), filePath(id, "jpg")]);
+    return;
+  }
+  if (kind === "story") {
+    if (local.syncError) return; // kept on this device only
+    if (!local.uploaded) {
+      const f = await get("files", id);
+      if (f) { setStatus(`Uploading “${local.title}”…`); await upload(filePath(id, "pdf"), f.blob, "application/pdf"); }
+      if (local.cover) await upload(filePath(id, "jpg"), local.cover, "image/jpeg");
+      await patch("stories", id, { uploaded: true });
+    }
+  }
+  await rest.upsert(TABLE[kind], { user_id: SB.uid, ...toRow[kind](local) });
+}
+const retryLater = e => e instanceof NetErr || e instanceof AuthErr || (e instanceof HttpErr && (e.status >= 500 || e.status === 408 || e.status === 429));
+async function flush(){
+  const ops = (await all("queue")).sort((a, b) => a.seq - b.seq);
+  for (const op of ops) {
+    try { await pushOne(op.key); }
+    catch (e) {
+      if (retryLater(e)) throw e;
+      // The server refused this change for good (e.g. file too large). Keep the local copy and tell the user.
+      console.warn("Not synced:", op.key, e);
+      const [kind, id] = op.key.split(":");
+      if (kind === "story") {
+        const msg = e.status === 413 ? "Too large to sync (Supabase allows up to 50 MB per file)" : e.message;
+        const s = await patch("stories", id, { syncError: msg });
+        toast(`“${s?.title || "Story"}” stays on this device only: ${msg}`);
+      }
+    }
+    await tx("queue", "readwrite", async o => { const cur = await wrap(o.get(op.key)); if (cur && cur.ver === op.ver) o.delete(op.key); });
+  }
+}
+// Bring server changes (made on other devices) into the local copy.
+async function mergeInto(kind, rows){
+  const pending = new Set(await keys("queue"));
+  const removed = [];
+  const n = await tx(STORE[kind], "readwrite", async o => {
+    const locals = await wrap(o.getAll()), lm = new Map(locals.map(l => [l.id, l])), seen = new Set(); let n = 0;
+    for (const r of rows) {
+      seen.add(r.id);
+      if (pending.has(kind + ":" + r.id)) continue;
+      const m = fromRow[kind](r), cur = lm.get(r.id);
+      if (cur && Object.keys(m).every(k => cur[k] === m[k])) continue;
+      o.put({ ...(cur || {}), ...m }); n++;
+    }
+    for (const l of locals) if (!seen.has(l.id) && !pending.has(kind + ":" + l.id) && !l.syncError && (kind !== "story" || l.uploaded)) { o.delete(l.id); removed.push(l.id); n++; }
+    return n;
+  });
+  if (kind === "story") for (const id of removed) { await del("files", id); await delWhere("marks", id); }
+  return n;
+}
+// After logging in: send up whatever this device has that the account doesn't yet (an existing shelf,
+// a restored backup). Stories are compared by id, so nothing is uploaded twice.
+async function uploadMissing(){
+  const [rs, rb, rl] = await Promise.all([rest.list("stories", "&select=id"), rest.list("story_bookmarks", "&select=id"), rest.list("story_log", "&select=id")]);
+  const has = new Set([...rs, ...rb, ...rl].map(r => r.id));
+  for (const st of await all("stories")) if (!has.has(st.id)) { await patch("stories", st.id, { uploaded: false, syncError: null }); await enqueue("story:" + st.id); }
+  for (const m of await all("marks")) if (!has.has(m.id)) await enqueue("bm:" + m.id);
+  for (const r of await all("reads")) if (!has.has(r.id)) await enqueue("log:" + r.id);
+}
+async function pull(){
+  const [rs, rb, rl] = await Promise.all([rest.list("stories"), rest.list("story_bookmarks"), rest.list("story_log", "&order=started_at.desc&limit=2000")]);
+  const n = (await mergeInto("story", rs)) + (await mergeInto("bm", rb)) + (await mergeInto("log", rl));
+  if (n) rerender();
+  fetchCovers();
+}
+let coversBusy = false;
+async function fetchCovers(){
+  if (coversBusy || !SB) return; coversBusy = true;
+  try {
+    for (const s of await all("stories")) {
+      if (s.cover || !s.uploaded || s.noCover) continue;
+      try { const blob = await download(filePath(s.id, "jpg")); await patch("stories", s.id, { cover: blob }); rerender(); }
+      catch (e) { if (retryLater(e)) break; await patch("stories", s.id, { noCover: true }); }
+    }
+  } finally { coversBusy = false; }
+}
+
+let syncing = false, again = false, lastErr = "", lastSync = pref("lastSync", 0);
+async function sync(){
+  if (!SB || SB.needLogin) return setStatus();
+  if (syncing) { again = true; return; }
+  syncing = true; again = false; lastErr = ""; setStatus("Syncing…");
+  try {
+    await flush();
+    if (!(await count("queue"))) { await pull(); lastSync = Date.now(); setPref("lastSync", lastSync); }
+  } catch (e) {
+    console.warn("Sync stopped:", e);
+    lastErr = e instanceof NetErr ? "Offline" : e.message;
+  } finally {
+    syncing = false; setStatus();
+    if (!R.story) rerender();
+    if (view === "settings") { renderAccount(true); renderSettings(); }
+    if (again) soon(300);
+  }
+}
+async function setStatus(busyText){
+  const chip = $("#syncChip"); const waiting = await count("queue").catch(() => 0);
+  let cls, txt;
+  if (!SB) [cls, txt] = ["", "Sync off"];
+  else if (SB.needLogin) [cls, txt] = ["bad", "Log in again"];
+  else if (busyText || syncing) [cls, txt] = ["busy", busyText || "Syncing…"];
+  else if (lastErr === "Offline" || !navigator.onLine) [cls, txt] = ["warn", waiting ? `Offline · ${waiting} waiting` : "Offline"];
+  else if (lastErr) [cls, txt] = ["bad", "Sync problem"];
+  else if (waiting) [cls, txt] = ["busy", `${waiting} waiting`];
+  else [cls, txt] = ["ok", "Synced"];
+  chip.className = "chip sync " + cls; chip.querySelector("span").textContent = txt;
+  chip.title = lastErr || txt; chip.setAttribute("aria-label", "Sync: " + txt);
+  const st = $("#acctState"); if (st) { st.innerHTML = `<i></i>${esc(txt)}`; st.className = "chip " + cls; }
+}
+addEventListener("online", () => sync());
+addEventListener("offline", () => setStatus());
+document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
+
 /* ================= Theme ================= */
 function applyTheme(){ const t = pref("theme", null); if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }
 applyTheme();
@@ -472,7 +693,7 @@ function go(v){
   document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("on", b.dataset.go === v));
   scrollTo(0, 0);
   RENDER[v]();
-  if (v === "settings") renderInstall();
+  if (v === "settings") { renderAccount(); renderInstall(); }
 }
 let rrT; function rerender(){ clearTimeout(rrT); rrT = setTimeout(() => RENDER[view](), 100); }
 document.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
@@ -524,12 +745,12 @@ document.addEventListener("click", async e => {
   const d = e.target.closest("[data-bmdel]"), n = e.target.closest("[data-bmnote]");
   if (!d && !n) return;
   e.stopPropagation();
-  if (d) { await del("marks", d.dataset.bmdel); toast("Bookmark removed"); }
+  if (d) { await del("marks", d.dataset.bmdel); enqueue("bm:" + d.dataset.bmdel); toast("Bookmark removed"); }
   else {
     const m = await get("marks", n.dataset.bmnote); if (!m) return;
     const v = await ask("Bookmark note", `<input type="text" maxlength="200" placeholder="e.g. The dragon appears" value="${esc(m.note || "")}">`, "Save");
     if (v == null) return;
-    await patch("marks", m.id, { note: v.trim() });
+    await patch("marks", m.id, { note: v.trim() }); enqueue("bm:" + m.id);
   }
   refreshAfterBm();
 }, true);
@@ -558,6 +779,69 @@ async function renderHistory(){
       <span class="pill">${l.pagesViewed || 1} pg</span></div>`;
   }
   $("#histList").innerHTML = html + "</div>";
+}
+
+/* ================= Settings: account ================= */
+function renderAccount(statusOnly){
+  const box = $("#acct");
+  const loggedIn = SB && !SB.needLogin;
+  if (statusOnly && !loggedIn) return; // don't wipe a half-typed login form
+  if (!loggedIn) {
+    box.innerHTML = `<p style="margin:0 0 4px">${SB?.needLogin ? "Your login has expired. Enter your password to carry on syncing." : "Log in to keep your stories, bookmarks and reading log safe in the cloud, and the same on every phone and computer you use."}</p>
+      <div class="field"><label for="le">Email</label><input id="le" type="email" autocomplete="username" value="${esc(SB?.email || pref("lastEmail", ""))}"></div>
+      <div class="field"><label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password"></div>
+      <p id="lerr" style="color:#c0392b;min-height:1em;margin:10px 0"></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="lgo" style="flex:1">Log in</button><button class="btn ghost" id="lnew" style="flex:1">Create account</button></div>`;
+    $("#lgo").onclick = () => login(false);
+    $("#lnew").onclick = () => login(true);
+    $("#lp").onkeydown = e => { if (e.key === "Enter") login(false); };
+    return;
+  }
+  box.innerHTML = `<div class="setrow"><div style="min-width:0"><b>Logged in</b><br><span style="color:var(--mute);font-size:14px;word-break:break-all">${esc(SB.email)}</span></div><span class="chip" id="acctState"><i></i></span></div>
+    <p style="margin:6px 0 12px;font-size:13px;color:var(--mute)">${lastErr && lastErr !== "Offline" ? "Last problem: " + esc(lastErr) + "<br>" : ""}Last synced: ${lastSync ? ago(lastSync).toLowerCase() : "not yet"}</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="syncNow">Sync now</button><button class="btn danger" id="logout">Log out</button></div>`;
+  $("#syncNow").onclick = () => sync();
+  $("#logout").onclick = logout;
+  setStatus();
+}
+async function login(create){
+  const email = $("#le").value.trim(), pw = $("#lp").value, err = $("#lerr");
+  if (!/^\S+@\S+\.\S+$/.test(email)) { err.textContent = "Enter your email address."; return; }
+  if (pw.length < 6) { err.textContent = "The password needs at least 6 characters."; return; }
+  err.style.color = "var(--mute)"; err.textContent = create ? "Creating your account…" : "Logging in…";
+  try {
+    const ses = create ? await signUp(email, pw) : await signIn(email, pw);
+    setPref("lastEmail", email);
+    if (!ses) { err.textContent = "Account created. Open the confirmation email we sent you, then come back and log in."; return; }
+    if (SB?.uid && SB.uid !== ses.uid) await wipeLocal(); // a different person: don't mix their stories
+    SB = ses; saveSB(); lastErr = "";
+    toast("Logged in. Syncing your stories…");
+    renderAccount();
+    try { await uploadMissing(); } catch (e) { console.warn(e); }
+    sync();
+  } catch (e) {
+    const m = String(e.message || e);
+    err.style.color = "#c0392b";
+    err.textContent = /Invalid login|invalid_grant|credentials/i.test(m) ? "Wrong email or password."
+      : /not confirmed/i.test(m) ? "Please confirm your email first (check your inbox), then log in."
+      : /already registered|already exists/i.test(m) ? "There is already an account with this email. Log in instead."
+      : e instanceof NetErr ? "Could not connect. Check your internet connection." : m;
+  }
+}
+async function wipeLocal(){
+  for (const s of ["stories", "marks", "reads", "queue"]) await clear(s);
+  // Story PDFs go; fonts the reader added are a setting of this device and stay.
+  for (const k of await keys("files")) if (!String(k).startsWith("font:")) await del("files", k);
+  urls.forEach(u => URL.revokeObjectURL(u.url)); urls.clear();
+}
+async function logout(){
+  const waiting = await count("queue");
+  const msg = (waiting ? `<p style="margin:0 0 8px"><b>${waiting} change(s) have not reached Supabase yet and will be lost.</b></p>` : "") +
+    `<p style="margin:0">Your stories will be removed from this device. Everything already synced stays safe in your account; log in again to get it back.</p>`;
+  if (!await ask("Log out?", msg, "Log out")) return;
+  if (SB?.at) fetch(SB.url + "/auth/v1/logout", { method: "POST", headers: { apikey: SB.key, Authorization: "Bearer " + SB.at } }).catch(() => {});
+  SB = null; saveSB(); setPref("lastSync", null); lastSync = 0; lastErr = "";
+  await wipeLocal(); setStatus(); go("settings"); toast("Logged out");
 }
 
 /* ================= Settings: stories ================= */
@@ -604,7 +888,8 @@ async function addFiles(files){
       const dir = await detectDir(doc);
       const id = uuid();
       await put("files", { id, blob: new Blob([buf], { type: "application/pdf" }) });
-      await put("stories", { id, title, pages: doc.numPages, size: f.size, cover, addedAt: Date.now(), lastPage: 1, lastOpened: 0, dir });
+      await put("stories", { id, title, pages: doc.numPages, size: f.size, cover, addedAt: Date.now(), lastPage: 1, lastOpened: 0, dir, uploaded: false });
+      await enqueue("story:" + id);
       task.destroy(); ok++;
     } catch (err) { console.error(err); toast(`Could not read ${f.name}`); }
   }
@@ -641,23 +926,24 @@ document.addEventListener("click", async e => {
   const dv = e.target.closest("[data-dir]");
   if (dv) {
     const st = await get("stories", dv.dataset.dir); const dir = st.dir === "ltr" ? "rtl" : "ltr";
-    await patch("stories", st.id, { dir }); toast(`“${st.title}”: pages now turn ${dirLabel(dir)}`); renderSettings(); return;
+    await patch("stories", st.id, { dir }); enqueue("story:" + st.id); toast(`“${st.title}”: pages now turn ${dirLabel(dir)}`); renderSettings(); return;
   }
   const rn = e.target.closest("[data-rename]"), rm = e.target.closest("[data-remove]");
   if (rn) {
     const s = await get("stories", rn.dataset.rename);
     const v = await ask("Rename story", `<input type="text" maxlength="120" value="${esc(s.title)}">`, "Save");
-    if (v && v.trim()) { await patch("stories", s.id, { title: v.trim() }); renderSettings(); }
+    if (v && v.trim()) { await patch("stories", s.id, { title: v.trim() }); enqueue("story:" + s.id); renderSettings(); }
   } else if (rm) {
     const s = await get("stories", rm.dataset.remove);
     if (!await ask("Delete story?", `<p style="margin:0">“${esc(s.title)}” and its bookmarks will be deleted. Its reading log entries stay.</p>`, "Delete")) return;
     await del("stories", s.id); await del("files", s.id); await delWhere("marks", s.id);
+    enqueue("story:" + s.id);
     const u = urls.get(s.id); if (u) URL.revokeObjectURL(u.url); urls.delete(s.id);
     toast("Story deleted"); renderSettings();
   }
 });
-$("#clearLog").onclick = async () => { if (await ask("Clear reading log?", "<p style='margin:0'>All reading history will be removed. Stories and bookmarks stay.</p>", "Clear")) { await clear("reads"); toast("Reading log cleared"); } };
-$("#clearBm").onclick = async () => { if (await ask("Remove all bookmarks?", "<p style='margin:0'>Every bookmark in every story will be removed.</p>", "Remove")) { await clear("marks"); toast("Bookmarks removed"); } };
+$("#clearLog").onclick = async () => { if (await ask("Clear reading log?", "<p style='margin:0'>All reading history will be removed. Stories and bookmarks stay.</p>", "Clear")) { await clear("reads"); enqueue("clear:story_log:" + Date.now()); toast("Reading log cleared"); } };
+$("#clearBm").onclick = async () => { if (await ask("Remove all bookmarks?", "<p style='margin:0'>Every bookmark in every story will be removed.</p>", "Remove")) { await clear("marks"); enqueue("clear:story_bookmarks:" + Date.now()); toast("Bookmarks removed"); } };
 
 /* ================= Reader ================= */
 const R = { story: null, doc: null, task: null, page: 1, two: false, busy: false, session: null, marks: [] };
@@ -705,12 +991,20 @@ async function openStory(id, page){
   history.pushState({ reader: true }, "");
   let f = await get("files", id);
   if (!f) {
-    toast("This story's PDF is not on this device. Delete it in Settings and add it again.");
-    closeReader();
-    return;
+    $("#rLoading").textContent = `Downloading “${s.title}” (${fmtSize(s.size)})…`;
+    try {
+      if (!s.uploaded || !SB || SB.needLogin) throw new Error(SB ? "this story's PDF is not on this device" : "log in on the Settings page to download it");
+      f = { id, blob: await download(filePath(id, "pdf")) };
+      await put("files", f);
+    } catch (e) {
+      toast("Could not open the story: " + (e instanceof NetErr ? "no connection" : e.message));
+      if (R.story?.id === id) closeReader();
+      return;
+    }
+    if (R.story?.id !== id) return; // closed while downloading
   }
   R.task = pdfjs.getDocument({ data: await f.blob.arrayBuffer() }); R.doc = await R.task.promise;
-  if (!s.dir) { s.dir = await detectDir(R.doc); await patch("stories", id, { dir: s.dir }); } // stories added before directions existed
+  if (!s.dir) { s.dir = await detectDir(R.doc); await patch("stories", id, { dir: s.dir }); enqueue("story:" + id); } // stories added before directions existed
   setDir(s.dir);
   R.session = { id: uuid(), storyId: s.id, title: s.title, start: Date.now(), end: Date.now(), fromPage: R.page, toPage: R.page, seen: new Set(), saved: false };
   s.lastOpened = Date.now(); await patch("stories", id, { lastOpened: s.lastOpened });
@@ -727,7 +1021,7 @@ function setDir(dir){
 $("#dirBtn").onclick = async () => {
   if (!R.story) return;
   R.story.dir = R.rtl ? "ltr" : "rtl";
-  await patch("stories", R.story.id, { dir: R.story.dir });
+  await patch("stories", R.story.id, { dir: R.story.dir }); enqueue("story:" + R.story.id);
   setDir(R.story.dir); draw();
   toast(`Pages now turn ${dirLabel(R.story.dir)}`);
 };
@@ -741,6 +1035,7 @@ async function closeReader(fromPop){
   spread.innerHTML = "";
   if (!fromPop) history.back();
   go(view);
+  sync();
 }
 async function saveSession(){
   const S = R.session; if (!S) return;
@@ -748,9 +1043,10 @@ async function saveSession(){
   if (S.end - S.start < 3000 && S.seen.size <= 1 && !S.saved) return; // ignore accidental taps
   await put("reads", { id: S.id, storyId: S.storyId, title: S.title, start: S.start, end: S.end, fromPage: S.fromPage, toPage: S.toPage, pagesViewed: S.seen.size });
   S.saved = true;
+  await enqueue("log:" + S.id);
 }
 addEventListener("popstate", () => { if (R.story) closeReader(true); });
-document.addEventListener("visibilitychange", () => { if (document.hidden && R.session) saveSession(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && R.session) saveSession().then(() => sync()); });
 addEventListener("pagehide", () => { if (R.session) saveSession(); });
 
 function isTwo(){
@@ -834,7 +1130,7 @@ async function draw(dir){
   updateMarkBtn();
   R.story.lastPage = top;
   const sid = R.story.id;
-  patch("stories", sid, { lastPage: top, lastOpened: Date.now() });
+  patch("stories", sid, { lastPage: top, lastOpened: Date.now() }).then(() => enqueue("story:" + sid));
   // Pre-load next page so turning feels instant
   const nx = top + 1; if (nx <= R.story.pages) R.doc.getPage(nx);
 }
@@ -885,8 +1181,8 @@ function updateMarkBtn(){
 async function toggleMark(){
   if (!R.story) return;
   const p = markPage(); const ex = R.marks.find(m => m.page === p);
-  if (ex) { await del("marks", ex.id); toast(`Bookmark on page ${p} removed`); }
-  else { const id = uuid(); await put("marks", { id, storyId: R.story.id, page: p, note: "", createdAt: Date.now() }); toast(`Page ${p} bookmarked`); }
+  if (ex) { await del("marks", ex.id); enqueue("bm:" + ex.id); toast(`Bookmark on page ${p} removed`); }
+  else { const id = uuid(); await put("marks", { id, storyId: R.story.id, page: p, note: "", createdAt: Date.now() }); enqueue("bm:" + id); toast(`Page ${p} bookmarked`); }
   await loadMarks(); syncRibbons(); updateMarkBtn(); renderDrawer();
 }
 function syncRibbons(){
@@ -967,11 +1263,13 @@ async function restoreBackup(file){
     if (have.has(s.id)) { skipped++; continue; }
     const { pdf, cover, ...meta } = s;
     if (pdf) await put("files", { id: s.id, blob: part(pdf, "application/pdf") });
-    await put("stories", { ...meta, cover: part(cover, "image/jpeg") });
+    const { uploaded, syncError, noCover, ...rest } = meta;
+    await put("stories", { ...rest, uploaded: false, cover: part(cover, "image/jpeg") });
+    await enqueue("story:" + s.id);
     added++;
   }
-  for (const m of header.marks || []) if (!(await get("marks", m.id))) await put("marks", m);
-  for (const r of header.reads || []) if (!(await get("reads", r.id))) await put("reads", r);
+  for (const m of header.marks || []) if (!(await get("marks", m.id))) { await put("marks", m); await enqueue("bm:" + m.id); }
+  for (const r of header.reads || []) if (!(await get("reads", r.id))) { await put("reads", r); await enqueue("log:" + r.id); }
   for (const f of header.fonts || []) if (!(await get("files", f.id))) await put("files", { id: f.id, name: f.name, blob: part(f.data, "font/ttf") });
   for (const [k, v] of Object.entries(header.prefs || {})) if (pref(k, undefined) === undefined) setPref(k, v);
   return { added, skipped, marks: (header.marks || []).length };
@@ -1223,9 +1521,8 @@ if (new URLSearchParams(location.search).has("install")) {
   history.replaceState(null, "", location.pathname);
   if (!isStandalone()) setTimeout(() => { if (!installPrompt || isIOS) go("settings"); install(); }, 1200);
 }
-// Tidy up what the earlier sync version left behind (login details and its upload queue).
-try { ["sb", "cfg", "lastSync"].forEach(k => localStorage.removeItem("ss-" + k)); } catch {}
-clear("queue").catch(() => {});
+setStatus();
+sync();
 // The Android app carries its own files, so only the website needs the offline service worker.
 if ("serviceWorker" in navigator && !inAndroidApp) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>

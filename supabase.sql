@@ -1,0 +1,79 @@
+-- =====================================================================
+--  Dhivehi Vaahaka - Supabase setup for Account & sync
+--  Paste into Supabase > SQL Editor > New query > Run. Safe to run again on an empty project.
+--  Each account's rows are keyed by (user_id, id) and private to it (row-level security).
+-- =====================================================================
+
+create table if not exists public.stories (
+  user_id     uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  id          text not null,
+  title       text not null default '',
+  pages       int  not null default 1,
+  size        bigint not null default 0,          -- PDF size in bytes
+  added_at    timestamptz not null default now(),
+  last_page   int  not null default 1,            -- where the reader stopped
+  last_opened timestamptz,
+  dir         text check (dir in ('rtl','ltr')), -- page turning: rtl = Dhivehi, ltr = English
+  updated_at  timestamptz not null default now(),
+  primary key (user_id, id)
+);
+
+create table if not exists public.story_bookmarks (
+  user_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  id         text not null,
+  story_id   text not null,
+  page       int  not null,
+  note       text not null default '',
+  created_at timestamptz not null default now(),
+  primary key (user_id, id),
+  foreign key (user_id, story_id) references public.stories(user_id, id) on delete cascade
+);
+
+-- The log keeps the title so entries still make sense after a story is deleted (no foreign key on purpose).
+create table if not exists public.story_log (
+  user_id      uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  id           text not null,
+  story_id     text not null,
+  title        text not null default '',
+  started_at   timestamptz not null,
+  ended_at     timestamptz not null,
+  from_page    int not null default 1,
+  to_page      int not null default 1,
+  pages_viewed int not null default 1,
+  primary key (user_id, id)
+);
+create index if not exists story_log_user_idx on public.story_log(user_id, started_at desc);
+
+grant usage on schema public to authenticated;
+revoke all on public.stories, public.story_bookmarks, public.story_log from anon;
+grant select, insert, update, delete on public.stories, public.story_bookmarks, public.story_log to authenticated;
+
+alter table public.stories         enable row level security;
+alter table public.story_bookmarks enable row level security;
+alter table public.story_log       enable row level security;
+drop policy if exists "own stories" on public.stories;
+create policy "own stories" on public.stories for all to authenticated
+  using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+drop policy if exists "own bookmarks" on public.story_bookmarks;
+create policy "own bookmarks" on public.story_bookmarks for all to authenticated
+  using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+drop policy if exists "own log" on public.story_log;
+create policy "own log" on public.story_log for all to authenticated
+  using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+
+-- Files: private bucket, each account's files under "<user id>/"
+insert into storage.buckets (id, name, public, allowed_mime_types)
+values ('stories', 'stories', false, array['application/pdf', 'image/jpeg'])
+on conflict (id) do nothing;
+drop policy if exists "stories files read" on storage.objects;
+create policy "stories files read" on storage.objects for select to authenticated
+  using (bucket_id = 'stories' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists "stories files add" on storage.objects;
+create policy "stories files add" on storage.objects for insert to authenticated
+  with check (bucket_id = 'stories' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists "stories files change" on storage.objects;
+create policy "stories files change" on storage.objects for update to authenticated
+  using (bucket_id = 'stories' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists "stories files delete" on storage.objects;
+create policy "stories files delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'stories' and (storage.foldername(name))[1] = (select auth.uid())::text);
