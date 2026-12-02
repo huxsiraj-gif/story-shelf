@@ -796,12 +796,17 @@ addEventListener("popstate", () => { if (R.story) closeReader(true); });
 document.addEventListener("visibilitychange", () => { if (document.hidden && R.session) saveSession().then(() => sync()); });
 addEventListener("pagehide", () => { if (R.session) saveSession(); });
 
+// A phone turned sideways: wide and short.
+const phoneSideways = () => innerWidth > innerHeight && innerHeight < 600;
 function isTwo(){
   const l = pref("layout", "auto");
   if (l === "single") return false;
   if (l === "double") return innerWidth > 560;
-  return innerWidth > innerHeight && innerWidth >= 820;
+  return innerWidth > innerHeight && innerWidth >= 820 && !phoneSideways(); // a sideways phone shows one page at a time
 }
+// One page across the whole width (a sideways phone): it is taller than the screen and scrolls up and down.
+const fitWidth = () => !R.two && phoneSideways();
+const scrolls = () => R.zoom > 1 || R.fitW;
 // In two-page mode page 1 (the cover) is alone on the right, then 2-3, 4-5 …
 const spreadStart = p => (R.two ? (p <= 1 ? 1 : p - ((p - 2) % 2)) : p);
 function pagesOf(start){ if (!R.two) return [start]; if (start === 1) return [null, 1]; return [start, start + 1 <= R.story.pages ? start + 1 : null]; }
@@ -829,7 +834,7 @@ async function pageSize(){
   const v = (await R.doc.getPage(Math.min(R.page, R.story.pages))).getViewport({ scale: 1 });
   const ratio = v.width / v.height;
   let w = R.two ? W / 2 : W, h = w / ratio;
-  if (h > H) { h = H; w = h * ratio; }
+  if (h > H && !R.fitW) { h = H; w = h * ratio; }
   return { w: Math.floor(w * R.zoom), h: Math.floor(h * R.zoom) };
 }
 async function buildPages(start){
@@ -849,9 +854,9 @@ async function buildPages(start){
 }
 async function draw(dir){
   if (!R.doc) return;
-  R.two = isTwo();
+  R.two = isTwo(); R.fitW = fitWidth();
   R.page = Math.max(1, Math.min(R.story.pages, spreadStart(R.page)));
-  const anim = dir && R.zoom === 1 && pref("anim", "on") === "on" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const anim = dir && !scrolls() && pref("anim", "on") === "on" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   const old = anim ? [...spread.children] : null;
   const { els, w } = await buildPages(R.page);
   if (!R.story) return; // closed while drawing
@@ -871,8 +876,8 @@ async function draw(dir){
     setTimeout(() => flip.remove(), 560);
   } else spread.replaceChildren(...els);
   spread.classList.remove("hidden");
-  $("#stage").classList.toggle("zoomed", R.zoom > 1);
-  if (dir && R.zoom > 1) $("#stage").scrollTop = 0; // a new page starts at its top
+  $("#stage").classList.toggle("zoomed", scrolls());
+  if (dir && scrolls()) $("#stage").scrollTop = 0; // a new page starts at its top
   showZoom();
   // Track progress
   const visible = pagesOf(R.page).filter(Boolean);
@@ -928,13 +933,13 @@ $("#stage").addEventListener("touchstart", e => {
 $("#stage").addEventListener("touchend", e => {
   if (sx == null || pinch) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
   if (!(Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5)) return;
-  if (R.zoom > 1) {
+  if (scrolls()) {
     // Zoomed in: a swipe first moves across the page; it turns the page only from the page's edge.
     const st = $("#stage"), max = st.scrollWidth - st.clientWidth;
     const atEdge = dx < 0 ? sl0 >= max - 2 : sl0 <= 2;
     if (!atEdge) return;
   }
-  e.preventDefault(); turn((dx < 0) !== R.rtl ? 1 : -1);
+  if (e.cancelable) e.preventDefault(); turn((dx < 0) !== R.rtl ? 1 : -1);
 });
 
 /* ----- Zoom and page colour ----- */
@@ -959,7 +964,7 @@ $("#zOut").onclick = () => setZoom([...ZOOMS].reverse().find(z => z < R.zoom - 0
 $("#zPct").onclick = () => setZoom(R.zoom > 1 ? 1 : 2);
 // Tapping a zoomed page: left / right third turns the page, the middle shows or hides the controls.
 $("#stage").addEventListener("click", e => {
-  if (R.zoom === 1 || !R.doc || e.target.closest(".tapzone")) return;
+  if (!scrolls() || !R.doc || e.target.closest(".tapzone")) return;
   const r = $("#stage").getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
   if (x < 0.25) turn(R.rtl ? 1 : -1); else if (x > 0.75) turn(R.rtl ? -1 : 1);
   else reader.classList.contains("immersive") ? showBars(false) : reader.classList.add("immersive");
@@ -1349,7 +1354,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.24";
+const APP_VER = "1.25";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Settings sections ================= */
