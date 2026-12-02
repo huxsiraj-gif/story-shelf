@@ -62,6 +62,7 @@ input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .chip.ok i{background:#3a9d5d}.chip.busy i{background:var(--accent);animation:pulse 1s infinite}.chip.warn i{background:#d08a1f}.chip.bad i{background:#c0392b}
 @keyframes pulse{50%{opacity:.25}}
 .field label{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px}
+.pw{position:relative}.pw input{padding-right:52px}.pw .icon-btn{position:absolute;right:2px;top:50%;transform:translateY(-50%);color:var(--mute)}.pw .icon-btn.on{color:var(--accent)}
 .chip.install{background:var(--accent);color:var(--accent-ink);border-color:transparent;font-weight:600}
 .chip.install svg{width:16px;height:16px}
 @media (max-width:430px){.chip.install span{display:none}.chip.install{padding:6px 10px}header.top .row{gap:4px}header.top h1{font-size:18px}header.top .brand{gap:8px}header.top .brand img{width:34px;height:34px}}
@@ -494,7 +495,7 @@ async function signIn(email, pw){
 // New account. If the project asks new users to confirm their email first, there is no session yet.
 async function signUp(email, pw){
   // The confirmation email links back to this app (where the project allows it).
-  const back = /^https:/.test(location.href) && !inAndroidApp ? `?redirect_to=${encodeURIComponent(location.origin + location.pathname)}` : "";
+  const back = `?redirect_to=${encodeURIComponent(appLink())}`;
   const r = await http(SB_URL + "/auth/v1/signup" + back, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email, password: pw }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw authErr(j, r, "Creating the account");
@@ -789,12 +790,15 @@ function renderAccount(statusOnly){
   if (!loggedIn) {
     box.innerHTML = `<p style="margin:0 0 4px">${SB?.needLogin ? "Your login has expired. Enter your password to carry on syncing." : "Log in to keep your stories, bookmarks and reading log safe in the cloud, and the same on every phone and computer you use."}</p>
       <div class="field"><label for="le">Email</label><input id="le" type="email" autocomplete="username" value="${esc(SB?.email || pref("lastEmail", ""))}"></div>
-      <div class="field"><label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password"></div>
+      <div class="field"><label for="lp">Password</label><div class="pw"><input id="lp" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false"><button type="button" class="icon-btn" id="lpShow" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+      <p style="margin:8px 0 0;text-align:right"><a href="#" id="lforgot">Forgot password?</a></p>
       <p id="lerr" style="color:#c0392b;min-height:1em;margin:10px 0"></p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="lgo" style="flex:1">Log in</button><button class="btn ghost" id="lnew" style="flex:1">Create account</button></div>`;
     $("#lgo").onclick = () => login(false);
     $("#lnew").onclick = () => login(true);
     $("#lp").onkeydown = e => { if (e.key === "Enter") login(false); };
+    $("#lpShow").onclick = () => { const i = $("#lp"), show = i.type === "password"; i.type = show ? "text" : "password"; $("#lpShow").setAttribute("aria-pressed", show); $("#lpShow").setAttribute("aria-label", show ? "Hide password" : "Show password"); $("#lpShow").classList.toggle("on", show); };
+    $("#lforgot").onclick = e => { e.preventDefault(); forgotPassword(); };
     return;
   }
   box.innerHTML = `<div class="setrow"><div style="min-width:0"><b>Logged in</b><br><span style="color:var(--mute);font-size:14px;word-break:break-all">${esc(SB.email)}</span></div><span class="chip" id="acctState"><i></i></span></div>
@@ -804,6 +808,44 @@ function renderAccount(statusOnly){
   $("#logout").onclick = logout;
   setStatus();
 }
+// Where Supabase's emails (confirmation, password reset) should bring the reader back to.
+const appLink = () => /^https:/.test(location.href) && !inAndroidApp ? location.origin + location.pathname : "https://huxsiraj-gif.github.io/story-shelf/";
+async function forgotPassword(){
+  const email = $("#le").value.trim(), err = $("#lerr");
+  if (!/^\S+@\S+\.\S+$/.test(email)) { err.style.color = "#c0392b"; err.textContent = "Type your email address first, then tap Forgot password."; $("#le").focus(); return; }
+  err.style.color = "var(--mute)"; err.textContent = "Sending the reset email…";
+  try {
+    const r = await http(SB_URL + "/auth/v1/recover?redirect_to=" + encodeURIComponent(appLink()), { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw authErr(j, r, "Sending the email"); }
+    setPref("lastEmail", email);
+    err.textContent = `If ${email} has an account, a reset email is on its way. Open the link in it to choose a new password.`;
+  } catch (e) { err.style.color = "#c0392b"; err.textContent = e instanceof NetErr ? "Could not connect. Check your internet connection." : e.message; }
+}
+// Opened from a reset email: the link carries a one-time login (#access_token=…&type=recovery).
+async function handleAuthLink(){
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (!h.has("access_token") && !h.has("error_description")) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  if (h.get("error_description")) { toast(h.get("error_description").replace(/\+/g, " ") + ". Ask for a new email and try again."); return; }
+  const at = h.get("access_token"), type = h.get("type");
+  if (type !== "recovery") { toast("Your email is confirmed. Log in in Settings."); go("settings"); return; }
+  const pw = await ask("Choose a new password", `<p style="margin:0 0 10px">At least 6 characters. Use a password only for this app.</p><input type="text" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="New password">`, "Save password");
+  if (!pw) return;
+  if (pw.length < 6) { toast("The password needs at least 6 characters. Open the email link again."); return; }
+  try {
+    const r = await http(SB_URL + "/auth/v1/user", { method: "PUT", headers: { apikey: SB_KEY, Authorization: "Bearer " + at, "Content-Type": "application/json" }, body: JSON.stringify({ password: pw }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw authErr(j, r, "Saving the password");
+    const ses = await signIn(j.email, pw);
+    if (SB?.uid && SB.uid !== ses.uid) await wipeLocal();
+    SB = ses; saveSB(); setPref("lastEmail", j.email);
+    toast("New password saved. You are logged in.");
+    go("settings");
+    try { await uploadMissing(); } catch {}
+    sync();
+  } catch (e) { toast(e instanceof NetErr ? "Could not connect. Open the email link again when you are online." : e.message); }
+}
+
 async function login(create){
   const email = $("#le").value.trim(), pw = $("#lp").value, err = $("#lerr");
   if (!/^\S+@\S+\.\S+$/.test(email)) { err.textContent = "Enter your email address."; return; }
@@ -1523,6 +1565,8 @@ if (new URLSearchParams(location.search).has("install")) {
 }
 setStatus();
 sync();
+handleAuthLink();
+addEventListener("hashchange", handleAuthLink); // the email link can also land in an already-open app
 // The Android app carries its own files, so only the website needs the offline service worker.
 if ("serviceWorker" in navigator && !inAndroidApp) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
