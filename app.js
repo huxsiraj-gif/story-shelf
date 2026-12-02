@@ -1,0 +1,1453 @@
+import * as pdfjs from "./lib/pdf.min.mjs";
+pdfjs.GlobalWorkerOptions.workerSrc = new URL("./lib/pdf.worker.min.mjs", location.href).href;
+
+/* Dhivehi Vaahaka keeps everything on this device (IndexedDB): the PDFs, covers,
+   bookmarks and reading log. Nothing is sent anywhere. */
+const uuid = () => crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+
+/* ================= Local copy (IndexedDB) ================= */
+const DB_NAME = "story-shelf", DB_VER = 2;
+let dbp;
+function db(){
+  return dbp ||= new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, DB_VER);
+    r.onupgradeneeded = e => {
+      const d = r.result, t = r.transaction, old = e.oldVersion;
+      if (old < 1) { d.createObjectStore("stories", { keyPath: "id" }); d.createObjectStore("files", { keyPath: "id" }); }
+      if (old < 2) {
+        const q = d.createObjectStore("queue", { keyPath: "key" });
+        d.createObjectStore("marks", { keyPath: "id" }).createIndex("story", "storyId");
+        d.createObjectStore("reads", { keyPath: "id" }).createIndex("story", "storyId");
+        if (old === 1) {
+          // Version 1 kept everything on this device only: carry it over and queue it for upload.
+          let seq = 1; const enq = key => q.put({ key, seq: seq++, ver: 1 });
+          const st = t.objectStore("stories");
+          st.getAll().onsuccess = ev => ev.target.result.forEach(s => { s.uploaded = false; st.put(s); enq("story:" + s.id); });
+          t.objectStore("bookmarks").getAll().onsuccess = ev => ev.target.result.forEach(b => { const id = uuid(); t.objectStore("marks").put({ ...b, id }); enq("bm:" + id); });
+          t.objectStore("log").getAll().onsuccess = ev => ev.target.result.forEach(l => { const id = uuid(); t.objectStore("reads").put({ ...l, id }); enq("log:" + id); });
+        }
+      }
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+const wrap = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function tx(store, mode, fn){ const d = await db(); const t = d.transaction(store, mode); const out = await fn(t.objectStore(store)); await new Promise((res, rej) => { t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); return out; }
+const all = s => tx(s, "readonly", o => wrap(o.getAll()));
+const keys = s => tx(s, "readonly", o => wrap(o.getAllKeys()));
+const count = s => tx(s, "readonly", o => wrap(o.count()));
+const get = (s, k) => tx(s, "readonly", o => wrap(o.get(k)));
+const put = (s, v) => tx(s, "readwrite", o => wrap(o.put(v)));
+const del = (s, k) => tx(s, "readwrite", o => wrap(o.delete(k)));
+const clear = s => tx(s, "readwrite", o => wrap(o.clear()));
+const byStory = (s, storyId) => tx(s, "readonly", o => wrap(o.index("story").getAll(storyId)));
+const patch = (s, id, ch) => tx(s, "readwrite", async o => { const v = await wrap(o.get(id)); if (!v) return null; Object.assign(v, ch); o.put(v); return v; });
+async function delWhere(s, storyId){ return tx(s, "readwrite", async o => { const ks = await wrap(o.index("story").getAllKeys(storyId)); ks.forEach(k => o.delete(k)); }); }
+
+/* ================= Small helpers ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const pref = (k, d) => { try { const v = localStorage.getItem("ss-" + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
+const setPref = (k, v) => { try { v == null ? localStorage.removeItem("ss-" + k) : localStorage.setItem("ss-" + k, JSON.stringify(v)); } catch {} };
+const fmtSize = b => !b ? "0 KB" : b > 1073741824 ? (b / 1073741824).toFixed(1).replace(/\.0$/, "") + " GB" : b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
+const fmtDur = ms => { const m = Math.round(ms / 60000); if (m < 1) return "under 1 min"; if (m < 60) return m + " min"; return Math.floor(m / 60) + " h " + (m % 60 ? (m % 60) + " min" : ""); };
+const fmtTime = t => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+function fmtDay(t){ const d = new Date(t), n = new Date(); const k = x => x.toDateString(); if (k(d) === k(n)) return "Today"; n.setDate(n.getDate() - 1); if (k(d) === k(n)) return "Yesterday"; return d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" }); }
+function ago(t){ if (!t) return "Not opened yet"; const s = (Date.now() - t) / 1000; if (s < 60) return "Just now"; if (s < 3600) return Math.floor(s / 60) + " min ago"; if (s < 86400) return Math.floor(s / 3600) + " h ago"; const d = Math.floor(s / 86400); return d === 1 ? "Yesterday" : d < 30 ? d + " days ago" : new Date(t).toLocaleDateString(); }
+let toastT; function toast(msg){ const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2600); }
+const urls = new Map();
+function coverURL(s){ if (!s.cover) return null; let u = urls.get(s.id); if (!u || u.blob !== s.cover) { if (u) URL.revokeObjectURL(u.url); u = { blob: s.cover, url: URL.createObjectURL(s.cover) }; urls.set(s.id, u); } return u.url; }
+function coverHTML(s, cls = ""){ const u = coverURL(s); return u ? `<img class="${cls}" src="${u}" alt="" loading="lazy">` : `<div class="ph ${cls}">${esc(s.title)}</div>`; }
+function ask(title, bodyHTML, okText = "OK", infoOnly = false){
+  const d = $("#dlg"); $("#dlgTitle").textContent = title; $("#dlgBody").innerHTML = bodyHTML; $("#dlgOk").textContent = okText;
+  $("#dlgCancel").classList.toggle("hidden", infoOnly);
+  d.showModal(); const f = d.querySelector("input,textarea"); if (f) { f.focus(); f.select?.(); }
+  return new Promise(res => d.addEventListener("close", () => res(d.returnValue === "ok" ? (f ? f.value : true) : null), { once: true }));
+}
+
+/* ================= Supabase (plain fetch, no library) ================= */
+// Dhivehi Vaahaka's own Supabase project. The address and publishable key are public by design:
+// every row and file is locked to its owner by row-level security.
+const SB_URL = "https://kxwuhibzlhdfaytufksu.supabase.co", SB_KEY = "sb_publishable_ac1NB_PiDL6bAqJlCjlyyg_A-ijh2SL";
+class NetErr extends Error {}
+class AuthErr extends Error {}
+class HttpErr extends Error { constructor(m, status, code){ super(m); this.status = status; this.code = code; } }
+let SB = pref("sb", null); // { url, key, email, uid, at, rt, exp, needLogin }
+if (SB && SB.url !== SB_URL) SB = null; // a login from the earlier test version belongs to another project
+const saveSB = () => setPref("sb", SB);
+async function http(url, opt = {}, ms = 30000){
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+  try { return await fetch(url, { ...opt, signal: ac.signal }); }
+  catch (e) { throw new NetErr(e.name === "AbortError" ? "The connection timed out" : "No connection"); }
+  finally { clearTimeout(t); }
+}
+const sess = j => ({ at: j.access_token, rt: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000 - 60000 });
+const authErr = (j, r, what) => new Error(j.error_description || j.msg || j.message || j.error || `${what} failed (${r.status})`);
+async function signIn(email, pw){
+  const r = await http(SB_URL + "/auth/v1/token?grant_type=password", { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email, password: pw }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw authErr(j, r, "Login");
+  return { url: SB_URL, key: SB_KEY, email, uid: j.user.id, ...sess(j) };
+}
+// New account. If the project asks new users to confirm their email first, there is no session yet.
+async function signUp(email, pw){
+  // The confirmation email links back to this app (where the project allows it).
+  const back = `?redirect_to=${encodeURIComponent(appLink())}`;
+  const r = await http(SB_URL + "/auth/v1/signup" + back, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email, password: pw }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw authErr(j, r, "Creating the account");
+  return j.access_token ? { url: SB_URL, key: SB_KEY, email, uid: j.user.id, ...sess(j) } : null;
+}
+async function token(force){
+  if (!SB || SB.needLogin) throw new AuthErr("Not logged in");
+  if (!force && SB.exp > Date.now()) return SB.at;
+  const r = await http(SB.url + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: { apikey: SB.key, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: SB.rt }) });
+  if (r.status >= 400 && r.status < 500) { SB.needLogin = true; saveSB(); throw new AuthErr("Your login has expired. Please log in again."); }
+  if (!r.ok) throw new NetErr("The server is busy");
+  Object.assign(SB, sess(await r.json())); saveSB(); return SB.at;
+}
+// One call to Supabase with the login headers; on 401 it refreshes the login once and retries.
+async function sb(path, opt = {}, ms){
+  for (let n = 0; ; n++) {
+    const at = await token(n > 0);
+    const r = await http(SB.url + path, { ...opt, headers: { apikey: SB.key, Authorization: "Bearer " + at, ...(opt.headers || {}) } }, ms);
+    if (r.status !== 401 || n > 0) return r;
+  }
+}
+async function ok(r, what){
+  if (r.ok) return r;
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 || r.status === 403 && /jwt/i.test(j.message || "")) throw new AuthErr("Your login has expired. Please log in again.");
+  throw new HttpErr(j.message || j.error || `${what} failed (${r.status})`, +j.statusCode || r.status, j.code);
+}
+const iso = t => t ? new Date(t).toISOString() : null;
+const msOf = s => s ? Date.parse(s) : 0;
+const rest = {
+  async list(table, q = ""){ return (await ok(await sb(`/rest/v1/${table}?select=*${q}`), "Loading")).json(); },
+  // Rows are keyed per account (user_id, id), so the same story can live in two accounts independently.
+  async upsert(table, row){ await ok(await sb(`/rest/v1/${table}?on_conflict=user_id,id`, { method: "POST", headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(row) }), "Saving"); },
+  async remove(table, filter){ await ok(await sb(`/rest/v1/${table}?${filter}`, { method: "DELETE" }), "Deleting"); },
+};
+const filePath = (id, ext) => `${SB.uid}/${id}.${ext}`;
+async function upload(path, blob, type){ await ok(await sb(`/storage/v1/object/stories/${path}`, { method: "POST", headers: { "Content-Type": type, "x-upsert": "true" }, body: blob }, 600000), "Upload"); }
+async function download(path){ return (await ok(await sb(`/storage/v1/object/authenticated/stories/${path}`, {}, 600000), "Download")).blob(); }
+async function removeFiles(paths){ await ok(await sb(`/storage/v1/object/stories`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prefixes: paths }) }), "Deleting files"); }
+
+/* ================= Sync queue ================= */
+// Queue keys: "story:<id>", "bm:<id>", "log:<id>" mean "make the server match this item as it is on this device now"
+// (deleted here → deleted there). "clear:<table>:<time>" removes everything older than <time>.
+const TABLE = { story: "stories", bm: "story_bookmarks", log: "story_log" };
+const STORE = { story: "stories", bm: "marks", log: "reads" };
+// "Bookmarks & reading position": on "device" (the default) the account shares only the stories, so
+// several people can share one account and still each keep their own bookmarks, page and reading log.
+const personalOnDevice = () => isReader() || pref("personal", "device") === "device";
+// Readers (accounts the owner added in Settings) read the owner's library but can't change it; the server
+// enforces this, and the app hides the options. SB.reader = { ownerId, ownerEmail } while that is so.
+const isReader = () => !!(SB && !SB.needLogin && SB.reader);
+async function refreshRole(){
+  const rows = await rest.list("library_readers");
+  const mine = rows.find(r => r.reader_id === SB.uid);
+  const was = JSON.stringify(SB.reader || null);
+  SB.reader = mine ? { ownerId: mine.owner_id, ownerEmail: mine.owner_email } : null;
+  SB.readers = rows.filter(r => r.owner_id === SB.uid).map(r => ({ id: r.reader_id, email: r.reader_email }));
+  saveSB();
+  if (was !== JSON.stringify(SB.reader)) applyRole();
+}
+function applyRole(){
+  const r = isReader();
+  $("#addSection").classList.toggle("hidden", r);
+  $("#restoreLabel").classList.toggle("hidden", r);
+  $("#dirBtn").parentElement.classList.toggle("hidden", r);
+  $("#libEmptyAdd").classList.toggle("hidden", r);
+  // Only the owner changes settings: a reader's Settings keeps just Account & sync, Install and About.
+  $("#ownerSettings").classList.toggle("hidden", r);
+  $("#grp-stories").classList.toggle("hidden", r);
+  applyBgPhoto();
+  $("#libEmpty p").textContent = r ? `No stories yet. ${SB.reader.ownerEmail} hasn't added any.` : "Add PDF stories from the Settings page.";
+}
+// Files live in the owner's folder; a reader downloads from there.
+// IDs come from this app (uuid-like). Anything else from the server or a backup file is ignored,
+// so it can never reach a file path or the page's HTML.
+const okId = id => typeof id === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(id);
+const num = (v, d = 0) => Number.isFinite(+v) ? +v : d;
+const storyPath = (s, ext) => `${s.ownerId || SB.uid}/${s.id}.${ext}`;
+const toRow = {
+  // Columns left out of an upsert keep their stored value, so a phone keeping its reading position to itself
+  // never overwrites another phone's.
+  story: s => ({ id: s.id, title: s.title, pages: s.pages, size: s.size, added_at: iso(s.addedAt), dir: s.dir || null, updated_at: new Date().toISOString(),
+    ...(personalOnDevice() ? {} : { last_page: s.lastPage, last_opened: iso(s.lastOpened) }) }),
+  bm: m => ({ id: m.id, story_id: m.storyId, page: m.page, note: m.note || "", created_at: iso(m.createdAt) }),
+  log: l => ({ id: l.id, story_id: l.storyId, title: l.title, started_at: iso(l.start), ended_at: iso(l.end), from_page: l.fromPage, to_page: l.toPage, pages_viewed: l.pagesViewed || 1 }),
+};
+const fromRow = {
+  story: r => ({ id: r.id, title: String(r.title ?? ""), pages: num(r.pages, 1), size: num(r.size), addedAt: msOf(r.added_at), ...(r.dir === "rtl" || r.dir === "ltr" ? { dir: r.dir } : {}), uploaded: true, ownerId: r.user_id,
+    ...(personalOnDevice() ? {} : { lastPage: r.last_page, lastOpened: msOf(r.last_opened) }) }),
+  bm: r => ({ id: r.id, storyId: r.story_id, page: num(r.page, 1), note: String(r.note ?? ""), createdAt: msOf(r.created_at) }),
+  log: r => ({ id: r.id, storyId: r.story_id, title: r.title, start: msOf(r.started_at), end: msOf(r.ended_at), fromPage: num(r.from_page, 1), toPage: num(r.to_page, 1), pagesViewed: num(r.pages_viewed, 1) }),
+};
+const rowOk = {
+  story: r => okId(r.id) && okId(r.user_id),
+  bm: r => okId(r.id) && okId(r.story_id),
+  log: r => okId(r.id) && okId(r.story_id),
+};
+let qseq = Date.now();
+async function enqueue(key){
+  if (!SB) return; // not logged in: nothing to send (logging in uploads what is missing)
+  if (personalOnDevice() && /^(bm|log|clear):/.test(key)) return; // bookmarks and the log stay on this phone
+  if (isReader() && key.startsWith("story:")) return; // only the owner changes the library
+  await tx("queue", "readwrite", async o => { const e = await wrap(o.get(key)); o.put(e ? { ...e, ver: e.ver + 1 } : { key, seq: ++qseq, ver: 1 }); });
+  soon();
+}
+let soonT; function soon(ms = 1500){ clearTimeout(soonT); soonT = setTimeout(sync, ms); setStatus(); }
+
+async function pushOne(key){
+  const [kind, id, extra] = key.split(":");
+  if (kind === "clear") { await rest.remove(id, `${id === "story_log" ? "started_at" : "created_at"}=lte.${iso(+extra)}`); return; }
+  const local = await get(STORE[kind], id);
+  if (!local) {
+    await rest.remove(TABLE[kind], "id=eq." + encodeURIComponent(id));
+    if (kind === "story") await removeFiles([filePath(id, "pdf"), filePath(id, "jpg")]);
+    return;
+  }
+  if (kind === "story") {
+    if (local.syncError) return; // kept on this device only
+    if (!local.uploaded) {
+      const f = await get("files", id);
+      if (f) { setStatus(`Uploading “${local.title}”…`); await upload(filePath(id, "pdf"), f.blob, "application/pdf"); }
+      if (local.cover) await upload(filePath(id, "jpg"), local.cover, "image/jpeg");
+      await patch("stories", id, { uploaded: true });
+    }
+  }
+  await rest.upsert(TABLE[kind], { user_id: SB.uid, ...toRow[kind](local) });
+}
+const retryLater = e => e instanceof NetErr || e instanceof AuthErr || (e instanceof HttpErr && (e.status >= 500 || e.status === 408 || e.status === 429));
+async function flush(){
+  const ops = (await all("queue")).sort((a, b) => a.seq - b.seq);
+  for (const op of ops) {
+    try { await pushOne(op.key); }
+    catch (e) {
+      if (retryLater(e)) throw e;
+      // The server refused this change for good (e.g. file too large). Keep the local copy and tell the user.
+      console.warn("Not synced:", op.key, e);
+      const [kind, id] = op.key.split(":");
+      if (kind === "story") {
+        const msg = e.status === 413 ? "Too large to sync (Supabase allows up to 50 MB per file)" : e.message;
+        const s = await patch("stories", id, { syncError: msg });
+        toast(`“${s?.title || "Story"}” stays on this device only: ${msg}`);
+      }
+    }
+    await tx("queue", "readwrite", async o => { const cur = await wrap(o.get(op.key)); if (cur && cur.ver === op.ver) o.delete(op.key); });
+  }
+}
+// Bring server changes (made on other devices) into the local copy.
+async function mergeInto(kind, rows){
+  rows = rows.filter(rowOk[kind]);
+  const pending = new Set(await keys("queue"));
+  const removed = [];
+  const n = await tx(STORE[kind], "readwrite", async o => {
+    const locals = await wrap(o.getAll()), lm = new Map(locals.map(l => [l.id, l])), seen = new Set(); let n = 0;
+    for (const r of rows) {
+      seen.add(r.id);
+      if (pending.has(kind + ":" + r.id)) continue;
+      const m = fromRow[kind](r), cur = lm.get(r.id);
+      if (cur && Object.keys(m).every(k => cur[k] === m[k])) continue;
+      o.put({ ...(kind === "story" && !cur ? { lastPage: 1, lastOpened: 0 } : {}), ...(cur || {}), ...m }); n++; // a new book starts at page 1
+    }
+    for (const l of locals) if (!seen.has(l.id) && !pending.has(kind + ":" + l.id) && !l.syncError && (kind !== "story" || l.uploaded)) { o.delete(l.id); removed.push(l.id); n++; }
+    return n;
+  });
+  if (kind === "story") for (const id of removed) { await del("files", id); await delWhere("marks", id); }
+  return n;
+}
+// After logging in: send up whatever this device has that the account doesn't yet (an existing shelf,
+// a restored backup). Stories are compared by id, so nothing is uploaded twice.
+async function uploadMissing(){
+  const [rs, rb, rl] = await Promise.all([rest.list("stories", "&select=id"), rest.list("story_bookmarks", "&select=id"), rest.list("story_log", "&select=id")]);
+  const has = new Set([...rs, ...rb, ...rl].map(r => r.id));
+  if (isReader()) return; // a reader's phone never uploads into anyone's library
+  for (const st of await all("stories")) if (!has.has(st.id)) { await patch("stories", st.id, { uploaded: false, syncError: null }); await enqueue("story:" + st.id); }
+  if (personalOnDevice()) return;
+  for (const m of await all("marks")) if (!has.has(m.id)) await enqueue("bm:" + m.id);
+  for (const r of await all("reads")) if (!has.has(r.id)) await enqueue("log:" + r.id);
+}
+async function pull(){
+  const rs = await rest.list("stories");
+  let n = await mergeInto("story", rs);
+  if (!personalOnDevice()) {
+    const [rb, rl] = await Promise.all([rest.list("story_bookmarks"), rest.list("story_log", "&order=started_at.desc&limit=2000")]);
+    n += (await mergeInto("bm", rb)) + (await mergeInto("log", rl));
+  }
+  if (n) rerender();
+  fetchCovers();
+}
+let coversBusy = false;
+async function fetchCovers(){
+  if (coversBusy || !SB) return; coversBusy = true;
+  try {
+    for (const s of await all("stories")) {
+      if (s.cover || !s.uploaded || s.noCover) continue;
+      try { const blob = await download(storyPath(s, "jpg")); await patch("stories", s.id, { cover: blob }); rerender(); }
+      catch (e) { if (retryLater(e)) break; await patch("stories", s.id, { noCover: true }); }
+    }
+  } finally { coversBusy = false; }
+}
+
+let syncing = false, again = false, lastErr = "", lastSync = pref("lastSync", 0);
+async function sync(){
+  if (!SB || SB.needLogin) return setStatus();
+  if (syncing) { again = true; return; }
+  syncing = true; again = false; lastErr = ""; setStatus("Syncing…");
+  try {
+    await refreshRole();
+    await flush();
+    if (!(await count("queue"))) { await pull(); try { await syncBg(); } catch (e) { console.warn("Photo not synced:", e); } lastSync = Date.now(); setPref("lastSync", lastSync); }
+  } catch (e) {
+    console.warn("Sync stopped:", e);
+    lastErr = e instanceof NetErr ? "Offline" : e.message;
+  } finally {
+    syncing = false; setStatus();
+    if (!R.story) rerender();
+    if (view === "settings") { renderAccount(true); renderSettings(); }
+    if (again) soon(300);
+  }
+}
+async function setStatus(busyText){
+  if (typeof updateSummaries === "function" && view === "settings") updateSummaries();
+  const chip = $("#syncChip"); const waiting = await count("queue").catch(() => 0);
+  let cls, txt;
+  if (!SB) [cls, txt] = ["", "Sync off"];
+  else if (SB.needLogin) [cls, txt] = ["bad", "Log in again"];
+  else if (busyText || syncing) [cls, txt] = ["busy", busyText || "Syncing…"];
+  else if (lastErr === "Offline" || !navigator.onLine) [cls, txt] = ["warn", waiting ? `Offline · ${waiting} waiting` : "Offline"];
+  else if (lastErr) [cls, txt] = ["bad", "Sync problem"];
+  else if (waiting) [cls, txt] = ["busy", `${waiting} waiting`];
+  else [cls, txt] = ["ok", "Synced"];
+  chip.className = "chip sync " + cls; chip.querySelector("span").textContent = txt;
+  chip.title = lastErr || txt; chip.setAttribute("aria-label", "Sync: " + txt);
+  const st = $("#acctState"); if (st) { st.innerHTML = `<i></i>${esc(txt)}`; st.className = "chip " + cls; }
+}
+addEventListener("online", () => sync());
+addEventListener("offline", () => setStatus());
+document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
+
+/* ================= Theme ================= */
+function applyTheme(){ const t = pref("theme", null); if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }
+applyTheme();
+$("#themeBtn").onclick = () => { const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; setPref("theme", dark ? "light" : "dark"); applyTheme(); };
+
+/* ================= Navigation ================= */
+let view = "library";
+const RENDER = { library: () => renderLibrary(), bookmarks: () => renderBookmarks(), history: () => renderHistory(), settings: () => renderSettings() };
+function go(v){
+  view = v;
+  for (const s of Object.keys(RENDER)) $("#v-" + s).classList.toggle("hidden", s !== v);
+  document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("on", b.dataset.go === v));
+  scrollTo(0, 0);
+  RENDER[v]();
+  if (v === "settings") { renderAccount(); renderInstall(); updateSummaries(); }
+}
+let rrT; function rerender(){ clearTimeout(rrT); rrT = setTimeout(() => RENDER[view](), 100); }
+document.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
+
+/* ================= Library ================= */
+async function renderLibrary(){
+  const stories = (await all("stories")).sort((a, b) => (b.lastOpened || b.addedAt) - (a.lastOpened || a.addedAt));
+  const marks = await all("marks");
+  const marked = new Set(marks.map(m => m.storyId));
+  $("#libEmpty").classList.toggle("hidden", stories.length > 0);
+  $("#shelfTitle").classList.toggle("hidden", !stories.length);
+  $("#q").classList.toggle("hidden", stories.length < 6);
+  const last = stories.find(s => s.lastOpened && s.lastPage < s.pages);
+  $("#continueBox").innerHTML = (last ?`<div class="section-title" style="margin-top:4px">Continue reading</div>
+    <button class="continue" data-open="${last.id}">${coverHTML(last)}<div class="meta"><small>Page ${last.lastPage} of ${last.pages}</small><h3 class="serif">${esc(last.title)}</h3>
+    <div class="bar"><i style="width:${Math.round(last.lastPage / last.pages * 100)}%"></i></div></div></button>` : "");
+  const q = $("#q").value.trim().toLowerCase();
+  $("#shelf").innerHTML = stories.filter(s => !q || s.title.toLowerCase().includes(q)).map(s => {
+    const pct = s.lastOpened ? Math.round(s.lastPage / s.pages * 100) : 0;
+    return `<button class="book" data-open="${s.id}"><div class="cover">${coverHTML(s)}${marked.has(s.id) ? '<span class="mark"></span>' : ""}</div>
+      <h3 class="serif">${esc(s.title)}</h3><p>${s.pages} pages · ${pct >= 100 ? "Finished" : pct ? pct + "% read" : "New"}</p>
+      <div class="bar"><i style="width:${pct}%"></i></div></button>`;
+  }).join("");
+}
+$("#q").oninput = renderLibrary;
+document.addEventListener("click", e => { const b = e.target.closest("[data-open]"); if (b) openStory(b.dataset.open, b.dataset.page ? +b.dataset.page : null); });
+
+/* ================= Bookmarks page ================= */
+async function renderBookmarks(){
+  const [marks, stories] = await Promise.all([all("marks"), all("stories")]);
+  const byId = Object.fromEntries(stories.map(s => [s.id, s]));
+  const groups = {};
+  for (const m of marks) if (byId[m.storyId]) (groups[m.storyId] ||= []).push(m);
+  const ids = Object.keys(groups).sort((a, b) => Math.max(...groups[b].map(m => m.createdAt)) - Math.max(...groups[a].map(m => m.createdAt)));
+  if (!ids.length) { $("#bmList").innerHTML = `<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><h2>No bookmarks yet</h2><p>While reading, tap the ribbon at the top to mark a page for later.</p></div>`; return; }
+  $("#bmList").innerHTML = ids.map(id => {
+    const s = byId[id];
+    return `<div class="group-h"><h3 class="serif">${esc(s.title)}</h3><span class="pill">${groups[id].length}</span></div><div class="list">` +
+      groups[id].sort((a, b) => a.page - b.page).map(m => bmItem(s, m)).join("") + `</div>`;
+  }).join("");
+}
+function bmItem(s, m, compact){
+  return `<div class="item click" ${compact ? `data-jump="${m.page}"` : `data-open="${s.id}" data-page="${m.page}"`}>${compact ? "" : coverHTML(s, "thumb")}
+    <div class="body"><b>Page ${m.page}</b><span>Saved ${ago(m.createdAt).toLowerCase()}</span>${m.note ? `<q>${esc(m.note)}</q>` : ""}</div>
+    <button class="icon-btn" data-bmnote="${m.id}" aria-label="Edit note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+    <button class="icon-btn" data-bmdel="${m.id}" aria-label="Remove bookmark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button></div>`;
+}
+document.addEventListener("click", async e => {
+  const d = e.target.closest("[data-bmdel]"), n = e.target.closest("[data-bmnote]");
+  if (!d && !n) return;
+  e.stopPropagation();
+  if (d) { await del("marks", d.dataset.bmdel); enqueue("bm:" + d.dataset.bmdel); toast("Bookmark removed"); }
+  else {
+    const m = await get("marks", n.dataset.bmnote); if (!m) return;
+    const v = await ask("Bookmark note", `<input type="text" maxlength="200" placeholder="e.g. The dragon appears" value="${esc(m.note || "")}">`, "Save");
+    if (v == null) return;
+    await patch("marks", m.id, { note: v.trim() }); enqueue("bm:" + m.id);
+  }
+  refreshAfterBm();
+}, true);
+async function refreshAfterBm(){ if (R.story) { await loadMarks(); syncRibbons(); updateMarkBtn(); renderDrawer(); } if (view === "bookmarks") renderBookmarks(); if (view === "library") renderLibrary(); }
+
+/* ================= History / log ================= */
+async function renderHistory(){
+  const [log, stories] = await Promise.all([all("reads"), all("stories")]);
+  const byId = Object.fromEntries(stories.map(s => [s.id, s]));
+  log.sort((a, b) => b.start - a.start);
+  const total = log.reduce((t, l) => t + (l.end - l.start), 0);
+  const pages = log.reduce((t, l) => t + (l.pagesViewed || 0), 0);
+  const weekAgo = Date.now() - 7 * 864e5;
+  const days = new Set(log.filter(l => l.start > weekAgo).map(l => new Date(l.start).toDateString())).size;
+  $("#histStats").innerHTML = `<div class="stat"><b>${fmtDur(total).replace("under 1 min", "0 min")}</b><small>Time reading</small></div>
+    <div class="stat"><b>${pages}</b><small>Pages viewed</small></div><div class="stat"><b>${days}/7</b><small>Days this week</small></div>`;
+  if (!log.length) { $("#histList").innerHTML = `<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><h2>No reading yet</h2><p>Every time you open a story it is logged here.</p></div>`; return; }
+  let html = "", lastDay = "";
+  for (const l of log.slice(0, 300)) {
+    const day = fmtDay(l.start);
+    if (day !== lastDay) { if (lastDay) html += "</div>"; html += `<div class="day">${day}</div><div class="list">`; lastDay = day; }
+    const s = byId[l.storyId];
+    const pagesTxt = l.fromPage === l.toPage ? `page ${l.toPage}` : `pages ${l.fromPage} → ${l.toPage}`;
+    html += `<div class="item ${s ? "click" : ""}" ${s ? `data-open="${s.id}" data-page="${l.toPage}"` : ""}>${s ? coverHTML(s, "thumb") : `<div class="ph thumb">?</div>`}
+      <div class="body"><b>${esc(s ? s.title : l.title + " (removed)")}</b><span>${fmtTime(l.start)} · ${fmtDur(l.end - l.start)} · ${pagesTxt}</span></div>
+      <span class="pill">${l.pagesViewed || 1} pg</span></div>`;
+  }
+  $("#histList").innerHTML = html + "</div>";
+}
+
+/* ================= Settings: account ================= */
+function renderAccount(statusOnly){
+  const box = $("#acct");
+  const loggedIn = SB && !SB.needLogin;
+  if (statusOnly && !loggedIn) return; // don't wipe a half-typed login form
+  if (!loggedIn) {
+    box.innerHTML = `<p style="margin:0 0 4px">${SB?.needLogin ? "Your login has expired. Enter your password to carry on syncing." : "Log in to keep your stories, bookmarks and reading log safe in the cloud, and the same on every phone and computer you use."}</p>
+      <div class="field"><label for="le">Email</label><input id="le" type="email" autocomplete="username" value="${esc(SB?.email || pref("lastEmail", ""))}"></div>
+      <div class="field"><label for="lp">Password</label><div class="pw"><input id="lp" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false"><button type="button" class="icon-btn" id="lpShow" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+      <p style="margin:8px 0 0;text-align:right"><a href="#" id="lforgot">Forgot password?</a></p>
+      <p id="lerr" style="color:#c0392b;min-height:1em;margin:10px 0"></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="lgo" style="flex:1">Log in</button><button class="btn ghost" id="lnew" style="flex:1">Create account</button></div>`;
+    $("#lgo").onclick = () => login(false);
+    $("#lnew").onclick = () => login(true);
+    $("#lp").onkeydown = e => { if (e.key === "Enter") login(false); };
+    $("#lpShow").onclick = () => { const i = $("#lp"), show = i.type === "password"; i.type = show ? "text" : "password"; $("#lpShow").setAttribute("aria-pressed", show); $("#lpShow").setAttribute("aria-label", show ? "Hide password" : "Show password"); $("#lpShow").classList.toggle("on", show); };
+    $("#lforgot").onclick = e => { e.preventDefault(); forgotPassword(); };
+    return;
+  }
+  box.innerHTML = `<div class="setrow"><div style="min-width:0"><b>Logged in</b><br><span style="color:var(--mute);font-size:14px;word-break:break-all">${esc(SB.email)}</span></div><span class="chip" id="acctState"><i></i></span></div>
+    <p style="margin:6px 0 12px;font-size:13px;color:var(--mute)">${lastErr && lastErr !== "Offline" ? "Last problem: " + esc(lastErr) + "<br>" : ""}Last synced: ${lastSync ? ago(lastSync).toLowerCase() : "not yet"}</p>
+    ${isReader() ? `<p style="border-top:1px solid var(--line);margin:4px 0 12px;padding-top:12px">You are reading <b>${esc(SB.reader.ownerEmail)}</b>&#39;s library. Only they can add, change or delete stories. Your bookmarks, the page you are on and your reading log stay on this phone.</p>` : `
+    <div class="setrow" style="border-top:1px solid var(--line);margin-top:4px;padding-top:12px"><span>Bookmarks &amp; reading position</span>
+      <div class="seg" id="personalSeg"><button data-v="device">This phone only</button><button data-v="account">Shared</button></div></div>
+    <p style="margin:2px 0 12px;font-size:13px;color:var(--mute)">${personalOnDevice()
+      ? "The stories are shared by everyone using this account. Bookmarks, the page you are on and the reading log stay on this phone, so each person keeps their own."
+      : "Bookmarks, the page you are on and the reading log are shared by every phone using this account."}</p>
+    <div style="border-top:1px solid var(--line);margin:0 0 12px;padding-top:12px"><b>Readers</b>
+      <p style="margin:2px 0 8px;font-size:13px;color:var(--mute)">People you add can read all your stories with their own account, but can't add, change or delete them. They each keep their own bookmarks. Ask them to install the app and tap <b>Create account</b> first.</p>
+      <div class="list" id="readerList">${(SB.readers || []).map(r => `<div class="item" style="padding:6px 10px"><div class="body"><b style="font-weight:500;word-break:break-all">${esc(r.email)}</b></div><button class="icon-btn" data-unshare="${r.id}" data-email="${esc(r.email)}" aria-label="Remove reader"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>`).join("") || `<p style="margin:0;font-size:13px;color:var(--mute)">No readers yet.</p>`}</div>
+      <div style="display:flex;gap:8px;margin-top:8px"><input type="email" id="readerEmail" placeholder="Reader's email" autocomplete="off" style="flex:1"><button class="btn ghost" id="addReader">Add</button></div>
+      <p id="readerMsg" style="margin:6px 0 0;font-size:13px;min-height:1em"></p></div>`}
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="syncNow">Sync now</button><button class="btn danger" id="logout">Log out</button></div>`;
+  if (!isReader()) {
+    $("#addReader").onclick = addReader;
+    $("#readerEmail").onkeydown = e => { if (e.key === "Enter") addReader(); };
+    $("#readerList").onclick = async e => {
+      const b = e.target.closest("[data-unshare]"); if (!b) return;
+      if (!await ask("Remove reader?", `<p style="margin:0">${esc(b.dataset.email)} will no longer see your stories. Their bookmarks stay on their phone.</p>`, "Remove")) return;
+      try { await ok(await sb(`/rest/v1/library_readers?reader_id=eq.${encodeURIComponent(b.dataset.unshare)}`, { method: "DELETE" }), "Removing"); await refreshRole(); renderAccount(); toast("Reader removed"); }
+      catch (err) { toast(err instanceof NetErr ? "No connection. Try again when online." : err.message); }
+    };
+  }
+  if (!isReader()) $("#personalSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === pref("personal", "device")));
+  if (!isReader()) $("#personalSeg").onclick = async e => {
+    const b = e.target.closest("button"); if (!b || b.dataset.v === pref("personal", "device")) return;
+    setPref("personal", b.dataset.v); renderAccount();
+    if (b.dataset.v === "account") {
+      // Now shared: send this phone's bookmarks, log and reading positions up, then take in the account's.
+      for (const m of await all("marks")) await enqueue("bm:" + m.id);
+      for (const r of await all("reads")) await enqueue("log:" + r.id);
+      for (const st of await all("stories")) await enqueue("story:" + st.id);
+      toast("Bookmarks and reading position are now shared with your account");
+    } else toast("Bookmarks and reading position now stay on this phone");
+    sync();
+  };
+  $("#syncNow").onclick = () => sync();
+  $("#logout").onclick = logout;
+  setStatus();
+}
+// Where Supabase's emails (confirmation, password reset) should bring the reader back to.
+const appLink = () => /^https:/.test(location.href) && !inAndroidApp ? location.origin + location.pathname : "https://huxsiraj-gif.github.io/story-shelf/";
+async function forgotPassword(){
+  const email = $("#le").value.trim(), err = $("#lerr");
+  if (!/^\S+@\S+\.\S+$/.test(email)) { err.style.color = "#c0392b"; err.textContent = "Type your email address first, then tap Forgot password."; $("#le").focus(); return; }
+  err.style.color = "var(--mute)"; err.textContent = "Sending the reset email…";
+  try {
+    const r = await http(SB_URL + "/auth/v1/recover?redirect_to=" + encodeURIComponent(appLink()), { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw authErr(j, r, "Sending the email"); }
+    setPref("lastEmail", email);
+    err.textContent = `If ${email} has an account, a reset email is on its way. Open the link in it to choose a new password.`;
+  } catch (e) { err.style.color = "#c0392b"; err.textContent = e instanceof NetErr ? "Could not connect. Check your internet connection." : e.message; }
+}
+// Opened from a reset email: the link carries a one-time login (#access_token=…&type=recovery).
+async function handleAuthLink(){
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (!h.has("access_token") && !h.has("error_description")) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  if (h.get("error_description")) { toast(h.get("error_description").replace(/\+/g, " ") + ". Ask for a new email and try again."); return; }
+  const at = h.get("access_token"), type = h.get("type");
+  if (type !== "recovery") { toast("Your email is confirmed. Log in in Settings."); go("settings"); return; }
+  const pw = await ask("Choose a new password", `<p style="margin:0 0 10px">At least 8 characters. Use a password only for this app.</p><input type="text" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="New password">`, "Save password");
+  if (!pw) return;
+  if (pw.length < 8) { toast("The password needs at least 8 characters. Open the email link again."); return; }
+  try {
+    const r = await http(SB_URL + "/auth/v1/user", { method: "PUT", headers: { apikey: SB_KEY, Authorization: "Bearer " + at, "Content-Type": "application/json" }, body: JSON.stringify({ password: pw }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw authErr(j, r, "Saving the password");
+    const ses = await signIn(j.email, pw);
+    if (SB?.uid && SB.uid !== ses.uid) await wipeLocal();
+    SB = ses; saveSB(); setPref("lastEmail", j.email);
+    toast("New password saved. You are logged in.");
+    go("settings");
+    try { await uploadMissing(); } catch {}
+    sync();
+  } catch (e) { toast(e instanceof NetErr ? "Could not connect. Open the email link again when you are online." : e.message); }
+}
+
+async function addReader(){
+  const email = $("#readerEmail").value.trim().toLowerCase(), msg = $("#readerMsg");
+  if (!/^\S+@\S+\.\S+$/.test(email)) { msg.style.color = "#c0392b"; msg.textContent = "Type the reader's email address."; return; }
+  msg.style.color = "var(--mute)"; msg.textContent = "Adding…";
+  try {
+    const r = await sb("/rest/v1/rpc/add_reader", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reader_email: email }) });
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({})), m = j.message || "";
+      throw new Error(/no account/.test(m) ? `There is no account for ${email} yet. Ask them to install the app and tap Create account first.`
+        : /own email/.test(m) ? "That is your own email." : /own library/.test(m) ? "That account already has its own stories, so it can't be a reader." : m || "Could not add the reader.");
+    }
+    await refreshRole(); renderAccount(); toast(`${email} can now read your stories`);
+  } catch (e) { const m2 = $("#readerMsg"); if (m2) { m2.style.color = "#c0392b"; m2.textContent = e instanceof NetErr ? "No connection. Try again when online." : e.message; } }
+}
+
+async function login(create){
+  const email = $("#le").value.trim(), pw = $("#lp").value, err = $("#lerr");
+  if (!/^\S+@\S+\.\S+$/.test(email)) { err.textContent = "Enter your email address."; return; }
+  if (pw.length < (create ? 8 : 6)) { err.textContent = `The password needs at least ${create ? 8 : 6} characters.`; return; }
+  err.style.color = "var(--mute)"; err.textContent = create ? "Creating your account…" : "Logging in…";
+  try {
+    const ses = create ? await signUp(email, pw) : await signIn(email, pw);
+    setPref("lastEmail", email);
+    if (!ses) { err.textContent = "Account created. Open the confirmation email we sent you, then come back and log in."; return; }
+    if (SB?.uid && SB.uid !== ses.uid) await wipeLocal(); // a different person: don't mix their stories
+    SB = ses; saveSB(); lastErr = "";
+    try { await refreshRole(); } catch {}
+    toast("Logged in. Syncing your stories…");
+    renderAccount();
+    try { await uploadMissing(); } catch (e) { console.warn(e); }
+    sync();
+  } catch (e) {
+    const m = String(e.message || e);
+    err.style.color = "#c0392b";
+    err.textContent = /Invalid login|invalid_grant|credentials/i.test(m) ? "Wrong email or password."
+      : /not confirmed/i.test(m) ? "Please confirm your email first (check your inbox), then log in."
+      : /already registered|already exists/i.test(m) ? "There is already an account with this email. Log in instead."
+      : e instanceof NetErr ? "Could not connect. Check your internet connection." : m;
+  }
+}
+async function wipeLocal(){
+  for (const s of ["stories", "marks", "reads", "queue"]) await clear(s);
+  // Story PDFs go; fonts the reader added are a setting of this device and stay.
+  for (const k of await keys("files")) if (!/^(font|bg):/.test(String(k))) await del("files", k);
+  urls.forEach(u => URL.revokeObjectURL(u.url)); urls.clear();
+}
+async function logout(){
+  const waiting = await count("queue");
+  const msg = (waiting ? `<p style="margin:0 0 8px"><b>${waiting} change(s) have not reached Supabase yet and will be lost.</b></p>` : "") +
+    `<p style="margin:0">Your stories will be removed from this device. Everything already synced stays safe in your account; log in again to get it back.</p>`;
+  if (!await ask("Log out?", msg, "Log out")) return;
+  if (SB?.at) fetch(SB.url + "/auth/v1/logout", { method: "POST", headers: { apikey: SB.key, Authorization: "Bearer " + SB.at } }).catch(() => {});
+  SB = null; saveSB(); setPref("lastSync", null); lastSync = 0; lastErr = "";
+  applyRole();
+  await wipeLocal(); setStatus(); go("settings"); toast("Logged out");
+}
+
+/* ================= Settings: stories ================= */
+async function renderSettings(){
+  updateSummaries();
+  const stories = (await all("stories")).sort((a, b) => b.addedAt - a.addedAt);
+  const cached = new Set(await keys("files"));
+  const state = s => cached.has(s.id) ? "" : `<br><span style="color:#c0392b">The PDF is missing from this device. Delete this story and add it again.</span>`;
+  const reader = isReader();
+  const tools = s => reader ? "" : `    <button class="icon-btn" data-dir="${s.id}" aria-label="Switch page direction" title="Switch page direction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 7h13l-4-4M17 17H4l4 4"/></svg></button>
+    <button class="icon-btn" data-rename="${s.id}" aria-label="Rename"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+    <button class="icon-btn" data-remove="${s.id}" aria-label="Delete story"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button>`;
+  $("#manageList").innerHTML = stories.length ? stories.map(s => `<div class="item">${coverHTML(s, "thumb")}
+    <div class="body"><b>${esc(s.title)}</b><span>${s.pages} pages · ${fmtSize(s.size)}${s.dir ? `<br>Pages turn ${dirLabel(s.dir)}` : ""}${state(s)}</span></div>${tools(s)}</div>`).join("")
+    : `<p style="color:var(--mute);margin:0">${reader ? "No stories in the library yet." : "No stories yet. Add a PDF above."}</p>`;
+  renderFontSetting();
+  for (const [id, key, def] of [["#layoutSeg", "layout", "auto"], ["#animSeg", "anim", "on"], ["#fsSeg", "fs", "on"]])
+    $(id).querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === pref(key, def)));
+  const used = stories.filter(s => cached.has(s.id)).reduce((t, s) => t + s.size, 0);
+  let txt = `${stories.length} ${stories.length === 1 ? "story" : "stories"}, ${fmtSize(used)} kept on this device for offline reading.`;
+  try { const e = await navigator.storage?.estimate?.(); if (e?.quota) txt += ` About ${fmtSize(e.quota - e.usage)} free in this browser.`; } catch {}
+  $("#storeInfo").textContent = txt;
+  try { navigator.storage?.persist?.(); } catch {}
+}
+for (const [id, key] of [["#layoutSeg", "layout"], ["#animSeg", "anim"], ["#fsSeg", "fs"]])
+  $(id).onclick = e => { const b = e.target.closest("button"); if (!b) return; setPref(key, b.dataset.v); renderSettings(); };
+
+$("#file").onchange = e => { addFiles([...e.target.files]); e.target.value = ""; };
+const drop = $("#drop");
+["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => addFiles([...e.dataTransfer.files]));
+
+async function addFiles(files){
+  const pdfs = files.filter(f => f.type === "application/pdf" || /\.pdf$/i.test(f.name));
+  if (!pdfs.length) { toast("Please choose PDF files"); return; }
+  const prog = $("#upProgress"); let ok = 0;
+  for (const [i, f] of pdfs.entries()) {
+    prog.textContent = `Adding ${i + 1} of ${pdfs.length}: ${f.name}…`;
+    try {
+      const buf = await f.arrayBuffer();
+      const task = pdfjs.getDocument({ data: buf.slice(0) }), doc = await task.promise;
+      let title = f.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").trim();
+      try { const m = await doc.getMetadata(); const t = m?.info?.Title?.trim(); if (t && t.length > 2 && !/^untitled|\.(docx?|pdf)$/i.test(t)) title = t; } catch {}
+      const cover = await renderThumb(doc);
+      const dir = await detectDir(doc);
+      const id = uuid();
+      await put("files", { id, blob: new Blob([buf], { type: "application/pdf" }) });
+      await put("stories", { id, title, pages: doc.numPages, size: f.size, cover, addedAt: Date.now(), lastPage: 1, lastOpened: 0, dir, uploaded: false });
+      await enqueue("story:" + id);
+      task.destroy(); ok++;
+    } catch (err) { console.error(err); toast(`Could not read ${f.name}`); }
+  }
+  prog.textContent = ok ? `Added ${ok} ${ok === 1 ? "story" : "stories"} to your shelf.` : "";
+  renderSettings();
+}
+/* Page direction: Dhivehi books turn right to left, English ones left to right.
+   Thaana text means Dhivehi; clear English text means English. Anything else (scanned pages,
+   PDFs made with the older Dhivehi fonts, which store Thaana as Latin letters) counts as Dhivehi. */
+async function detectDir(doc){
+  let thaana = 0, english = 0;
+  try {
+    for (let n = 1; n <= Math.min(doc.numPages, 4); n++) {
+      const text = (await (await doc.getPage(n)).getTextContent()).items.map(i => i.str).join(" ");
+      thaana += (text.match(/[\u0780-\u07BF]/g) || []).length;
+      english += (text.toLowerCase().match(/\b(the|and|was|of|to|in|is|it|he|she|they|his|her|a|said|upon)\b/g) || []).length;
+    }
+  } catch {}
+  if (thaana > 5) return "rtl";
+  return english >= 8 ? "ltr" : "rtl";
+}
+const dirLabel = d => d === "ltr" ? "left to right (English)" : "right to left (Dhivehi)";
+
+async function renderThumb(doc){
+  const page = await doc.getPage(1);
+  const v1 = page.getViewport({ scale: 1 });
+  const vp = page.getViewport({ scale: 360 / v1.width });
+  const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
+  const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+  await page.render({ canvasContext: ctx, viewport: vp }).promise;
+  return new Promise(r => c.toBlob(r, "image/jpeg", .82));
+}
+document.addEventListener("click", async e => {
+  const dv = e.target.closest("[data-dir]");
+  if (dv) {
+    const st = await get("stories", dv.dataset.dir); const dir = st.dir === "ltr" ? "rtl" : "ltr";
+    await patch("stories", st.id, { dir }); enqueue("story:" + st.id); toast(`“${st.title}”: pages now turn ${dirLabel(dir)}`); renderSettings(); return;
+  }
+  const rn = e.target.closest("[data-rename]"), rm = e.target.closest("[data-remove]");
+  if (rn) {
+    const s = await get("stories", rn.dataset.rename);
+    const v = await ask("Rename story", `<input type="text" maxlength="120" value="${esc(s.title)}">`, "Save");
+    if (v && v.trim()) { await patch("stories", s.id, { title: v.trim() }); enqueue("story:" + s.id); renderSettings(); }
+  } else if (rm) {
+    const s = await get("stories", rm.dataset.remove);
+    if (!await ask("Delete story?", `<p style="margin:0">“${esc(s.title)}” and its bookmarks will be deleted. Its reading log entries stay.</p>`, "Delete")) return;
+    await del("stories", s.id); await del("files", s.id); await delWhere("marks", s.id);
+    enqueue("story:" + s.id);
+    const u = urls.get(s.id); if (u) URL.revokeObjectURL(u.url); urls.delete(s.id);
+    toast("Story deleted"); renderSettings();
+  }
+});
+$("#clearLog").onclick = async () => { if (await ask("Clear reading log?", "<p style='margin:0'>All reading history will be removed. Stories and bookmarks stay.</p>", "Clear")) { await clear("reads"); enqueue("clear:story_log:" + Date.now()); toast("Reading log cleared"); } };
+$("#clearBm").onclick = async () => { if (await ask("Remove all bookmarks?", "<p style='margin:0'>Every bookmark in every story will be removed.</p>", "Remove")) { await clear("marks"); enqueue("clear:story_bookmarks:" + Date.now()); toast("Bookmarks removed"); } };
+
+/* ================= Reader ================= */
+const R = { story: null, doc: null, task: null, page: 1, two: false, busy: false, session: null, marks: [] };
+const reader = $("#reader"), spread = $("#spread");
+
+/* ----- Full screen while reading ----- */
+// The Android app hides the phone's status and navigation bars itself (VaahakaApp bridge);
+// browsers use the Fullscreen API where they have it (not on iPhone, where the installed app is already full screen).
+const appBridge = window.VaahakaApp;
+let fsOn = false;
+function setFullscreen(on){
+  fsOn = on;
+  if (appBridge?.setFullscreen) { try { appBridge.setFullscreen(on); } catch {} }
+  else if (on && document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+  else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  updateFullBtn();
+}
+function updateFullBtn(){
+  const on = appBridge ? fsOn : !!document.fullscreenElement;
+  $("#rFull").innerHTML = on
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+  $("#rFull").setAttribute("aria-label", on ? "Leave full screen" : "Full screen");
+}
+const canFullscreen = () => !!appBridge || !!document.fullscreenEnabled;
+document.addEventListener("fullscreenchange", () => { fsOn = !!document.fullscreenElement; updateFullBtn(); });
+$("#rFull").onclick = () => setFullscreen(!(appBridge ? fsOn : !!document.fullscreenElement));
+// Controls float over the page and tuck away while reading; tapping the middle of the page brings them back.
+let barsT;
+function showBars(autoHide){
+  reader.classList.remove("immersive"); clearTimeout(barsT);
+  if (autoHide) barsT = setTimeout(() => { if (!$("#drawer").classList.contains("open")) reader.classList.add("immersive"); }, 2600);
+}
+
+async function openStory(id, page){
+  // Ask for full screen straight away, while the tap that opened the book still counts as the reader's own action.
+  if (pref("fs", "on") === "on" && canFullscreen()) setFullscreen(true);
+  $("#rFull").classList.toggle("hidden", !canFullscreen());
+  const s = await get("stories", id);
+  if (!s) { setFullscreen(false); toast("Story not found"); return; }
+  R.story = s; R.page = page || s.lastPage || 1;
+  reader.classList.remove("hidden", "immersive"); document.body.style.overflow = "hidden";
+  $("#rTitle").textContent = s.title; $("#rLoading").textContent = "Opening book…"; $("#rLoading").classList.remove("hidden"); spread.classList.add("hidden");
+  $("#rSlider").max = s.pages;
+  history.pushState({ reader: true }, "");
+  let f = await get("files", id);
+  if (!f) {
+    $("#rLoading").textContent = `Downloading “${s.title}” (${fmtSize(s.size)})…`;
+    try {
+      if (!s.uploaded || !SB || SB.needLogin) throw new Error(SB ? "this story's PDF is not on this device" : "log in on the Settings page to download it");
+      f = { id, blob: await download(storyPath(s, "pdf")) };
+      await put("files", f);
+    } catch (e) {
+      toast("Could not open the story: " + (e instanceof NetErr ? "no connection" : e.message));
+      if (R.story?.id === id) closeReader();
+      return;
+    }
+    if (R.story?.id !== id) return; // closed while downloading
+  }
+  R.task = pdfjs.getDocument({ data: await f.blob.arrayBuffer() }); R.doc = await R.task.promise;
+  if (!s.dir) { s.dir = await detectDir(R.doc); await patch("stories", id, { dir: s.dir }); enqueue("story:" + id); } // stories added before directions existed
+  setDir(s.dir);
+  R.session = { id: uuid(), storyId: s.id, title: s.title, start: Date.now(), end: Date.now(), fromPage: R.page, toPage: R.page, seen: new Set(), saved: false };
+  s.lastOpened = Date.now(); await patch("stories", id, { lastOpened: s.lastOpened });
+  await loadMarks(); await draw(); $("#rLoading").classList.add("hidden");
+  showBars(true);
+  const hints = pref("fsHints", 0);
+  if (hints < 3) { setPref("fsHints", hints + 1); setTimeout(() => R.story && toast("Tap the middle of the page to show or hide the controls"), 2800); }
+}
+function setDir(dir){
+  R.rtl = dir !== "ltr";
+  reader.classList.toggle("rtl", R.rtl);
+  $("#dirBtn").innerHTML = `<span>Pages turn ${dirLabel(dir)}</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 7h13l-4-4M17 17H4l4 4"/></svg>`;
+}
+$("#dirBtn").onclick = async () => {
+  if (!R.story) return;
+  R.story.dir = R.rtl ? "ltr" : "rtl";
+  await patch("stories", R.story.id, { dir: R.story.dir }); enqueue("story:" + R.story.id);
+  setDir(R.story.dir); draw();
+  toast(`Pages now turn ${dirLabel(R.story.dir)}`);
+};
+
+async function closeReader(fromPop){
+  $("#toast").classList.remove("show"); // a reading hint shouldn't linger on the shelf
+  if (!R.story) return;
+  await saveSession(); R.session = null;
+  R.task?.destroy(); R.task = null; R.doc = null; R.story = null;
+  clearTimeout(barsT); setFullscreen(false);
+  reader.classList.add("hidden"); $("#drawer").classList.remove("open"); document.body.style.overflow = "";
+  spread.innerHTML = "";
+  if (!fromPop) history.back();
+  go(view);
+  sync();
+}
+async function saveSession(){
+  const S = R.session; if (!S) return;
+  S.end = Date.now();
+  if (S.end - S.start < 3000 && S.seen.size <= 1 && !S.saved) return; // ignore accidental taps
+  await put("reads", { id: S.id, storyId: S.storyId, title: S.title, start: S.start, end: S.end, fromPage: S.fromPage, toPage: S.toPage, pagesViewed: S.seen.size });
+  S.saved = true;
+  await enqueue("log:" + S.id);
+}
+addEventListener("popstate", () => { if (R.story) closeReader(true); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && R.session) saveSession().then(() => sync()); });
+addEventListener("pagehide", () => { if (R.session) saveSession(); });
+
+function isTwo(){
+  const l = pref("layout", "auto");
+  if (l === "single") return false;
+  if (l === "double") return innerWidth > 560;
+  return innerWidth > innerHeight && innerWidth >= 820;
+}
+// In two-page mode page 1 (the cover) is alone on the right, then 2-3, 4-5 …
+const spreadStart = p => (R.two ? (p <= 1 ? 1 : p - ((p - 2) % 2)) : p);
+function pagesOf(start){ if (!R.two) return [start]; if (start === 1) return [null, 1]; return [start, start + 1 <= R.story.pages ? start + 1 : null]; }
+
+async function renderCanvas(n, w, h){
+  const page = await R.doc.getPage(n);
+  const v1 = page.getViewport({ scale: 1 });
+  const scale = Math.min(w / v1.width, h / v1.height);
+  const dpr = Math.min(devicePixelRatio || 1, 2.5);
+  const vp = page.getViewport({ scale: scale * dpr });
+  const c = document.createElement("canvas");
+  c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+  c.style.width = Math.floor(vp.width / dpr) + "px"; c.style.height = Math.floor(vp.height / dpr) + "px";
+  await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+  return c;
+}
+async function pageSize(){
+  const st = $("#stage"), cs = getComputedStyle(st);
+  const W = st.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), H = st.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const v = (await R.doc.getPage(Math.min(R.page, R.story.pages))).getViewport({ scale: 1 });
+  const ratio = v.width / v.height;
+  let w = R.two ? W / 2 : W, h = w / ratio;
+  if (h > H) { h = H; w = h * ratio; }
+  return { w: Math.floor(w), h: Math.floor(h) };
+}
+async function buildPages(start){
+  const { w, h } = await pageSize();
+  const list = pagesOf(start);
+  const els = await Promise.all(list.map(async (n, i) => {
+    const d = document.createElement("div");
+    // Dhivehi spreads are mirrored (row-reverse): the first page of a pair sits on the right.
+    const onLeft = R.rtl ? i === 1 : i === 0;
+    d.className = "page " + (R.two ? (onLeft ? "left" : "right") : "single");
+    d.style.width = w + "px"; d.style.height = h + "px";
+    if (n) { d.dataset.n = n; d.appendChild(await renderCanvas(n, w, h)); if (R.marks.some(m => m.page === n)) d.insertAdjacentHTML("beforeend", '<span class="rib"></span>'); }
+    else d.style.background = "transparent";
+    return d;
+  }));
+  return { els, w, h };
+}
+async function draw(dir){
+  if (!R.doc) return;
+  R.two = isTwo();
+  R.page = Math.max(1, Math.min(R.story.pages, spreadStart(R.page)));
+  const anim = dir && pref("anim", "on") === "on" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const old = anim ? [...spread.children] : null;
+  const { els, w } = await buildPages(R.page);
+  if (!R.story) return; // closed while drawing
+  spread.className = "spread " + (R.two ? "two" : "one");
+  if (anim && old.length) {
+    // The page being turned: the outgoing page lies on top and rotates away.
+    const turning = dir > 0 ? old[old.length - 1] : old[0];
+    const flip = document.createElement("div");
+    // Which way the page swings on screen: forward swings left in English books, right in Dhivehi ones.
+    const swing = R.rtl ? -dir : dir;
+    flip.className = "flip " + (swing > 0 ? "fwd" : "back");
+    flip.style.width = w + "px";
+    if (R.two) flip.style[swing > 0 ? "left" : "right"] = w + "px"; else flip.style.left = "0";
+    if (turning?.firstChild) flip.appendChild(turning.firstChild);
+    if (R.two && turning?.dataset.n == null) flip.style.background = "transparent";
+    spread.replaceChildren(...els, flip);
+    setTimeout(() => flip.remove(), 560);
+  } else spread.replaceChildren(...els);
+  spread.classList.remove("hidden");
+  // Track progress
+  const visible = pagesOf(R.page).filter(Boolean);
+  const top = Math.max(...visible);
+  visible.forEach(n => R.session?.seen.add(n));
+  if (R.session) R.session.toPage = top;
+  $("#rSlider").value = R.page;
+  $("#rPg").textContent = visible.length > 1 ? `${visible[0]}–${visible[1]} / ${R.story.pages}` : `${visible[0]} / ${R.story.pages}`;
+  $("#rPrev").disabled = R.page <= 1; $("#rNext").disabled = top >= R.story.pages;
+  updateMarkBtn();
+  R.story.lastPage = top;
+  const sid = R.story.id;
+  patch("stories", sid, { lastPage: top, lastOpened: Date.now() }).then(() => { if (!personalOnDevice()) enqueue("story:" + sid); });
+  // Pre-load next page so turning feels instant
+  const nx = top + 1; if (nx <= R.story.pages) R.doc.getPage(nx);
+}
+async function turn(dir){
+  if (R.busy || !R.doc) return;
+  const step = R.two ? (dir > 0 ? (R.page === 1 ? 1 : 2) : (R.page <= 3 ? R.page - 1 : 2)) : 1;
+  const next = R.page + dir * step;
+  if (next < 1 || next > R.story.pages) { toast(dir > 0 ? "The end" : "This is the first page"); return; }
+  R.busy = true; R.page = next;
+  try { await draw(dir); } finally { setTimeout(() => R.busy = false, 120); }
+}
+async function jump(p){ const dir = p > R.page ? 1 : -1; R.page = p; await draw(dir); }
+
+$("#rPrev").onclick = () => turn(-1);
+$("#rNext").onclick = () => turn(1);
+$("#tapL").onclick = () => turn(R.rtl ? 1 : -1);
+$("#tapR").onclick = () => turn(R.rtl ? -1 : 1);
+$("#tapM").onclick = () => reader.classList.contains("immersive") ? showBars(false) : reader.classList.add("immersive");
+$("#rClose").onclick = () => closeReader();
+$("#rSlider").oninput = e => { const p = +e.target.value; $("#rPg").textContent = `${p} / ${R.story.pages}`; };
+$("#rSlider").onchange = e => { R.page = +e.target.value; draw(); };
+addEventListener("keydown", e => {
+  if (!R.story || $("#dlg").open || $("#rdlg").open || e.target.closest?.("input,textarea")) return;
+  if (e.key === "PageDown" || e.key === " ") { e.preventDefault(); turn(1); }
+  else if (e.key === "PageUp") { e.preventDefault(); turn(-1); }
+  else if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); turn((e.key === "ArrowLeft") === R.rtl ? 1 : -1); }
+  else if (e.key === "Escape") { $("#drawer").classList.contains("open") ? $("#drawer").classList.remove("open") : closeReader(); }
+  else if (e.key.toLowerCase() === "b") toggleMark();
+});
+// Swipe to turn
+let sx = null, sy = 0;
+$("#stage").addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+$("#stage").addEventListener("touchend", e => {
+  if (sx == null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { e.preventDefault(); turn((dx < 0) !== R.rtl ? 1 : -1); }
+});
+let rt; addEventListener("resize", () => { if (!R.doc) return; clearTimeout(rt); rt = setTimeout(() => draw(), 200); });
+
+/* ----- Bookmarks inside the reader ----- */
+async function loadMarks(){ R.marks = R.story ? await byStory("marks", R.story.id) : []; }
+function markPage(){ const v = pagesOf(R.page).filter(Boolean); return v.find(n => R.marks.some(m => m.page === n)) ?? v[0]; }
+function updateMarkBtn(){
+  const on = pagesOf(R.page).some(n => n && R.marks.some(m => m.page === n));
+  $("#rMark").classList.toggle("on", on);
+  $("#rMark").querySelector("path").setAttribute("fill", on ? "currentColor" : "none");
+  $("#rMark").setAttribute("aria-label", on ? "Remove bookmark" : "Bookmark this page");
+}
+async function toggleMark(){
+  if (!R.story) return;
+  const p = markPage(); const ex = R.marks.find(m => m.page === p);
+  if (ex) { await del("marks", ex.id); enqueue("bm:" + ex.id); toast(`Bookmark on page ${p} removed`); }
+  else { const id = uuid(); await put("marks", { id, storyId: R.story.id, page: p, note: "", createdAt: Date.now() }); enqueue("bm:" + id); toast(`Page ${p} bookmarked`); }
+  await loadMarks(); syncRibbons(); updateMarkBtn(); renderDrawer();
+}
+function syncRibbons(){
+  spread.querySelectorAll(".page[data-n]").forEach(d => { const has = R.marks.some(m => m.page === +d.dataset.n); const r = d.querySelector(".rib"); if (has && !r) d.insertAdjacentHTML("beforeend", '<span class="rib"></span>'); if (!has && r) r.remove(); });
+}
+$("#rMark").onclick = toggleMark;
+function renderDrawer(){
+  if (!R.story) return;
+  const ms = [...R.marks].sort((a, b) => a.page - b.page);
+  $("#drawerList").innerHTML = ms.length ? ms.map(m => bmItem(R.story, m, true)).join("")
+    : `<p style="color:var(--mute);text-align:center;padding:24px 8px">No bookmarks in this story yet.<br>Tap the ribbon icon to mark the current page.</p>`;
+}
+$("#rMarks").onclick = () => { renderDrawer(); $("#drawer").classList.add("open"); };
+$("#drawerClose").onclick = () => $("#drawer").classList.remove("open");
+$("#drawerList").addEventListener("click", e => {
+  const j = e.target.closest("[data-jump]");
+  if (j && !e.target.closest("button")) { $("#drawer").classList.remove("open"); jump(+j.dataset.jump); }
+});
+
+/* ================= Backup & restore ================= */
+// File layout: "VAAHAKA-BACKUP1\n", the header's length as 12 digits, the header (JSON), then the files
+// (PDFs, covers, fonts) one after another. The header gives each file's offset and size in that last part,
+// so restoring reads one file at a time instead of loading the whole backup into memory.
+const BK_MAGIC = "VAAHAKA-BACKUP1\n";
+const BK_PREFS = ["theme", "layout", "anim", "fs", "rdRecent", "rdPhon", "dvFont", "bgStrength"];
+async function buildBackup(){
+  const [stories, marks, reads, files] = await Promise.all([all("stories"), all("marks"), all("reads"), all("files")]);
+  const parts = []; let offset = 0;
+  const add = blob => { const ref = { offset, size: blob.size, type: blob.type || "" }; parts.push(blob); offset += blob.size; return ref; };
+  const byId = new Map(files.map(f => [f.id, f]));
+  const header = { app: "Dhivehi Vaahaka", version: 1, created: Date.now(), stories: [], marks, reads, fonts: [], prefs: {} };
+  for (const s of stories) {
+    const { cover, ...meta } = s; const f = byId.get(s.id);
+    header.stories.push({ ...meta, pdf: f ? add(f.blob) : null, cover: cover ? add(cover) : null });
+  }
+  for (const f of files) if (/^(font|bg):/.test(String(f.id))) header.fonts.push({ id: f.id, name: f.name, data: add(f.blob) });
+  for (const k of BK_PREFS) { const v = pref(k, undefined); if (v !== undefined) header.prefs[k] = v; }
+  const json = new TextEncoder().encode(JSON.stringify(header));
+  return { blob: new Blob([BK_MAGIC, String(json.length).padStart(12, "0"), json, ...parts], { type: "application/octet-stream" }), count: stories.length };
+}
+const blobToBase64 = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+async function saveBackupFile(blob, name, progress){
+  if (appBridge?.startSave) {
+    // Android app: it asks where to save, then the file is handed over in pieces.
+    const ok = await new Promise(res => { window.__saveReady = res; appBridge.startSave(name); });
+    if (!ok) return false;
+    const CH = 1 << 20;
+    for (let i = 0; i < blob.size; i += CH) {
+      if (!appBridge.writeChunk(await blobToBase64(blob.slice(i, i + CH)))) { appBridge.finishSave(); throw new Error("write failed"); }
+      progress(Math.min(100, Math.round((i + CH) / blob.size * 100)));
+    }
+    return appBridge.finishSave();
+  }
+  const url = URL.createObjectURL(blob), a = document.createElement("a");
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return true;
+}
+$("#backupBtn").onclick = async () => {
+  const info = $("#backupInfo"), btn = $("#backupBtn"); btn.disabled = true;
+  try {
+    info.textContent = "Preparing the backup…";
+    const { blob, count } = await buildBackup();
+    const d = new Date(), name = `dhivehi-vaahaka-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.vaahaka`;
+    const saved = await saveBackupFile(blob, name, pct => { info.textContent = `Saving the backup… ${pct}%`; });
+    info.textContent = saved ? `Backup saved: ${name} (${count} ${count === 1 ? "story" : "stories"}, ${fmtSize(blob.size)}). Keep this file safe.` : "Backup not saved.";
+  } catch (e) { console.error(e); info.textContent = "The backup could not be saved. Please try again."; }
+  finally { btn.disabled = false; }
+};
+async function restoreBackup(file){
+  const head = await file.slice(0, BK_MAGIC.length + 12).text();
+  if (!head.startsWith(BK_MAGIC)) throw new Error("not a backup");
+  const len = parseInt(head.slice(BK_MAGIC.length), 10), start = BK_MAGIC.length + 12;
+  const header = JSON.parse(await file.slice(start, start + len).text());
+  const base = start + len, part = (ref, type) => ref ? new Blob([file.slice(base + ref.offset, base + ref.offset + ref.size)], { type: type || ref.type }) : null;
+  const have = new Set(await keys("stories")); let added = 0, skipped = 0;
+  for (const s of header.stories || []) {
+    if (!okId(s?.id)) continue;
+    if (have.has(s.id)) { skipped++; continue; }
+    const { pdf, cover, ...meta } = s;
+    if (pdf) await put("files", { id: s.id, blob: part(pdf, "application/pdf") });
+    const { uploaded, syncError, noCover, ...rest } = meta;
+    await put("stories", { ...rest, uploaded: false, cover: part(cover, "image/jpeg") });
+    await enqueue("story:" + s.id);
+    added++;
+  }
+  for (const m of header.marks || []) if (okId(m?.id) && okId(m.storyId) && !(await get("marks", m.id))) { await put("marks", m); await enqueue("bm:" + m.id); }
+  for (const r of header.reads || []) if (okId(r?.id) && okId(r.storyId) && !(await get("reads", r.id))) { await put("reads", r); await enqueue("log:" + r.id); }
+  for (const f of header.fonts || []) if (!(await get("files", f.id))) await put("files", { id: f.id, name: f.name, blob: part(f.data, f.id.startsWith("bg:") ? "image/jpeg" : "font/ttf") });
+  for (const [k, v] of Object.entries(header.prefs || {})) if (pref(k, undefined) === undefined) setPref(k, v);
+  return { added, skipped, marks: (header.marks || []).length };
+}
+$("#restoreFile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const info = $("#backupInfo"); info.textContent = "Restoring…";
+  try {
+    const r = await restoreBackup(f);
+    info.textContent = r.added ? `Restored ${r.added} ${r.added === 1 ? "story" : "stories"}${r.skipped ? ` (${r.skipped} already here)` : ""}, with their bookmarks and reading log.`
+      : `Nothing new to restore: ${r.skipped ? `all ${r.skipped} stories in this backup are already here` : "this backup has no stories"}.`;
+    toast("Backup restored"); applyTheme(); applyDvFont(); applyBgPhoto(); renderSettings();
+  } catch (err) { if (err.message !== "not a backup") console.error(err); info.textContent = err.message === "not a backup" ? "That file is not a Dhivehi Vaahaka backup." : "The backup could not be restored."; }
+};
+
+/* ================= Dhivehi font ================= */
+// A font the reader adds is kept in the "files" store as "font:<name>" and used only for Thaana letters
+// (unicodeRange), so English text and numbers keep the normal font.
+const DV_RANGE = "U+0780-07BF, U+060C, U+061B, U+061F, U+FDF2, U+200C-200F";
+const fontsLoaded = new Set();
+async function applyDvFont(){
+  const name = pref("dvFont", "");
+  const rec = name && await get("files", "font:" + name).catch(() => null);
+  if (!rec) { if (name) setPref("dvFont", ""); document.documentElement.style.removeProperty("--dv"); return; }
+  const fam = "DV " + name;
+  try {
+    if (!fontsLoaded.has(fam)) { const ff = new FontFace(fam, await rec.blob.arrayBuffer(), { unicodeRange: DV_RANGE }); await ff.load(); document.fonts.add(ff); fontsLoaded.add(fam); }
+    document.documentElement.style.setProperty("--dv", `"${fam}", "Thaana"`);
+  } catch { document.documentElement.style.removeProperty("--dv"); toast(`${name} could not be loaded; using the built-in font`); }
+}
+async function renderFontSetting(){
+  const fonts = (await all("files")).filter(f => String(f.id).startsWith("font:"));
+  const cur = pref("dvFont", "");
+  $("#dvFont").innerHTML = `<option value="">Noto Sans Thaana (built in)</option>` + fonts.map(f => `<option value="${esc(f.name)}">${esc(f.name)}</option>`).join("");
+  $("#dvFont").value = fonts.some(f => f.name === cur) ? cur : "";
+  $("#fontRemove").classList.toggle("hidden", !$("#dvFont").value);
+}
+$("#dvFont").onchange = async e => { setPref("dvFont", e.target.value); await applyDvFont(); renderFontSetting(); };
+$("#fontFile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  if (!/\.(ttf|otf|woff2?)$/i.test(f.name)) { toast("Choose a font file (.ttf or .otf)"); return; }
+  if (f.size > 10e6) { toast("That file is too big for a font"); return; }
+  const buf = await f.arrayBuffer();
+  try { await new FontFace("Font check", buf.slice(0)).load(); } catch { toast("That file is not a font this app can use"); return; }
+  const name = f.name.replace(/\.(ttf|otf|woff2?)$/i, "").replace(/[_-]+/g, " ").trim().slice(0, 40) || "My font";
+  await put("files", { id: "font:" + name, name, blob: new Blob([buf], { type: "font/ttf" }) });
+  fontsLoaded.delete("DV " + name);
+  setPref("dvFont", name); await applyDvFont(); renderFontSetting();
+  toast(`Dhivehi text now uses ${name}. If it looks unchanged, the font may not be a Unicode Thaana font.`);
+};
+$("#fontRemove").onclick = async () => {
+  const n = $("#dvFont").value; if (!n) return;
+  if (!await ask("Remove font?", `<p style="margin:0">${esc(n)} will be removed from this device and the built-in font used again.</p>`, "Remove")) return;
+  await del("files", "font:" + n); setPref("dvFont", ""); await applyDvFont(); renderFontSetting();
+};
+applyDvFont();
+
+/* ================= Radheef (Dhivehi dictionary) ================= */
+// The whole Radheef (Dhivehi Language Academy, used with permission) ships with the app in
+// dict/radheef.json. It loads the first time the box opens and then works offline.
+const RADHEEF_URL = "https://www.radheef.mv/";
+// The common phonetic Thaana keyboard layout: English letters typed in the box become Thaana.
+const PHONETIC = { q:"ް", w:"އ", e:"ެ", r:"ރ", t:"ތ", y:"ޔ", u:"ު", i:"ި", o:"ޮ", p:"ޕ", a:"ަ", s:"ސ", d:"ދ", f:"ފ", g:"ގ", h:"ހ", j:"ޖ", k:"ކ", l:"ލ", z:"ޒ", c:"ޗ", v:"ވ", b:"ބ", n:"ނ", m:"މ",
+  Q:"ޤ", W:"ޢ", E:"ޭ", R:"ޜ", T:"ޓ", Y:"ޠ", U:"ޫ", I:"ީ", O:"ޯ", A:"ާ", S:"ށ", D:"ޑ", G:"ޣ", H:"ޙ", J:"ޛ", K:"ޚ", L:"ޅ", Z:"ޡ", X:"ޘ", C:"ޝ", V:"ޥ", B:"ޞ", N:"ޏ", M:"ޟ" };
+const toThaana = t => t.replace(/[A-Za-z]/g, ch => PHONETIC[ch] || ch);
+// Dhivehi Language Academy (2024): dotted Arabic letters are written with their plain Dhivehi twin,
+// so a search matches either spelling. ޚ ޣ ޝ are Dhivehi sounds and stay as they are.
+const FOLD = { "ޘ":"ސ", "ޛ":"ޒ", "ޟ":"ޒ", "ޡ":"ޒ", "ޥ":"ވ", "ޜ":"ޝ", "ޙ":"ހ", "ޞ":"ސ", "ޠ":"ތ", "ޢ":"އ", "ޤ":"ގ" };
+const fold = t => t.normalize("NFC").replace(/[\u200B-\u200F\u0640]/g, "").replace(/[ޘޛޟޡޥޜޙޞޠޢޤ]/g, c => FOLD[c]).trim();
+const WORDCLASS = { "ނ":"ނަން", "މ":"މަޞްދަރު", "ނއ":"ނަން އިތުރު", "ކއ":"ކަން އިތުރު", "ބދ":"ބަހުރުވަ", "(ބދ":"ބަހުރުވަ" };
+let RDB = null, rdbLoading = null;
+function loadRadheef(){
+  return rdbLoading ||= fetch("dict/radheef.json").then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(d => {
+    const items = d.entries.map(([hw, wc, senses]) => ({ hw, wc, senses, key: fold(hw) }));
+    items.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+    const exact = new Map();
+    for (const it of items) { const l = exact.get(it.key); if (l) l.push(it); else exact.set(it.key, [it]); }
+    return (RDB = { items, exact, keys: items.map(i => i.key) });
+  }).catch(e => { rdbLoading = null; throw e; });
+}
+function searchRadheef(q){
+  const k = fold(q);
+  if (!k) return null;
+  const exact = RDB.exact.get(k) || [];
+  // A word with an ending (ވާހަކައެއް, ގޭގައި…): show the longest dictionary word it starts with.
+  let lo = 0, hi = RDB.keys.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (RDB.keys[m] < k) lo = m + 1; else hi = m; }
+  const starts = [], seen = new Set();
+  for (let i = lo; i < RDB.keys.length && starts.length < 40; i++) {
+    const key = RDB.keys[i]; if (!key.startsWith(k)) break;
+    if (key !== k && !seen.has(RDB.items[i].hw)) { seen.add(RDB.items[i].hw); starts.push(RDB.items[i]); }
+  }
+  // Only when nothing matches what has been typed so far, so half-typed words aren't cluttered.
+  let stem = [];
+  if (!exact.length && !starts.length) for (let n = k.length - 1; n >= 2; n--) { const hit = RDB.exact.get(k.slice(0, n)); if (hit) { stem = hit; break; } }
+  return { k, exact, stem, starts };
+}
+const entryHTML = e => `<div class="rd-entry"><div class="rd-hw">${esc(e.hw)}${WORDCLASS[e.wc] || e.wc ? `<span class="rd-wc">${esc(WORDCLASS[e.wc] || e.wc)}</span>` : ""}</div>
+  <ol class="rd-senses">${e.senses.map(x => `<li>${esc(x)}</li>`).join("")}</ol></div>`;
+function remember(word){ setPref("rdRecent", [word, ...pref("rdRecent", []).filter(w => w !== word)].slice(0, 12)); }
+async function renderRadheef(){
+  const box = $("#rdResults"), q = $("#rdWord").value;
+  $("#rdClear").classList.toggle("hidden", !q);
+  if (!q.trim()) {
+    const recent = pref("rdRecent", []), chips = ws => `<div class="rd-recent">${ws.map(w => `<button type="button" class="pill dv" data-rd="${esc(w)}">${esc(w)}</button>`).join("")}</div>`;
+    box.innerHTML = `<div class="rd-start">
+      ${recent.length ? `<h4>Recent words</h4>${chips(recent)}` : ""}
+      <h4>Try</h4>${chips(["ވާހަކަ", "ލޯބި", "ފޮތް", "ރަދީފު", "އުފާ"])}
+      <p>Type a Dhivehi word to see its meaning${RDB ? ` · ${RDB.items.length.toLocaleString()} words, works offline` : ""}.</p></div>`;
+    return;
+  }
+  if (!RDB) {
+    box.innerHTML = `<p class="rd-note">Opening Radheef…</p>`;
+    try { await loadRadheef(); } catch { box.innerHTML = `<p class="rd-note">Radheef could not be loaded. Connect to the internet once and try again.</p>`; return; }
+    if ($("#rdWord").value !== q) return; // typing moved on
+  }
+  const r = searchRadheef(q); if (!r) return;
+  let html = "";
+  if (r.exact.length) html += r.exact.map(entryHTML).join("");
+  else if (r.stem.length) html += `<div class="rd-label">Closest word in Radheef</div>` + r.stem.map(entryHTML).join("");
+  if (r.starts.length) html += `<div class="rd-label">${r.exact.length || r.stem.length ? "More words" : "Words starting with"} <span class="dv">${esc(q.trim())}</span></div>` +
+    r.starts.map(e => `<button type="button" class="rd-row" data-rdhw="${esc(e.hw)}"><b>${esc(e.hw)}</b><span>${esc(e.senses[0])}</span></button>`).join("");
+  if (!html) html = `<p class="rd-note">No word found in Radheef. Check the spelling, or try the word without its ending.</p>`;
+  box.innerHTML = html; box.scrollTop = 0;
+}
+let rdT;
+// "ABC → ތ": English letters typed in the box turn into Thaana (phonetic keyboard layout).
+const phonOn = () => pref("rdPhon", true);
+function renderPhon(){
+  $("#rdPhon").setAttribute("aria-pressed", phonOn());
+  $("#rdTip").innerHTML = phonOn() ? `Type English, get Thaana: <b>divehi</b> → <span class="dv">ދިވެހި</span>` : "Off: use a Dhivehi keyboard";
+}
+function openRadheef(){
+  $("#rdWord").value = ""; renderPhon();
+  $("#rdlg").showModal(); renderRadheef(); setTimeout(() => $("#rdWord").focus(), 60);
+  loadRadheef().then(() => { if (!$("#rdWord").value.trim()) renderRadheef(); }).catch(() => {});
+}
+function showWord(w){ $("#rdWord").value = w; remember(w); renderRadheef(); }
+function copyText(t){
+  const ta = document.createElement("textarea"); ta.value = t; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+  document.body.appendChild(ta); ta.select(); let ok = false;
+  try { ok = document.execCommand("copy"); } catch {}
+  ta.remove();
+  if (!ok && navigator.clipboard) { navigator.clipboard.writeText(t).catch(() => {}); ok = true; }
+  return ok;
+}
+// Radheef's own website, for anything beyond the dictionary text (it has no per-word link, so the word is copied).
+function openRadheefWeb(word){
+  word = (word || "").trim();
+  $("#rdlg").close(); // while the box is open the rest of the page is locked, and copying happens there
+  const copied = word && copyText(word);
+  const a = document.createElement("a"); a.href = RADHEEF_URL; a.target = "_blank"; a.rel = "noopener";
+  document.body.appendChild(a); a.click(); a.remove();
+  if (copied) toast(`“${word}” copied. Paste it into Radheef’s search box.`);
+}
+$("#navDict").onclick = openRadheef;
+$("#rDict").onclick = openRadheef;
+$("#rdWeb").onclick = e => { e.preventDefault(); openRadheefWeb($("#rdWord").value); };
+$("#rdWord").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); const w = e.target.value.trim(); if (w) { remember(w); renderRadheef(); } } });
+$("#rdWord").addEventListener("input", e => {
+  if (phonOn()) {
+    const el = e.target, pos = el.selectionStart, v = toThaana(el.value);
+    if (v !== el.value) { el.value = v; el.setSelectionRange(pos, pos); } // one letter in, one letter out: the cursor stays put
+  }
+  clearTimeout(rdT); rdT = setTimeout(renderRadheef, 120);
+});
+$("#rdPhon").onclick = () => { setPref("rdPhon", !phonOn()); renderPhon(); $("#rdWord").focus(); };
+$("#rdClear").onclick = () => { $("#rdWord").value = ""; renderRadheef(); $("#rdWord").focus(); };
+$("#rdResults").addEventListener("click", e => {
+  const r = e.target.closest("[data-rd]"), h = e.target.closest("[data-rdhw]");
+  if (r) showWord(r.dataset.rd); else if (h) showWord(h.dataset.rdhw);
+});
+
+/* ================= Install as an app ================= */
+const INSTALL_URL = "https://huxsiraj-gif.github.io/story-shelf/?install";
+let installPrompt = null;
+const inAndroidApp = / StoryShelfApp\//.test(navigator.userAgent);
+const isStandalone = () => inAndroidApp || matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isAndroid = /android/i.test(navigator.userAgent);
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const SHARE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg>';
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installPrompt = e; renderInstall(); });
+addEventListener("appinstalled", () => { installPrompt = null; toast("Dhivehi Vaahaka is installed. Open it from your home screen."); renderInstall(); });
+function installHelp(){
+  return isIOS
+    ? `<ol class="steps"><li>Tap the <b>Share</b> button ${SHARE_ICON} in Safari's toolbar.</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>. Dhivehi Vaahaka appears on your home screen.</li></ol>`
+    : `<ol class="steps"><li>Open your browser's menu (<b>⋮</b> or <b>…</b>).</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li><li>Confirm. Dhivehi Vaahaka appears with your other apps.</li></ol>`;
+}
+async function install(){
+  if (installPrompt) { installPrompt.prompt(); await installPrompt.userChoice.catch(() => {}); installPrompt = null; renderInstall(); return; }
+  await ask("Install Dhivehi Vaahaka", installHelp(), "Got it", true);
+}
+function renderInstall(){
+  const standalone = isStandalone();
+  $("#installBtn").classList.toggle("hidden", standalone || !(installPrompt || isIOS));
+  const box = $("#installCard"); if (!box) return;
+  const here = standalone ? `<p style="margin:0 0 6px"><b>✓ Installed.</b> You are using the Dhivehi Vaahaka app.</p>`
+    : `<p style="margin:0 0 10px">Put Dhivehi Vaahaka on your home screen so it opens like any other app, full screen and offline too.</p>
+       ${installPrompt ? `<button class="btn" id="installNow">Install on this device</button>` : installHelp()}
+       ${isAndroid ? `<p style="margin:12px 0 0;font-size:14px">Prefer an app file? <a href="dhivehi-vaahaka.apk" download>Download the Android app (APK)</a></p>` : ""}`;
+  box.innerHTML = `${here}
+    <div class="install-card" style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
+      <img class="qr" src="install-qr.svg" alt="QR code for the install link">
+      <div class="txt"><b>Install on another phone or tablet</b>
+        <p style="margin:4px 0 10px;font-size:14px;color:var(--mute)">Scan this code with the phone's camera, or send it the link.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="copyLink">Copy link</button>${navigator.share ? '<button class="btn ghost" id="shareLink">Share link</button>' : ""}</div></div>
+    </div>`;
+  $("#installNow")?.addEventListener("click", install);
+  $("#copyLink").onclick = async () => { try { await navigator.clipboard.writeText(INSTALL_URL); toast("Link copied"); } catch { await ask("Install link", `<input type="text" readonly value="${INSTALL_URL}">`, "Done", true); } };
+  $("#shareLink")?.addEventListener("click", () => navigator.share({ title: "Dhivehi Vaahaka", text: "Dhivehi Vaahaka: read stories like a book", url: INSTALL_URL }).catch(() => {}));
+}
+$("#installBtn").onclick = install;
+
+/* ================= Title fits the header ================= */
+// Phones with large text settings or narrow screens: shrink the title until it fits instead of cutting it off.
+function fitTitle(){
+  const h = document.querySelector("header.top h1"); if (!h) return;
+  h.style.fontSize = "";
+  let size = parseFloat(getComputedStyle(h).fontSize);
+  // Measure the text's exact width (scrollWidth rounds, and a fraction of a pixel is enough to show "…").
+  const r = document.createRange(); r.selectNodeContents(h);
+  const fits = () => r.getBoundingClientRect().width <= h.getBoundingClientRect().width + 0.05;
+  while (!fits() && size > 12) { size -= 0.5; h.style.fontSize = size + "px"; }
+}
+addEventListener("resize", fitTitle);
+document.fonts?.ready.then(fitTitle);
+new MutationObserver(fitTitle).observe($("#installBtn"), { attributes: true, attributeFilter: ["class"] });
+fitTitle();
+
+/* ================= Room for the host's badge ================= */
+// Netlify's free plan pins a "Powered by Netlify" badge to the bottom-right corner, and it cannot be
+// turned off. When it overlaps the bottom bars, lift them above it so no button sits underneath.
+function fitBadge(){
+  const f = document.getElementById("nl-badge-frame");
+  let h = 0;
+  if (f) {
+    const r = f.getBoundingClientRect(), nav = document.querySelector("nav.tabs").getBoundingClientRect();
+    if (r.width && r.height && r.left < nav.right && r.top < innerHeight) h = Math.min(96, Math.max(0, Math.round(innerHeight - r.top)));
+  }
+  // Only ever grow: the badge opens into a taller card when tapped, and the bars should not jump about.
+  const cur = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--badge")) || 0;
+  if (!f) document.documentElement.style.removeProperty("--badge");
+  else if (h > cur || (h && innerWidth !== fitBadge.w)) document.documentElement.style.setProperty("--badge", h + "px");
+  fitBadge.w = innerWidth;
+}
+new MutationObserver(fitBadge).observe(document.body, { childList: true });
+addEventListener("resize", fitBadge);
+setTimeout(fitBadge, 1500);
+
+/* ================= Version ================= */
+// One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
+const APP_VER = "1.23";
+$("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
+
+/* ================= Settings sections ================= */
+// Each section remembers whether it was left open; closed sections show a one-line summary.
+document.querySelectorAll("details.grp").forEach(d => {
+  const open = pref("openGrps", null);
+  d.open = open ? open.includes(d.dataset.grp) : (d.dataset.grp === "account" && !SB);
+  d.addEventListener("toggle", () => setPref("openGrps", [...document.querySelectorAll("details.grp[open]")].map(x => x.dataset.grp)));
+});
+let sumT;
+function updateSummaries(){ clearTimeout(sumT); sumT = setTimeout(writeSummaries, 60); }
+async function writeSummaries(){
+  const set = (k, t) => { const e = $("#sum-" + k); if (e) e.textContent = t; };
+  const chip = $("#syncChip")?.getAttribute("aria-label")?.replace(/^Sync: /, "") || "";
+  set("account", !SB ? "Not logged in" : SB.needLogin ? "Log in again" : isReader() ? `Reading ${SB.reader.ownerEmail}'s library` : `${SB.email} · ${chip}`);
+  set("install", isStandalone() ? "Installed" : "Add to your home screen");
+  const stories = await all("stories").catch(() => []), files = new Set(await keys("files").catch(() => []));
+  set("stories", `${stories.length} ${stories.length === 1 ? "story" : "stories"}`);
+  const bg = await get("files", "bg:photo").catch(() => null), off = pref("bgStrength", "medium") === "off";
+  set("look", `${off ? "No photo" : bg ? (bg.source === "account" ? "Your photo, shared" : "Your photo") : "Built-in photo"} · ${pref("dvFont", "") || "Noto font"}`);
+  set("reading", `${{ auto: "Auto layout", single: "One page", double: "Two pages" }[pref("layout", "auto")]} · full screen ${pref("fs", "on")}`);
+  const kept = stories.filter(st => files.has(st.id)).reduce((t, st) => t + (st.size || 0), 0);
+  set("storage", `${fmtSize(kept)} on this phone · backups`);
+  set("about", `Version ${APP_VER}`);
+}
+
+/* ================= Updates ================= */
+// Website: a page left open notices a newer version.json and offers to restart into it.
+// Android app: it downloads new versions itself (Updater.java) and calls __appUpdated / __apkUpdate.
+const newerVer = (a, b) => { const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
+function showUpdate(text, label, action){
+  const bar = $("#updBar"); bar.querySelector("span").textContent = text;
+  $("#updGo").textContent = label; $("#updGo").onclick = action;
+  bar.classList.remove("hidden");
+}
+$("#updClose").onclick = () => $("#updBar").classList.add("hidden");
+window.__appUpdated = v => showUpdate(`Dhivehi Vaahaka v${v} is ready.`, "Restart", () => location.reload());
+window.__apkUpdate = (url, v) => {
+  if (pref("apkNotice", "") === v) return; // shown once per version
+  setPref("apkNotice", v);
+  showUpdate("A new Android app is available.", "Download", () => { const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); $("#updBar").classList.add("hidden"); });
+};
+let webCheckAt = 0;
+async function checkWebUpdate(){
+  if (inAndroidApp || !navigator.onLine || Date.now() - webCheckAt < 10 * 60 * 1000) return;
+  webCheckAt = Date.now();
+  try {
+    const j = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json();
+    if (newerVer(j.version, APP_VER)) showUpdate(`Dhivehi Vaahaka v${j.version} is available.`, "Update", () => location.reload());
+  } catch {}
+}
+checkWebUpdate();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkWebUpdate(); });
+
+/* ================= Background photo ================= */
+// Kept in the "files" store as "bg:photo" (on this device only), resized so it stays small.
+const BG_FADE = { soft: .82, medium: .68, strong: .5 };
+let bgURL = null;
+// With no photo chosen, the app's own photo is used (brand/background.jpg, shared with the owner's permission).
+const BG_DEFAULT = "brand/background.jpg";
+async function applyBgPhoto(){
+  const rec = await get("files", "bg:photo").catch(() => null);
+  if (bgURL?.startsWith("blob:")) URL.revokeObjectURL(bgURL);
+  bgURL = null;
+  const strength = isReader() ? "medium" : pref("bgStrength", "medium"); // readers can't change it
+  if (strength !== "off") bgURL = rec ? URL.createObjectURL(rec.blob) : BG_DEFAULT;
+  document.body.classList.toggle("has-bg", !!bgURL);
+  $("#bgPhoto").style.backgroundImage = bgURL ? `url("${bgURL}")` : "";
+  document.documentElement.style.setProperty("--bgfade", BG_FADE[strength] ?? .68);
+  const sp = $("#splashPhoto"); if (sp) { sp.classList.toggle("hidden", !bgURL); if (bgURL) sp.src = bgURL; }
+  renderBgSetting();
+}
+// Shared photo: kept privately in the library owner's Supabase folder as background.jpg (same access rules
+// as the stories: the owner and their readers only). bgShared mirrors whether it exists there.
+let bgShared = null; // { etag } or null
+const bgObjPath = () => `${SB.reader?.ownerId || SB.uid}/background.jpg`;
+async function accountBg(){
+  const r = await ok(await sb("/storage/v1/object/list/stories", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prefix: (SB.reader?.ownerId || SB.uid) + "/", search: "background.jpg", limit: 10 }) }), "Checking the photo");
+  const it = (await r.json()).find(x => x.name === "background.jpg");
+  return it ? { etag: String(it.metadata?.eTag || it.updated_at || it.id) } : null;
+}
+// During sync: bring this phone in line with the account's photo, unless this phone chose its own.
+async function syncBg(){
+  if (!SB || SB.needLogin) return;
+  bgShared = await accountBg();
+  const local = await get("files", "bg:photo");
+  if (isReader() && local && local.source !== "account") { await del("files", "bg:photo"); await applyBgPhoto(); return syncBg(); } // readers always show the owner's photo
+  if (bgShared && (!local || (local.source === "account" && local.etag !== bgShared.etag))) {
+    const blob = await download(bgObjPath());
+    await put("files", { id: "bg:photo", name: "Background photo", blob: new Blob([blob], { type: "image/jpeg" }), source: "account", etag: bgShared.etag });
+    await applyBgPhoto();
+  } else if (!bgShared && local?.source === "account") { await del("files", "bg:photo"); await applyBgPhoto(); }
+  else renderBgSetting();
+}
+async function shareBg(blob){
+  await upload(bgObjPath(), blob, "image/jpeg");
+  bgShared = await accountBg();
+  await patch("files", "bg:photo", { source: "account", etag: bgShared?.etag || "" });
+}
+async function renderBgSetting(){
+  if (view === "settings") updateSummaries();
+  const local = await get("files", "bg:photo").catch(() => null);
+  const owner = SB && !SB.needLogin && !isReader();
+  $("#bgShareRow").classList.toggle("hidden", !owner || !local);
+  $("#bgShare").checked = !!bgShared && local?.source === "account";
+  $("#bgNote").textContent = local?.source === "account"
+    ? (isReader() ? `This photo comes from ${SB.reader.ownerEmail}'s library. Choose a photo to use your own on this phone instead.` : "Saved privately in your account: it shows on all your phones and to your readers.")
+    : !local ? (pref("bgStrength", "medium") === "off" ? "Background photo is off on this phone." : "The app's own photo. Choose a photo to use a different one.")
+    : "A photo you chose for this phone. Tick the box to show it on all your phones and to your readers.";
+  $("#bgThumb").style.backgroundImage = bgURL ? `url("${bgURL}")` : "";
+  $("#bgRemove").classList.toggle("hidden", !local);   // removing a chosen photo goes back to the app's own
+  $("#bgRemove").textContent = "Use the app's photo";
+  $("#bgSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === pref("bgStrength", "medium")));
+}
+async function shrinkPhoto(file, max = 1600){
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise(r => c.toBlob(r, "image/jpeg", .85));
+  } finally { URL.revokeObjectURL(url); }
+}
+$("#bgFile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  let blob;
+  try { blob = await shrinkPhoto(f); } catch { toast("That photo could not be opened"); return; }
+  const wasShared = (await get("files", "bg:photo"))?.source === "account" && !isReader();
+  await put("files", { id: "bg:photo", name: "Background photo", blob, source: "device" });
+  await applyBgPhoto();
+  if (wasShared) {
+    try { await shareBg(blob); renderBgSetting(); toast("Background photo changed on all your phones and for your readers"); }
+    catch { toast("Photo set on this phone. It will be shared when you are online."); }
+  } else toast("Background photo set");
+};
+$("#bgRemove").onclick = async () => {
+  const local = await get("files", "bg:photo");
+  if (local?.source === "account" && !isReader()) {
+    if (!await ask("Remove the photo everywhere?", "<p style='margin:0'>It will be removed from all your phones and for your readers.</p>", "Remove")) return;
+    try { await removeFiles([bgObjPath()]); bgShared = null; } catch { toast("No connection. Try again when online."); return; }
+  }
+  await del("files", "bg:photo"); await applyBgPhoto(); toast("Background photo removed");
+  if (isReader() && local?.source !== "account") syncBg().catch(() => {}); // back to the library's photo, if it has one
+};
+$("#bgShare").onchange = async e => {
+  const on = e.target.checked, local = await get("files", "bg:photo");
+  if (!local) { e.target.checked = false; return; }
+  try {
+    if (on) { toast("Sharing the photo…"); await shareBg(local.blob); toast("Photo shared with all your phones and your readers"); }
+    else { await removeFiles([bgObjPath()]); bgShared = null; await patch("files", "bg:photo", { source: "device", etag: "" }); toast("Photo now on this phone only"); }
+  } catch { e.target.checked = !on; toast("No connection. Try again when online."); }
+  renderBgSetting();
+};
+$("#bgSeg").onclick = e => { const b = e.target.closest("button"); if (!b) return; setPref("bgStrength", b.dataset.v); applyBgPhoto(); };
+applyBgPhoto();
+
+/* ================= Opening screen ================= */
+{
+  const sp = $("#splash"), hide = () => { sp.classList.add("out"); setTimeout(() => sp.remove(), 600); };
+  sp.addEventListener("click", hide);
+  setTimeout(hide, 1800);
+}
+
+/* ================= Start ================= */
+go("library");
+renderInstall();
+// Opened from the install link or QR code: show how to install (once the browser has had a moment to offer its prompt).
+if (new URLSearchParams(location.search).has("install")) {
+  history.replaceState(null, "", location.pathname);
+  if (!isStandalone()) setTimeout(() => { if (!installPrompt || isIOS) go("settings"); install(); }, 1200);
+}
+applyRole();
+setStatus();
+sync();
+handleAuthLink();
+addEventListener("hashchange", handleAuthLink); // the email link can also land in an already-open app
+// The Android app carries its own files, so only the website needs the offline service worker.
+if ("serviceWorker" in navigator && !inAndroidApp) navigator.serviceWorker.register("sw.js").catch(() => {});

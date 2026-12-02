@@ -5,9 +5,9 @@
 *Dedicated to my loving wife, Saudhiyya Ali.*
 
 
-Read your PDF stories like a book. Upload PDFs on the Settings page, pick one from the shelf, and turn the pages. You can bookmark pages (with notes) and see a log of everything you have read. Everything is kept on the device (in the browser's storage), so it works offline and nothing is sent anywhere. Stories are not shared between devices.
+Read your PDF stories like a book. Upload PDFs on the Settings page, pick one from the shelf, and turn the pages. You can bookmark pages (with notes) and see a log of everything you have read. Everything is kept on the device, so it works offline; logging in (optional) also keeps it in your own Supabase project so it is the same on every phone.
 
-It is a single page (`index.html`) with no build step. PDFs are drawn with [PDF.js](https://mozilla.github.io/pdf.js/) (`lib/`, Apache 2.0 licence).
+It is one page (`index.html`, with its code in `app.js`) and has no build step. PDFs are drawn with [PDF.js](https://mozilla.github.io/pdf.js/) (`lib/`, Apache 2.0 licence).
 
 ## Setup
 
@@ -48,7 +48,7 @@ cp android/dhivehi-vaahaka.apk .
 
 Every app updates itself, so a release is just a push to `main`:
 
-1. Raise `APP_VER` in `index.html` (shown in the footer), and `versionCode` / `versionName` in `android/AndroidManifest.xml`.
+1. Raise `APP_VER` in `app.js` (shown in the footer), and `versionCode` / `versionName` in `android/AndroidManifest.xml`.
 2. Build the Android app: `KEYSTORE=… KEYSTORE_PASS=… android/build.sh` (this also writes `version.json`), then `cp android/dhivehi-vaahaka.apk .`
 3. Commit everything, including `version.json`, and push. GitHub Pages publishes it within a minute or two.
 
@@ -61,7 +61,7 @@ What users see:
 
 | File | What it is |
 | --- | --- |
-| `index.html` | The whole app |
+| `index.html`, `app.js` | The whole app: the page and its code |
 | `sw.js` | Offline support |
 | `manifest.webmanifest`, `icon*.png`, `icon.svg` | Lets you install it as an app |
 | `brand/` | The logo (`icon.svg`) and the full logo with the names and dedication |
