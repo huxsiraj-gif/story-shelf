@@ -77,3 +77,51 @@ create policy "stories files change" on storage.objects for update to authentica
 drop policy if exists "stories files delete" on storage.objects;
 create policy "stories files delete" on storage.objects for delete to authenticated
   using (bucket_id = 'stories' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- ---------- Readers: other accounts the owner lets read their library (read-only) ----------
+create table if not exists public.library_readers (
+  owner_id     uuid not null references auth.users(id) on delete cascade,
+  reader_id    uuid not null references auth.users(id) on delete cascade,
+  reader_email text not null,
+  owner_email  text not null,
+  added_at     timestamptz not null default now(),
+  primary key (owner_id, reader_id)
+);
+create index if not exists library_readers_reader_idx on public.library_readers(reader_id);
+alter table public.library_readers enable row level security;
+revoke all on public.library_readers from anon;
+grant select, delete on public.library_readers to authenticated;
+drop policy if exists "see own sharing" on public.library_readers;
+create policy "see own sharing" on public.library_readers for select to authenticated
+  using ((select auth.uid()) = owner_id or (select auth.uid()) = reader_id);
+drop policy if exists "owner removes readers" on public.library_readers;
+create policy "owner removes readers" on public.library_readers for delete to authenticated
+  using ((select auth.uid()) = owner_id);
+
+-- The owner adds a reader by email (the reader must already have an account). It runs with elevated
+-- rights only to look the email up, and always shares the caller's own library.
+create or replace function public.add_reader(reader_email text)
+returns json language plpgsql security definer set search_path = '' as $$
+declare rid uuid; oemail text; e text := lower(trim(reader_email));
+begin
+  if auth.uid() is null then raise exception 'not logged in'; end if;
+  if exists (select 1 from public.library_readers where reader_id = auth.uid()) then raise exception 'readers cannot share'; end if;
+  select id into rid from auth.users where lower(email) = e;
+  if rid is null then raise exception 'no account with that email'; end if;
+  if rid = auth.uid() then raise exception 'that is your own email'; end if;
+  if exists (select 1 from public.stories where user_id = rid) then raise exception 'that account has its own library'; end if;
+  select email into oemail from auth.users where id = auth.uid();
+  insert into public.library_readers (owner_id, reader_id, reader_email, owner_email)
+  values (auth.uid(), rid, e, lower(oemail)) on conflict do nothing;
+  return json_build_object('email', e);
+end $$;
+revoke execute on function public.add_reader(text) from public, anon;
+grant execute on function public.add_reader(text) to authenticated;
+
+-- Readers may read (never change) the stories and files of the libraries shared with them.
+drop policy if exists "shared stories read" on public.stories;
+create policy "shared stories read" on public.stories for select to authenticated
+  using (user_id in (select owner_id from public.library_readers where reader_id = (select auth.uid())));
+drop policy if exists "shared story files read" on storage.objects;
+create policy "shared story files read" on storage.objects for select to authenticated
+  using (bucket_id = 'stories' and (storage.foldername(name))[1] in (select owner_id::text from public.library_readers where reader_id = (select auth.uid())));

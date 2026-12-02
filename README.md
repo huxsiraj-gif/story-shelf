@@ -19,6 +19,7 @@ Everything is kept on the device and works offline. Logging in (Settings → Acc
 
 - Tables `stories`, `story_bookmarks`, `story_log`, keyed per account by `(user_id, id)`; PDFs and covers in the private `stories` bucket under `<user id>/`. The full setup is in `supabase.sql` (safe to run again).
 - **Bookmarks & reading position** (Settings → Account & sync): *This phone only* (default) shares only the stories through the account, so several people can use one account and each phone keeps its own bookmarks, page and reading log; *Shared* syncs those too.
+- **Owner and readers:** the account that uploads the stories is the owner. In Settings → Account & sync → **Readers**, the owner adds other people's accounts by email; readers see the whole library with their own login but cannot add, change or delete stories (the database enforces this, and the app hides those options), and their bookmarks, page and reading log stay on their own phone.
 - Changes are queued on the device and sent when online; other devices' changes come in when the app opens, comes back to the front, or on **Sync now**. On login, anything on the device that the account does not have yet (an older shelf, a restored backup) is uploaded.
 - Supabase's free plan allows 1 GB of files and 50 MB per file. A bigger PDF stays on the device it was added on.
 - Accounts can be made in the app (**Create account**; Supabase sends a confirmation email) or in the Supabase dashboard (Authentication → Users → Add user, with *Auto confirm*).
