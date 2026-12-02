@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#f4ede1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#17120e" media="(prefers-color-scheme: dark)">
 <meta name="description" content="Dhivehi Vaahaka: read your PDF stories like a book, with bookmarks and a reading log. Dedicated to Saudhiyya Ali.">
@@ -152,7 +152,27 @@ nav.tabs button.on{color:var(--accent);font-weight:600}
 .item .body q{display:block;font-size:13px;font-style:italic;margin-top:2px;quotes:"“" "”"}
 .item.click{cursor:pointer}
 .item.click:hover{border-color:var(--accent)}
-#rdlg{width:min(560px,calc(100vw - 20px));max-height:calc(100dvh - 20px);padding:16px}
+#rdlg{width:min(560px,calc(100vw - 20px));height:min(720px,calc(100dvh - 20px));max-height:calc(100dvh - 20px);padding:14px 16px}
+/* On phones Radheef is a full-screen page that always fits above the keyboard */
+@media (max-width:640px){#rdlg{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0;padding:calc(8px + env(safe-area-inset-top,0px)) 14px calc(8px + env(safe-area-inset-bottom,0px))}}
+.rd-search{position:relative;display:flex;align-items:center}
+.rd-search input{font-family:var(--dv),system-ui,sans-serif;font-size:22px;padding:10px 44px;min-height:54px;border-radius:14px;border:2px solid var(--line);background:var(--bg);-webkit-appearance:none;appearance:none}
+.rd-search input:focus{border-color:var(--accent);outline:none}
+.rd-search input::placeholder{color:var(--mute);opacity:.6;font-size:16px;font-family:system-ui,sans-serif,var(--dv)}
+.rd-search input::-webkit-search-cancel-button{display:none}
+.rd-glass{position:absolute;left:14px;color:var(--mute);display:grid;pointer-events:none}
+.rd-clear{position:absolute;right:6px;border:0;background:var(--chip);color:var(--ink);width:34px;height:34px;border-radius:50%;display:grid;place-items:center;cursor:pointer}
+.rd-tools{display:flex;align-items:center;gap:10px;margin:10px 0 0;min-height:32px}
+.rd-kbd{border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:999px;padding:4px 12px;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
+.rd-kbd[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.rd-kbd .dv{font-size:15px}
+.rd-tip{font-size:12.5px;color:var(--mute);line-height:1.35;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-height:600px){#rdlg .rd-credit{display:none}#rdlg .rd-head{margin-bottom:6px}}
+.rd-tip b{color:var(--ink);font-weight:600}
+.rd-start{padding:6px 2px}
+.rd-start h4{margin:14px 0 8px;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.rd-start .rd-recent button{font-size:18px;padding:6px 14px;background:var(--chip);color:var(--accent)}
+.rd-start p{font-size:13px;color:var(--mute);margin:16px 0 0}
 #rdlg[open]{display:flex;flex-direction:column}
 #rdlg form{display:flex;flex-direction:column;min-height:0;flex:1}
 .rd-head{display:flex;align-items:center;gap:8px;margin:0 0 10px}
@@ -169,11 +189,9 @@ nav.tabs button.on{color:var(--accent);font-weight:600}
 .rd-row span{font:14px var(--dv),sans-serif;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .sel{font:inherit;font-size:15px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:42px;max-width:100%}
 .font-preview{font-size:22px;text-align:right;margin:6px 0 0;padding:10px 12px;background:var(--bg);border-radius:10px;line-height:1.7}
-.rd-credit{margin:10px 0 0;font-size:12px;color:var(--mute)}
+.rd-credit{margin:8px 0 0;font-size:11.5px;color:var(--mute);text-align:center}
 .rd-credit a{color:var(--accent)}
 #rdWord{font-family:var(--dv),sans-serif;font-size:24px;text-align:right;min-height:56px}
-.rd-phon{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;font-size:13px;color:var(--mute)}
-.rd-phon input{margin-top:2px;accent-color:var(--accent)}
 .rd-recent{display:flex;flex-wrap:wrap;gap:6px;direction:rtl}
 .rd-label{width:100%;direction:ltr;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin:4px 0 6px}
 .rd-recent button{border:0;font-size:16px;padding:4px 12px;cursor:pointer}
@@ -431,11 +449,18 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 </form></dialog>
 <dialog id="rdlg" aria-label="Radheef"><form method="dialog">
   <div class="rd-head"><h3 class="serif">Radheef<span class="dv">ރަދީފު</span></h3>
-    <button class="icon-btn" value="cancel" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
-  <input type="text" id="rdWord" dir="rtl" lang="dv" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ބަސް ލިޔުއްވާ" aria-label="Word to look up">
-  <label class="rd-phon"><input type="checkbox" id="rdPhon"> <span>Turn English letters into Thaana as I type (phonetic keyboard, one key per letter: <b>divehi</b> → <span class="dv">ދިވެހި</span>, <b>vAhaka</b> → <span class="dv">ވާހަކަ</span>)</span></label>
+    <button class="icon-btn" value="cancel" aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+  <div class="rd-search">
+    <span class="rd-glass"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span>
+    <input type="search" id="rdWord" dir="rtl" lang="dv" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search a word · ބަސް" aria-label="Word to look up">
+    <button type="button" class="rd-clear hidden" id="rdClear" aria-label="Clear"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+  </div>
+  <div class="rd-tools">
+    <button type="button" class="rd-kbd" id="rdPhon" aria-pressed="true" title="Turn English letters into Thaana as you type">ABC → <span class="dv">ތ</span></button>
+    <span class="rd-tip" id="rdTip"></span>
+  </div>
   <div id="rdResults" aria-live="polite"></div>
-  <p class="rd-credit">Radheef (<span class="dv">ދިވެހިބަހުގެ ރަދީފު</span>) © Dhivehi Language Academy, used with permission. <a href="#" id="rdWeb">Open radheef.mv</a></p>
+  <p class="rd-credit">Radheef © Dhivehi Language Academy, used with permission · <a href="#" id="rdWeb">radheef.mv</a></p>
 </form></dialog>
 <div id="updBar" class="upd hidden" role="status"><span></span><button class="btn" id="updGo"></button><button class="icon-btn" id="updClose" aria-label="Later"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
 <div id="toast" role="status"></div>
@@ -1550,10 +1575,13 @@ const entryHTML = e => `<div class="rd-entry"><div class="rd-hw">${esc(e.hw)}${W
 function remember(word){ setPref("rdRecent", [word, ...pref("rdRecent", []).filter(w => w !== word)].slice(0, 12)); }
 async function renderRadheef(){
   const box = $("#rdResults"), q = $("#rdWord").value;
+  $("#rdClear").classList.toggle("hidden", !q);
   if (!q.trim()) {
-    const list = pref("rdRecent", []);
-    box.innerHTML = list.length ? `<div class="rd-label">Recent words</div><div class="rd-recent">${list.map(w => `<button type="button" class="pill dv" data-rd="${esc(w)}">${esc(w)}</button>`).join("")}</div>`
-      : `<p class="rd-note">Type a Dhivehi word to see its meaning. ${RDB ? `${RDB.items.length.toLocaleString()} words, available offline.` : ""}</p>`;
+    const recent = pref("rdRecent", []), chips = ws => `<div class="rd-recent">${ws.map(w => `<button type="button" class="pill dv" data-rd="${esc(w)}">${esc(w)}</button>`).join("")}</div>`;
+    box.innerHTML = `<div class="rd-start">
+      ${recent.length ? `<h4>Recent words</h4>${chips(recent)}` : ""}
+      <h4>Try</h4>${chips(["ވާހަކަ", "ލޯބި", "ފޮތް", "ރަދީފު", "އުފާ"])}
+      <p>Type a Dhivehi word to see its meaning${RDB ? ` · ${RDB.items.length.toLocaleString()} words, works offline` : ""}.</p></div>`;
     return;
   }
   if (!RDB) {
@@ -1571,8 +1599,14 @@ async function renderRadheef(){
   box.innerHTML = html; box.scrollTop = 0;
 }
 let rdT;
+// "ABC → ތ": English letters typed in the box turn into Thaana (phonetic keyboard layout).
+const phonOn = () => pref("rdPhon", true);
+function renderPhon(){
+  $("#rdPhon").setAttribute("aria-pressed", phonOn());
+  $("#rdTip").innerHTML = phonOn() ? `Type English, get Thaana: <b>divehi</b> → <span class="dv">ދިވެހި</span>` : "Off: use a Dhivehi keyboard";
+}
 function openRadheef(){
-  $("#rdWord").value = ""; $("#rdPhon").checked = pref("rdPhon", true);
+  $("#rdWord").value = ""; renderPhon();
   $("#rdlg").showModal(); renderRadheef(); setTimeout(() => $("#rdWord").focus(), 60);
   loadRadheef().then(() => { if (!$("#rdWord").value.trim()) renderRadheef(); }).catch(() => {});
 }
@@ -1599,13 +1633,14 @@ $("#rDict").onclick = openRadheef;
 $("#rdWeb").onclick = e => { e.preventDefault(); openRadheefWeb($("#rdWord").value); };
 $("#rdWord").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); const w = e.target.value.trim(); if (w) { remember(w); renderRadheef(); } } });
 $("#rdWord").addEventListener("input", e => {
-  if ($("#rdPhon").checked) {
+  if (phonOn()) {
     const el = e.target, pos = el.selectionStart, v = toThaana(el.value);
     if (v !== el.value) { el.value = v; el.setSelectionRange(pos, pos); } // one letter in, one letter out: the cursor stays put
   }
   clearTimeout(rdT); rdT = setTimeout(renderRadheef, 120);
 });
-$("#rdPhon").onchange = e => setPref("rdPhon", e.target.checked);
+$("#rdPhon").onclick = () => { setPref("rdPhon", !phonOn()); renderPhon(); $("#rdWord").focus(); };
+$("#rdClear").onclick = () => { $("#rdWord").value = ""; renderRadheef(); $("#rdWord").focus(); };
 $("#rdResults").addEventListener("click", e => {
   const r = e.target.closest("[data-rd]"), h = e.target.closest("[data-rdhw]");
   if (r) showWord(r.dataset.rd); else if (h) showWord(h.dataset.rdhw);
@@ -1686,7 +1721,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.21";
+const APP_VER = "1.22";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Updates ================= */
