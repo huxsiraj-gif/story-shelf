@@ -165,12 +165,17 @@ public class MainActivity extends Activity {
                 pendingPick = callback;
                 Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
                 pick.addCategory(Intent.CATEGORY_OPENABLE);
-                boolean pdf = false;
-                for (String t : params.getAcceptTypes()) if (t != null && t.contains("pdf")) pdf = true;
-                pick.setType(pdf ? "application/pdf" : "*/*"); // fonts have no reliable file type on Android
+                boolean pdf = false, image = false;
+                for (String t : params.getAcceptTypes()) {
+                    if (t != null && t.contains("pdf")) pdf = true;
+                    if (t != null && t.startsWith("image")) image = true;
+                }
+                // PDFs for stories, the photo gallery for a background photo, any file for fonts
+                // (fonts have no reliable file type on Android).
+                pick.setType(pdf ? "application/pdf" : image ? "image/*" : "*/*");
                 pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
                 try {
-                    startActivityForResult(Intent.createChooser(pick, getString(pdf ? R.string.choose_pdf : R.string.choose_file)), PICK_PDF);
+                    startActivityForResult(Intent.createChooser(pick, getString(pdf ? R.string.choose_pdf : image ? R.string.choose_photo : R.string.choose_file)), PICK_PDF);
                     return true;
                 } catch (ActivityNotFoundException e) {
                     pendingPick = null;
