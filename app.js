@@ -1443,16 +1443,13 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.29";
+const APP_VER = "1.30";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Settings sections ================= */
-// Each section remembers whether it was left open; closed sections show a one-line summary.
-document.querySelectorAll("details.grp").forEach(d => {
-  const open = pref("openGrps", null);
-  d.open = open ? open.includes(d.dataset.grp) : (d.dataset.grp === "account" && !SB);
-  d.addEventListener("toggle", () => setPref("openGrps", [...document.querySelectorAll("details.grp[open]")].map(x => x.dataset.grp)));
-});
+// Every section starts closed when the app opens, each showing a one-line summary; tap one to open it.
+document.querySelectorAll("details.grp").forEach(d => { d.open = false; });
+try { localStorage.removeItem("ss-openGrps"); } catch {}
 let sumT;
 function updateSummaries(){ clearTimeout(sumT); sumT = setTimeout(writeSummaries, 60); }
 async function writeSummaries(){
