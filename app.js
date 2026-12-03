@@ -713,7 +713,10 @@ function updateFullBtn(){
     : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
   $("#rFull").setAttribute("aria-label", on ? "Leave full screen" : "Full screen");
 }
-const canFullscreen = () => !!appBridge || !!document.fullscreenEnabled;
+// Only the Android app goes full screen. A browser asked to go full screen shows its own notice with the
+// website's address ("… github.io – To exit full screen …"), which can't be hidden, so the website doesn't ask.
+const canFullscreen = () => !!appBridge;
+$("#fsRow").classList.toggle("hidden", !appBridge);
 document.addEventListener("fullscreenchange", () => { fsOn = !!document.fullscreenElement; updateFullBtn(); });
 $("#rFull").onclick = () => setFullscreen(!(appBridge ? fsOn : !!document.fullscreenElement));
 // Controls float over the page and tuck away while reading; tapping the middle of the page brings them back.
@@ -1443,7 +1446,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.32";
+const APP_VER = "1.33";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
@@ -1472,7 +1475,7 @@ async function writeSummaries(){
   const stories = await all("stories").catch(() => []), files = new Set(await keys("files").catch(() => []));
   set("stories", `${stories.length} ${stories.length === 1 ? "story" : "stories"}`);
   set("look", `${pref("dvFont", "") || "Noto font"} · ${{ auto: "auto", light: "light", dark: "dark" }[pref("theme", "auto")] || "auto"} theme`);
-  set("reading", `${{ auto: "Auto layout", single: "One page", double: "Two pages" }[pref("layout", "auto")]} · full screen ${pref("fs", "on")}`);
+  set("reading", `${{ auto: "Auto layout", single: "One page", double: "Two pages" }[pref("layout", "auto")]}${appBridge ? ` · full screen ${pref("fs", "on")}` : ""}`);
   const kept = stories.filter(st => files.has(st.id)).reduce((t, st) => t + (st.size || 0), 0);
   set("storage", `${fmtSize(kept)} on this phone · backups`);
   set("about", `Version ${APP_VER}`);
