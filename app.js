@@ -1075,6 +1075,8 @@ $("#zPct").onclick = () => setZoom(R.fitW ? 0.75 : R.zoom > 1 ? 1 : 2);
 // Tapping a zoomed page: left / right third turns the page, the middle shows or hides the controls.
 $("#stage").addEventListener("click", e => {
   if (!scrolls() || !R.doc || e.target.closest(".tapzone")) return;
+  // While the tools are showing, one tap anywhere on the page hides them.
+  if (!reader.classList.contains("immersive")) { if (!$("#drawer").classList.contains("open")) { clearTimeout(barsT); reader.classList.add("immersive"); } return; }
   const r = $("#stage").getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
   if (x < 0.25) turn(R.rtl ? 1 : -1, true); else if (x > 0.75) turn(R.rtl ? -1 : 1, true);
   else reader.classList.contains("immersive") ? showBars(false) : reader.classList.add("immersive");
@@ -1452,7 +1454,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.35";
+const APP_VER = "1.36";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
