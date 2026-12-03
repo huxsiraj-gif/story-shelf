@@ -1443,8 +1443,18 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.31";
+const APP_VER = "1.32";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
+
+/* ================= Married date (About) ================= */
+// 10-12-2003, day first: 10 December 2003. The years are counted up to today, so they go up by themselves.
+{
+  const wed = new Date(2003, 11, 10), now = new Date();
+  let years = now.getFullYear() - wed.getFullYear();
+  if (now < new Date(now.getFullYear(), 11, 10)) years--; // this year's anniversary is still to come
+  const isDay = now.getMonth() === 11 && now.getDate() === 10;
+  $("#married").innerHTML = `Married on 10 December 2003 · <b>${years} ${years === 1 ? "year" : "years"} together</b>${isDay ? " · Happy anniversary ♥" : ""}`;
+}
 
 /* ================= Settings sections ================= */
 // Every section starts closed when the app opens, each showing a one-line summary; tap one to open it.
