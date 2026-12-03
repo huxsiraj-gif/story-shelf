@@ -309,6 +309,12 @@ nav.tabs button.on svg{background:var(--chip)}
   #reader .bar-bot{padding-bottom:calc(2px + env(safe-area-inset-bottom,0px) + var(--badge,0px))}
   #reader .bar-top .icon-btn,#reader .bar-bot .icon-btn{width:40px;height:40px}
   #reader .icon-btn.lbl{min-width:40px;min-height:40px;padding:0}#reader .icon-btn.lbl span{display:none}
+  /* Sideways the corner buttons get small and slim: two round icons stacked at the right edge, see-through */
+  .quick{flex-direction:column;top:50%;bottom:auto;right:calc(6px + env(safe-area-inset-right,0px));transform:translate(6px,-50%);padding:2px;gap:0;background:rgba(24,14,8,.38);box-shadow:none}
+  #reader.immersive .quick{transform:translateY(-50%);opacity:.75}
+  .quick .icon-btn{width:36px;height:36px}
+  .quick #qTools{width:36px;padding:0}.quick #qTools span{display:none}
+  .quick svg,.quick #qTools svg{width:18px;height:18px}
   #reader .bar-bot{padding-left:calc(10px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px))}
   #reader .bar-top{padding-left:calc(10px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px))}
 }

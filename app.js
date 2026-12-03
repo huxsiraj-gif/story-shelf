@@ -759,7 +759,7 @@ async function openStory(id, page){
   await loadMarks(); await draw(); $("#rLoading").classList.add("hidden");
   showBars(true);
   const hints = pref("toolsHints", 0);
-  if (hints < 3) { setPref("toolsHints", hints + 1); setTimeout(() => R.story && toast(R.fitW ? "Scroll down to read. Bookmark and Tools stay in the corner" : "Bookmark and Tools stay in the corner while you read"), 4300); }
+  if (hints < 3) { setPref("toolsHints", hints + 1); setTimeout(() => R.story && toast(R.fitW ? "Scroll down to read. Bookmark and Tools are at the right edge" : "Bookmark and Tools stay in the corner while you read"), 4300); }
 }
 function setDir(dir){
   R.rtl = dir !== "ltr";
@@ -1452,7 +1452,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.34";
+const APP_VER = "1.35";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
