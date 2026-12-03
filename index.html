@@ -250,6 +250,18 @@ nav.tabs button.on svg{background:var(--chip)}
 #reader .title{flex:1;min-width:0;font-family:Georgia,serif;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #reader .icon-btn:hover{background:rgba(255,255,255,.12)}
 #reader .icon-btn.on{color:#ff8a7a}
+/* Top-bar buttons carry a name under the icon, so each tool is easy to find */
+#reader .icon-btn.lbl{width:auto;min-width:48px;height:auto;min-height:44px;padding:4px 6px;display:inline-flex;flex-direction:column;align-items:center;gap:2px}
+#reader .icon-btn.lbl svg{width:22px;height:22px}
+#reader .icon-btn.lbl span{font-size:10.5px;line-height:1;opacity:.85;white-space:nowrap}
+@media (max-width:370px){#reader .icon-btn.lbl{min-width:42px;padding:4px 3px}#reader .icon-btn.lbl span{font-size:9.5px}}
+/* While reading with the bars hidden: a small bookmark button and a Tools button stay in the corner */
+.quick{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px) + var(--badge,0px));z-index:3;display:flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:rgba(24,14,8,.62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 4px 14px rgba(0,0,0,.35);opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .25s,transform .25s}
+#reader.immersive .quick{opacity:1;transform:none;pointer-events:auto}
+.quick .icon-btn{color:#f6ead8;width:44px;height:44px;border-radius:999px}
+.quick #qTools{width:auto;padding:0 14px 0 10px;display:inline-flex;gap:6px;font-size:14px}
+.quick #qTools svg{width:20px;height:20px}
+.quick svg{width:22px;height:22px}
 .stage{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;perspective:2200px;padding:calc(6px + env(safe-area-inset-top,0px)) calc(6px + env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) calc(6px + env(safe-area-inset-left,0px))}
 #reader.rtl .spread{flex-direction:row-reverse}
 #reader.rtl .bar-bot{flex-direction:row-reverse}
@@ -296,6 +308,7 @@ nav.tabs button.on svg{background:var(--chip)}
   #reader .bar-top{padding-top:calc(2px + env(safe-area-inset-top,0px))}
   #reader .bar-bot{padding-bottom:calc(2px + env(safe-area-inset-bottom,0px) + var(--badge,0px))}
   #reader .bar-top .icon-btn,#reader .bar-bot .icon-btn{width:40px;height:40px}
+  #reader .icon-btn.lbl{min-width:40px;min-height:40px;padding:0}#reader .icon-btn.lbl span{display:none}
   #reader .bar-bot{padding-left:calc(10px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px))}
   #reader .bar-top{padding-left:calc(10px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px))}
 }
@@ -496,10 +509,10 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
   <div class="bar-top">
     <button class="icon-btn" id="rClose" aria-label="Close book"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
     <div class="title" id="rTitle"></div>
-    <button class="icon-btn" id="rDict" aria-label="Look up a word in Radheef" title="Radheef"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H13M4 19.5V5.5A2.5 2.5 0 0 1 6.5 3H20v7"/><circle cx="17" cy="16" r="3.2"/><path d="M19.4 18.4L22 21"/></svg></button>
-    <button class="icon-btn" id="rMark" aria-label="Bookmark this page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></button>
-    <button class="icon-btn" id="rFull" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-    <button class="icon-btn" id="rMarks" aria-label="Bookmarks in this story"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
+    <button class="icon-btn lbl" id="rDict" aria-label="Look up a word in Radheef" title="Radheef"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H13M4 19.5V5.5A2.5 2.5 0 0 1 6.5 3H20v7"/><circle cx="17" cy="16" r="3.2"/><path d="M19.4 18.4L22 21"/></svg><span>Radheef</span></button>
+    <button class="icon-btn lbl" id="rMark" aria-label="Bookmark this page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span>Bookmark</span></button>
+    <button class="icon-btn lbl" id="rFull" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Full screen</span></button>
+    <button class="icon-btn lbl" id="rMarks" aria-label="Bookmarks in this story"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Marks</span></button>
   </div>
   <div class="stage" id="stage">
     <div class="loading" id="rLoading">Opening book…</div>
@@ -518,6 +531,10 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
     <input type="range" class="slider" id="rSlider" min="1" value="1" aria-label="Go to page">
     <span class="pg" id="rPg"></span>
     <button class="icon-btn" id="rNext" aria-label="Next page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></button>
+  </div>
+  <div class="quick" id="quickBar">
+    <button class="icon-btn" id="qMark" aria-label="Bookmark this page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></button>
+    <button class="icon-btn" id="qTools" aria-label="Show the tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Tools</span></button>
   </div>
   <aside class="drawer" id="drawer">
     <header><h3 class="serif">Bookmarks</h3><button class="icon-btn" id="drawerClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></header>

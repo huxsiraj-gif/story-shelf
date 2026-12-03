@@ -708,9 +708,9 @@ function setFullscreen(on){
 }
 function updateFullBtn(){
   const on = appBridge ? fsOn : !!document.fullscreenElement;
-  $("#rFull").innerHTML = on
+  $("#rFull").innerHTML = (on
     ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>'
-    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>') + `<span>${on ? "Exit full" : "Full screen"}</span>`;
   $("#rFull").setAttribute("aria-label", on ? "Leave full screen" : "Full screen");
 }
 // Only the Android app goes full screen. A browser asked to go full screen shows its own notice with the
@@ -723,7 +723,7 @@ $("#rFull").onclick = () => setFullscreen(!(appBridge ? fsOn : !!document.fullsc
 let barsT;
 function showBars(autoHide){
   reader.classList.remove("immersive"); clearTimeout(barsT);
-  if (autoHide) barsT = setTimeout(() => { if (!$("#drawer").classList.contains("open")) reader.classList.add("immersive"); }, 2600);
+  if (autoHide) barsT = setTimeout(() => { if (!$("#drawer").classList.contains("open")) reader.classList.add("immersive"); }, 4000);
 }
 
 async function openStory(id, page){
@@ -758,8 +758,8 @@ async function openStory(id, page){
   s.lastOpened = Date.now(); await patch("stories", id, { lastOpened: s.lastOpened });
   await loadMarks(); await draw(); $("#rLoading").classList.add("hidden");
   showBars(true);
-  const hints = pref("fsHints", 0);
-  if (hints < 3) { setPref("fsHints", hints + 1); setTimeout(() => R.story && toast(R.fitW ? "Scroll down to read. Tap the middle for the controls" : "Tap the middle of the page to show or hide the controls"), 2800); }
+  const hints = pref("toolsHints", 0);
+  if (hints < 3) { setPref("toolsHints", hints + 1); setTimeout(() => R.story && toast(R.fitW ? "Scroll down to read. Bookmark and Tools stay in the corner" : "Bookmark and Tools stay in the corner while you read"), 4300); }
 }
 function setDir(dir){
   R.rtl = dir !== "ltr";
@@ -1116,9 +1116,12 @@ async function loadMarks(){ R.marks = R.story ? await byStory("marks", R.story.i
 function markPage(){ const v = pagesOf(R.page).filter(Boolean); return v.find(n => R.marks.some(m => m.page === n)) ?? v[0]; }
 function updateMarkBtn(){
   const on = pagesOf(R.page).some(n => n && R.marks.some(m => m.page === n));
-  $("#rMark").classList.toggle("on", on);
-  $("#rMark").querySelector("path").setAttribute("fill", on ? "currentColor" : "none");
-  $("#rMark").setAttribute("aria-label", on ? "Remove bookmark" : "Bookmark this page");
+  for (const b of [$("#rMark"), $("#qMark")]) {
+    b.classList.toggle("on", on);
+    b.querySelector("path").setAttribute("fill", on ? "currentColor" : "none");
+    b.setAttribute("aria-label", on ? "Remove bookmark" : "Bookmark this page");
+  }
+  $("#rMark span").textContent = on ? "Marked" : "Bookmark";
 }
 async function toggleMark(){
   if (!R.story) return;
@@ -1138,6 +1141,9 @@ function renderDrawer(){
     : `<p style="color:var(--mute);text-align:center;padding:24px 8px">No bookmarks in this story yet.<br>Tap the ribbon icon to mark the current page.</p>`;
 }
 $("#rMarks").onclick = () => { renderDrawer(); $("#drawer").classList.add("open"); };
+// The corner buttons shown while the bars are hidden.
+$("#qMark").onclick = () => toggleMark();
+$("#qTools").onclick = () => showBars(false); // stay until the page is tapped
 $("#drawerClose").onclick = () => $("#drawer").classList.remove("open");
 $("#drawerList").addEventListener("click", e => {
   const j = e.target.closest("[data-jump]");
@@ -1446,7 +1452,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.33";
+const APP_VER = "1.34";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
