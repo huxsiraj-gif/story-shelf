@@ -730,7 +730,7 @@ async function openStory(id, page){
   $("#rFull").classList.toggle("hidden", !canFullscreen());
   const s = await get("stories", id);
   if (!s) { setFullscreen(false); toast("Story not found"); return; }
-  R.story = s; R.page = page || s.lastPage || 1; R.zoom = clampZoom(+pref("zoom", 1) || 1);
+  R.story = s; R.page = page || s.lastPage || 1; R.zoomKey = null; R.frac = 0; R.fitW = false; stopScroll();
   reader.classList.remove("hidden", "immersive"); document.body.style.overflow = "hidden";
   $("#rTitle").textContent = s.title; $("#rLoading").textContent = "Opening book…"; $("#rLoading").classList.remove("hidden"); spread.classList.add("hidden");
   $("#rSlider").max = s.pages;
@@ -757,7 +757,7 @@ async function openStory(id, page){
   await loadMarks(); await draw(); $("#rLoading").classList.add("hidden");
   showBars(true);
   const hints = pref("fsHints", 0);
-  if (hints < 3) { setPref("fsHints", hints + 1); setTimeout(() => R.story && toast("Tap the middle of the page to show or hide the controls"), 2800); }
+  if (hints < 3) { setPref("fsHints", hints + 1); setTimeout(() => R.story && toast(R.fitW ? "Scroll down to read. Tap the middle for the controls" : "Tap the middle of the page to show or hide the controls"), 2800); }
 }
 function setDir(dir){
   R.rtl = dir !== "ltr";
@@ -779,7 +779,7 @@ async function closeReader(fromPop){
   R.task?.destroy(); R.task = null; R.doc = null; R.story = null;
   clearTimeout(barsT); setFullscreen(false);
   reader.classList.add("hidden"); $("#drawer").classList.remove("open"); document.body.style.overflow = "";
-  spread.innerHTML = "";
+  stopScroll(); spread.innerHTML = "";
   if (!fromPop) history.back();
   go(view);
   sync();
@@ -807,6 +807,10 @@ function isTwo(){
 // One page across the whole width (a sideways phone): it is taller than the screen and scrolls up and down.
 const fitWidth = () => !R.two && phoneSideways();
 const scrolls = () => R.zoom > 1 || R.fitW;
+// Sideways, the pages flow one after another and scroll up and down ("scroll view"), and the text size
+// is chosen with the zoom buttons (it can also go smaller than the full width). It has its own zoom setting.
+const minZoom = () => (R.fitW ? 0.5 : 1);
+function loadZoom(){ const k = R.fitW ? "zoomSide" : "zoom"; if (R.zoomKey !== k) { R.zoomKey = k; R.zoom = clampZoom(+pref(k, R.fitW ? 0.75 : 1) || 1); } }
 // In two-page mode page 1 (the cover) is alone on the right, then 2-3, 4-5 …
 const spreadStart = p => (R.two ? (p <= 1 ? 1 : p - ((p - 2) % 2)) : p);
 function pagesOf(start){ if (!R.two) return [start]; if (start === 1) return [null, 1]; return [start, start + 1 <= R.story.pages ? start + 1 : null]; }
@@ -834,7 +838,7 @@ async function pageSize(){
   const v = (await R.doc.getPage(Math.min(R.page, R.story.pages))).getViewport({ scale: 1 });
   const ratio = v.width / v.height;
   let w = R.two ? W / 2 : W, h = w / ratio;
-  if (h > H && !R.fitW) { h = H; w = h * ratio; }
+  if (h > H) { h = H; w = h * ratio; }
   return { w: Math.floor(w * R.zoom), h: Math.floor(h * R.zoom) };
 }
 async function buildPages(start){
@@ -854,7 +858,10 @@ async function buildPages(start){
 }
 async function draw(dir){
   if (!R.doc) return;
-  R.two = isTwo(); R.fitW = fitWidth();
+  R.two = isTwo(); R.fitW = fitWidth(); loadZoom();
+  placeZoomBar();
+  if (R.fitW) return drawScroll();
+  stopScroll();
   R.page = Math.max(1, Math.min(R.story.pages, spreadStart(R.page)));
   const anim = dir && !scrolls() && pref("anim", "on") === "on" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   const old = anim ? [...spread.children] : null;
@@ -894,7 +901,100 @@ async function draw(dir){
   // Pre-load next page so turning feels instant
   const nx = top + 1; if (nx <= R.story.pages) R.doc.getPage(nx);
 }
-async function turn(dir){
+/* ----- Scroll view (a phone turned sideways) ----- */
+let scrollObs = null, scrollGen = 0, quietUntil = 0;
+function stageWidth(){
+  const st = $("#stage"), zoomed = st.classList.contains("zoomed"), sl = st.scrollLeft, stp = st.scrollTop;
+  if (zoomed) st.classList.remove("zoomed");
+  const cs = getComputedStyle(st), W = st.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  if (zoomed) { st.classList.add("zoomed"); st.scrollLeft = sl; st.scrollTop = stp; }
+  return W;
+}
+function stopScroll(){ scrollObs?.disconnect(); scrollObs = null; scrollGen++; $("#stage").classList.remove("scrollview"); }
+async function drawScroll(){
+  const st = $("#stage"), gen = ++scrollGen;
+  scrollObs?.disconnect();
+  const v = (await R.doc.getPage(1)).getViewport({ scale: 1 });
+  if (gen !== scrollGen || !R.story) return;
+  const w = Math.floor(stageWidth() * R.zoom), h0 = Math.floor(w * v.height / v.width);
+  const els = [];
+  for (let n = 1; n <= R.story.pages; n++) {
+    const d = document.createElement("div");
+    d.className = "page single"; d.dataset.n = n; d.style.width = w + "px"; d.style.height = h0 + "px";
+    if (R.marks.some(m => m.page === n)) d.insertAdjacentHTML("beforeend", '<span class="rib"></span>');
+    els.push(d);
+  }
+  spread.className = "spread scroll"; spread.replaceChildren(...els); spread.classList.remove("hidden");
+  st.classList.add("zoomed", "scrollview"); $("#rLoading").classList.add("hidden");
+  showZoom();
+  // Draw the pages near the screen; let go of the ones far away (phones have little memory for big pages).
+  const near = new Set();
+  scrollObs = new IntersectionObserver(entries => {
+    for (const en of entries) {
+      const d = en.target, n = +d.dataset.n;
+      if (en.isIntersecting) { near.add(n); if (!d.querySelector("canvas") && !d.dataset.busy) paintPage(d, n, w, gen); }
+      else { near.delete(n); d.querySelector("canvas")?.remove(); }
+    }
+  }, { root: st, rootMargin: "120% 0px" });
+  els.forEach(d => scrollObs.observe(d));
+  goToPage(R.page, R.frac || 0);
+  onScroll(true);
+}
+async function paintPage(d, n, w, gen){
+  d.dataset.busy = 1;
+  try {
+    const c = await renderCanvas(n, w, w * 20);
+    if (gen !== scrollGen || !d.isConnected) return;
+    const st = $("#stage"), above = d.offsetTop < st.scrollTop, oldH = d.offsetHeight;
+    d.style.height = c.style.height; d.prepend(c);
+    if (above) st.scrollTop += d.offsetHeight - oldH; // a page above changed height: keep the text in place
+  } catch (e) { console.warn(e); } finally { delete d.dataset.busy; }
+}
+// Scrolls so page n is at the top of the screen (frac: how far down that page, 0–1).
+function goToPage(n, frac = 0){
+  const st = $("#stage"), d = spread.children[n - 1]; if (!d) return;
+  quietUntil = Date.now() + 500;
+  st.scrollTop = d.offsetTop - parseFloat(getComputedStyle(st).paddingTop) + frac * d.offsetHeight;
+}
+// Which page is being read: the one at the top third of the screen.
+let scrollRaf = 0, lastTop = 0, saveT;
+function onScroll(force){
+  if (!R.fitW || !R.story || !scrollObs || !spread.children.length || spread.classList.contains("hidden")) return;
+  const st = $("#stage"), y = st.scrollTop + st.clientHeight * 0.3;
+  let n = 1; for (const d of spread.children) { if (d.offsetTop <= y) n = +d.dataset.n; else break; }
+  const d = spread.children[n - 1];
+  R.frac = d ? Math.max(0, Math.min(1, (st.scrollTop + parseFloat(getComputedStyle(st).paddingTop) - d.offsetTop) / d.offsetHeight)) : 0;
+  // Hide the controls while reading down the page.
+  if (Date.now() > quietUntil && Math.abs(st.scrollTop - lastTop) > 40 && !$("#drawer").classList.contains("open")) reader.classList.add("immersive");
+  lastTop = st.scrollTop;
+  if (!force && n === R.page && R.session?.seen.has(n)) return;
+  R.page = n; R.session?.seen.add(n); if (R.session) R.session.toPage = n;
+  $("#rSlider").value = n; $("#rPg").textContent = `${n} / ${R.story.pages}`;
+  $("#rPrev").disabled = n <= 1; $("#rNext").disabled = n >= R.story.pages;
+  updateMarkBtn();
+  R.story.lastPage = n;
+  clearTimeout(saveT); const sid = R.story.id;
+  saveT = setTimeout(() => patch("stories", sid, { lastPage: n, lastOpened: Date.now() }).then(() => { if (!personalOnDevice()) enqueue("story:" + sid); }), 800);
+}
+$("#stage").addEventListener("scroll", () => { if (!scrollRaf) scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; onScroll(); }); }, { passive: true });
+// Taps and keys move one screen at a time, keeping a couple of lines from the last screen.
+function screenStep(dir){
+  const st = $("#stage"), max = st.scrollHeight - st.clientHeight;
+  if (dir > 0 && st.scrollTop >= max - 2) { toast("The end"); return; }
+  if (dir < 0 && st.scrollTop <= 2) { toast("This is the first page"); return; }
+  quietUntil = Date.now() + 600;
+  st.scrollBy({ top: dir * (st.clientHeight - 48), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+// In the scroll view the zoom buttons sit in the bottom bar, out of the text's way.
+function placeZoomBar(){
+  const z = $("#zoomBar"), bot = $(".bar-bot");
+  if (R.fitW && z.parentElement !== bot) bot.insertBefore(z, $("#rPg"));
+  else if (!R.fitW && z.parentElement === bot) reader.insertBefore(z, bot);
+  z.classList.toggle("inbar", R.fitW);
+}
+
+async function turn(dir, byScreen){
+  if (R.fitW) { if (byScreen) screenStep(dir); else { const n = R.page + dir; if (n < 1 || n > R.story.pages) toast(dir > 0 ? "The end" : "This is the first page"); else goToPage(n); } return; }
   if (R.busy || !R.doc) return;
   const step = R.two ? (dir > 0 ? (R.page === 1 ? 1 : 2) : (R.page <= 3 ? R.page - 1 : 2)) : 1;
   const next = R.page + dir * step;
@@ -902,7 +1002,7 @@ async function turn(dir){
   R.busy = true; R.page = next;
   try { await draw(dir); } finally { setTimeout(() => R.busy = false, 120); }
 }
-async function jump(p){ const dir = p > R.page ? 1 : -1; R.page = p; await draw(dir); }
+async function jump(p){ if (R.fitW) { goToPage(p); return; } const dir = p > R.page ? 1 : -1; R.page = p; await draw(dir); }
 
 $("#rPrev").onclick = () => turn(-1);
 $("#rNext").onclick = () => turn(1);
@@ -911,17 +1011,18 @@ $("#tapR").onclick = () => turn(R.rtl ? -1 : 1);
 $("#tapM").onclick = () => reader.classList.contains("immersive") ? showBars(false) : reader.classList.add("immersive");
 $("#rClose").onclick = () => closeReader();
 $("#rSlider").oninput = e => { const p = +e.target.value; $("#rPg").textContent = `${p} / ${R.story.pages}`; };
-$("#rSlider").onchange = e => { R.page = +e.target.value; draw(); };
+$("#rSlider").onchange = e => jump(+e.target.value);
 addEventListener("keydown", e => {
   if (!R.story || $("#dlg").open || $("#rdlg").open || e.target.closest?.("input,textarea")) return;
-  if (e.key === "PageDown" || e.key === " ") { e.preventDefault(); turn(1); }
-  else if (e.key === "PageUp") { e.preventDefault(); turn(-1); }
-  else if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); turn((e.key === "ArrowLeft") === R.rtl ? 1 : -1); }
+  if (e.key === "PageDown" || e.key === " ") { e.preventDefault(); turn(1, true); }
+  else if (e.key === "PageUp") { e.preventDefault(); turn(-1, true); }
+  else if (R.fitW && (e.key === "ArrowDown" || e.key === "ArrowUp")) return; // the browser scrolls a little
+  else if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); turn((e.key === "ArrowLeft") === R.rtl ? 1 : -1, true); }
   else if (e.key === "Escape") { $("#drawer").classList.contains("open") ? $("#drawer").classList.remove("open") : closeReader(); }
   else if (e.key.toLowerCase() === "b") toggleMark();
   else if (e.key === "+" || e.key === "=") $("#zIn").click();
   else if (e.key === "-") $("#zOut").click();
-  else if (e.key === "0") setZoom(1);
+  else if (e.key === "0") setZoom(R.fitW ? 0.75 : 1);
 });
 // Swipe to turn
 let sx = null, sy = 0;
@@ -936,23 +1037,30 @@ $("#stage").addEventListener("touchend", e => {
   if (scrolls()) {
     // Zoomed in: a swipe first moves across the page; it turns the page only from the page's edge.
     const st = $("#stage"), max = st.scrollWidth - st.clientWidth;
-    const atEdge = dx < 0 ? sl0 >= max - 2 : sl0 <= 2;
+    const atEdge = max <= 2 || (dx < 0 ? sl0 >= max - 2 : sl0 <= 2);
     if (!atEdge) return;
   }
   if (e.cancelable) e.preventDefault(); turn((dx < 0) !== R.rtl ? 1 : -1);
 });
 
 /* ----- Zoom and page colour ----- */
-const ZOOMS = [1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
-const clampZoom = z => Math.min(4, Math.max(1, Math.round(z * 100) / 100));
-function showZoom(){ $("#zPct").textContent = Math.round(R.zoom * 100) + "%"; $("#zOut").disabled = R.zoom <= 1; $("#zIn").disabled = R.zoom >= 4; }
+const ZOOMS = [0.5, 0.6, 0.75, 0.9, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
+const clampZoom = z => Math.min(4, Math.max(minZoom(), Math.round(z * 100) / 100));
+function showZoom(){
+  $("#zPct").textContent = Math.round(R.zoom * 100) + "%"; $("#zOut").disabled = R.zoom <= minZoom(); $("#zIn").disabled = R.zoom >= 4;
+  $("#zPct").setAttribute("aria-label", R.fitW ? "Text size; tap to reset" : "Fit the whole page");
+  $("#zOut").setAttribute("aria-label", R.fitW ? "Smaller text" : "Zoom out"); $("#zIn").setAttribute("aria-label", R.fitW ? "Bigger text" : "Zoom in");
+}
 // Changes the zoom keeping the point (cx, cy) on screen (default: the middle) where it was.
 async function setZoom(z, cx, cy){
   z = clampZoom(z); if (!R.doc || z === R.zoom) return;
+  if (R.fitW) { // keep reading the same line
+    onScroll(); R.zoom = z; setPref(R.zoomKey, z); await drawScroll(); showBars(true); return;
+  }
   const st = $("#stage"), r = st.getBoundingClientRect();
   cx ??= r.left + r.width / 2; cy ??= r.top + r.height / 2;
   const sp = spread.getBoundingClientRect(), fx = (cx - sp.left) / sp.width, fy = (cy - sp.top) / sp.height;
-  R.zoom = z; setPref("zoom", z);
+  R.zoom = z; setPref(R.zoomKey || "zoom", z);
   await draw();
   const sp2 = spread.getBoundingClientRect();
   st.scrollLeft += sp2.left + fx * sp2.width - cx;
@@ -960,13 +1068,13 @@ async function setZoom(z, cx, cy){
   showBars(true);
 }
 $("#zIn").onclick = () => setZoom(ZOOMS.find(z => z > R.zoom + 0.01) ?? 4);
-$("#zOut").onclick = () => setZoom([...ZOOMS].reverse().find(z => z < R.zoom - 0.01) ?? 1);
-$("#zPct").onclick = () => setZoom(R.zoom > 1 ? 1 : 2);
+$("#zOut").onclick = () => setZoom([...ZOOMS].reverse().find(z => z < R.zoom - 0.01) ?? minZoom());
+$("#zPct").onclick = () => setZoom(R.fitW ? 0.75 : R.zoom > 1 ? 1 : 2);
 // Tapping a zoomed page: left / right third turns the page, the middle shows or hides the controls.
 $("#stage").addEventListener("click", e => {
   if (!scrolls() || !R.doc || e.target.closest(".tapzone")) return;
   const r = $("#stage").getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
-  if (x < 0.25) turn(R.rtl ? 1 : -1); else if (x > 0.75) turn(R.rtl ? -1 : 1);
+  if (x < 0.25) turn(R.rtl ? 1 : -1, true); else if (x > 0.75) turn(R.rtl ? -1 : 1, true);
   else reader.classList.contains("immersive") ? showBars(false) : reader.classList.add("immersive");
 });
 // Pinch with two fingers to zoom: the page follows the fingers, then is drawn again sharply.
@@ -999,7 +1107,7 @@ function setTone(t){
 }
 $("#zTone").onclick = () => { const k = Object.keys(TONES), t = k[(k.indexOf(pref("tone", "normal")) + 1) % k.length]; setPref("tone", t); setTone(t); showBars(true); };
 setTone(pref("tone", "normal"));
-let rt; addEventListener("resize", () => { if (!R.doc) return; clearTimeout(rt); rt = setTimeout(() => draw(), 200); });
+let rt; addEventListener("resize", () => { if (!R.doc) return; if (R.fitW) onScroll(); clearTimeout(rt); rt = setTimeout(() => draw(), 200); });
 
 /* ----- Bookmarks inside the reader ----- */
 async function loadMarks(){ R.marks = R.story ? await byStory("marks", R.story.id) : []; }
@@ -1354,7 +1462,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.25";
+const APP_VER = "1.26";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Settings sections ================= */

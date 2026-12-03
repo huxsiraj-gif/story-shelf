@@ -288,6 +288,23 @@ body.has-bg nav.tabs{background:color-mix(in srgb,var(--card) 88%,transparent);-
 .stage.zoomed{display:block;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-top:calc(64px + env(safe-area-inset-top,0px));padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
 .stage.zoomed .spread{margin:0 auto;width:max-content}
 .stage.zoomed .tapzone{display:none}
+/* Scroll view (phone turned sideways): pages one under another, read by scrolling down */
+.stage.zoomed.scrollview{padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:calc(40vh + env(safe-area-inset-bottom,0px))}
+#reader .spread.scroll{flex-direction:column;gap:12px;box-shadow:none;background:none;align-items:center}
+.spread.scroll .page{box-shadow:0 6px 18px rgba(0,0,0,.45);border-radius:3px;flex:none}
+.spread.scroll .page canvas{position:absolute;top:0;left:0}
+.zoombar.inbar{position:static;transform:none;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0;flex:none;transition:none}
+#reader.immersive .zoombar.inbar{transform:none}
+.zoombar.inbar .zpct{min-width:50px}
+/* A phone held sideways has little height: slimmer bars, so more lines of the story show */
+@media (orientation:landscape) and (max-height:600px){
+  #reader .bar-top,#reader .bar-bot{padding-top:2px;padding-bottom:2px}
+  #reader .bar-top{padding-top:calc(2px + env(safe-area-inset-top,0px))}
+  #reader .bar-bot{padding-bottom:calc(2px + env(safe-area-inset-bottom,0px) + var(--badge,0px))}
+  #reader .bar-top .icon-btn,#reader .bar-bot .icon-btn{width:40px;height:40px}
+  #reader .bar-bot{padding-left:calc(10px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px))}
+  #reader .bar-top{padding-left:calc(10px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px))}
+}
 .stage.zoomed .loading{text-align:center;margin-top:40px}
 .zoombar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(72px + env(safe-area-inset-bottom,0px) + var(--badge,0px));z-index:3;display:flex;align-items:center;gap:2px;padding:4px 6px;border-radius:999px;background:rgba(24,14,8,.78);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 6px 20px rgba(0,0,0,.35);transition:opacity .25s,transform .25s}
 #reader.immersive .zoombar{opacity:0;transform:translate(-50%,40px);pointer-events:none}
@@ -445,7 +462,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
       <div class="grp-body">
       <div class="setrow"><span>Page layout</span>
         <div class="seg" id="layoutSeg"><button data-v="auto">Auto</button><button data-v="single">One page</button><button data-v="double">Two pages</button></div></div>
-      <p class="hint" style="margin:4px 0 10px;font-size:13px;color:var(--mute)">Auto: one page on a phone (turned sideways, it fills the width and scrolls down), two pages on a tablet or computer held sideways.</p>
+      <p class="hint" style="margin:4px 0 10px;font-size:13px;color:var(--mute)">Auto: one page on a phone (turned sideways, the pages scroll down one after another), two pages on a tablet or computer held sideways.</p>
       <div class="setrow"><span>Page-turn animation</span>
         <div class="seg" id="animSeg"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
       <div class="setrow"><span>Full screen while reading</span>

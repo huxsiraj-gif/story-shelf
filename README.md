@@ -5,7 +5,7 @@
 *Dedicated to my loving wife, Saudhiyya Ali.*
 
 
-Read your PDF stories like a book. Upload PDFs on the Settings page, pick one from the shelf, and turn the pages. You can bookmark pages (with notes) and see a log of everything you have read. While reading, pinch with two fingers (or use the − / + buttons) to make the page bigger, and switch the page colour between Normal, Sepia and Night; both are remembered. A phone turned sideways shows one page at a time across the full width, scrolling down. Everything is kept on the device, so it works offline; logging in (optional) also keeps it in your own Supabase project so it is the same on every phone.
+Read your PDF stories like a book. Upload PDFs on the Settings page, pick one from the shelf, and turn the pages. You can bookmark pages (with notes) and see a log of everything you have read. While reading, pinch with two fingers (or use the − / + buttons) to make the page bigger, and switch the page colour between Normal, Sepia and Night; both are remembered. A phone turned sideways switches to a scroll view: the pages flow one under another, you read by scrolling down, the − / + buttons set the text size, and tapping the sides moves one screen. Everything is kept on the device, so it works offline; logging in (optional) also keeps it in your own Supabase project so it is the same on every phone.
 
 It is one page (`index.html`, with its code in `app.js`) and has no build step. PDFs are drawn with [PDF.js](https://mozilla.github.io/pdf.js/) (`lib/`, Apache 2.0 licence).
 
