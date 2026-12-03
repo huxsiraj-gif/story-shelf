@@ -1270,7 +1270,6 @@ applyDvFont();
 /* ================= Radheef (Dhivehi dictionary) ================= */
 // The whole Radheef (Dhivehi Language Academy, used with permission) ships with the app in
 // dict/radheef.json. It loads the first time the box opens and then works offline.
-const RADHEEF_URL = "https://www.radheef.mv/";
 // The common phonetic Thaana keyboard layout: English letters typed in the box become Thaana.
 const PHONETIC = { q:"ް", w:"އ", e:"ެ", r:"ރ", t:"ތ", y:"ޔ", u:"ު", i:"ި", o:"ޮ", p:"ޕ", a:"ަ", s:"ސ", d:"ދ", f:"ފ", g:"ގ", h:"ހ", j:"ޖ", k:"ކ", l:"ލ", z:"ޒ", c:"ޗ", v:"ވ", b:"ބ", n:"ނ", m:"މ",
   Q:"ޤ", W:"ޢ", E:"ޭ", R:"ޜ", T:"ޓ", Y:"ޠ", U:"ޫ", I:"ީ", O:"ޯ", A:"ާ", S:"ށ", D:"ޑ", G:"ޣ", H:"ޙ", J:"ޛ", K:"ޚ", L:"ޅ", Z:"ޡ", X:"ޘ", C:"ޝ", V:"ޥ", B:"ޞ", N:"ޏ", M:"ޟ" };
@@ -1348,26 +1347,9 @@ function openRadheef(){
   loadRadheef().then(() => { if (!$("#rdWord").value.trim()) renderRadheef(); }).catch(() => {});
 }
 function showWord(w){ $("#rdWord").value = w; remember(w); renderRadheef(); }
-function copyText(t){
-  const ta = document.createElement("textarea"); ta.value = t; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
-  document.body.appendChild(ta); ta.select(); let ok = false;
-  try { ok = document.execCommand("copy"); } catch {}
-  ta.remove();
-  if (!ok && navigator.clipboard) { navigator.clipboard.writeText(t).catch(() => {}); ok = true; }
-  return ok;
-}
 // Radheef's own website, for anything beyond the dictionary text (it has no per-word link, so the word is copied).
-function openRadheefWeb(word){
-  word = (word || "").trim();
-  $("#rdlg").close(); // while the box is open the rest of the page is locked, and copying happens there
-  const copied = word && copyText(word);
-  const a = document.createElement("a"); a.href = RADHEEF_URL; a.target = "_blank"; a.rel = "noopener";
-  document.body.appendChild(a); a.click(); a.remove();
-  if (copied) toast(`“${word}” copied. Paste it into Radheef’s search box.`);
-}
 $("#navDict").onclick = openRadheef;
 $("#rDict").onclick = openRadheef;
-$("#rdWeb").onclick = e => { e.preventDefault(); openRadheefWeb($("#rdWord").value); };
 $("#rdWord").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); const w = e.target.value.trim(); if (w) { remember(w); renderRadheef(); } } });
 $("#rdWord").addEventListener("input", e => {
   if (phonOn()) {
@@ -1461,7 +1443,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.27";
+const APP_VER = "1.28";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Settings sections ================= */
