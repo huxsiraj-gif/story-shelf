@@ -163,7 +163,6 @@ function applyRole(){
   // Only the owner changes settings: a reader's Settings keeps just Account & sync, Install and About.
   $("#ownerSettings").classList.toggle("hidden", r);
   $("#grp-stories").classList.toggle("hidden", r);
-  applyBgPhoto();
   $("#libEmpty p").textContent = r ? `No stories yet. ${SB.reader.ownerEmail} hasn't added any.` : "Add PDF stories from the Settings page.";
 }
 // Files live in the owner's folder; a reader downloads from there.
@@ -301,7 +300,7 @@ async function sync(){
   try {
     await refreshRole();
     await flush();
-    if (!(await count("queue"))) { await pull(); try { await syncBg(); } catch (e) { console.warn("Photo not synced:", e); } lastSync = Date.now(); setPref("lastSync", lastSync); }
+    if (!(await count("queue"))) { await pull(); lastSync = Date.now(); setPref("lastSync", lastSync); }
   } catch (e) {
     console.warn("Sync stopped:", e);
     lastErr = e instanceof NetErr ? "Offline" : e.message;
@@ -1147,7 +1146,7 @@ $("#drawerList").addEventListener("click", e => {
 // (PDFs, covers, fonts) one after another. The header gives each file's offset and size in that last part,
 // so restoring reads one file at a time instead of loading the whole backup into memory.
 const BK_MAGIC = "VAAHAKA-BACKUP1\n";
-const BK_PREFS = ["theme", "layout", "anim", "fs", "rdRecent", "rdPhon", "dvFont", "bgStrength"];
+const BK_PREFS = ["theme", "layout", "anim", "fs", "rdRecent", "rdPhon", "dvFont"];
 async function buildBackup(){
   const [stories, marks, reads, files] = await Promise.all([all("stories"), all("marks"), all("reads"), all("files")]);
   const parts = []; let offset = 0;
@@ -1222,7 +1221,7 @@ $("#restoreFile").onchange = async e => {
     const r = await restoreBackup(f);
     info.textContent = r.added ? `Restored ${r.added} ${r.added === 1 ? "story" : "stories"}${r.skipped ? ` (${r.skipped} already here)` : ""}, with their bookmarks and reading log.`
       : `Nothing new to restore: ${r.skipped ? `all ${r.skipped} stories in this backup are already here` : "this backup has no stories"}.`;
-    toast("Backup restored"); applyTheme(); applyDvFont(); applyBgPhoto(); renderSettings();
+    toast("Backup restored"); applyTheme(); applyDvFont(); dropBgPhoto(); renderSettings();
   } catch (err) { if (err.message !== "not a backup") console.error(err); info.textContent = err.message === "not a backup" ? "That file is not a Dhivehi Vaahaka backup." : "The backup could not be restored."; }
 };
 
@@ -1462,7 +1461,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.26";
+const APP_VER = "1.27";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Settings sections ================= */
@@ -1481,8 +1480,7 @@ async function writeSummaries(){
   set("install", isStandalone() ? "Installed" : "Add to your home screen");
   const stories = await all("stories").catch(() => []), files = new Set(await keys("files").catch(() => []));
   set("stories", `${stories.length} ${stories.length === 1 ? "story" : "stories"}`);
-  const bg = await get("files", "bg:photo").catch(() => null), off = pref("bgStrength", "medium") === "off";
-  set("look", `${off ? "No photo" : bg ? (bg.source === "account" ? "Your photo, shared" : "Your photo") : "Built-in photo"} · ${pref("dvFont", "") || "Noto font"}`);
+  set("look", `${pref("dvFont", "") || "Noto font"} · ${{ auto: "auto", light: "light", dark: "dark" }[pref("theme", "auto")] || "auto"} theme`);
   set("reading", `${{ auto: "Auto layout", single: "One page", double: "Two pages" }[pref("layout", "auto")]} · full screen ${pref("fs", "on")}`);
   const kept = stories.filter(st => files.has(st.id)).reduce((t, st) => t + (st.size || 0), 0);
   set("storage", `${fmtSize(kept)} on this phone · backups`);
@@ -1518,109 +1516,11 @@ async function checkWebUpdate(){
 checkWebUpdate();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkWebUpdate(); });
 
-/* ================= Background photo ================= */
-// Kept in the "files" store as "bg:photo" (on this device only), resized so it stays small.
-const BG_FADE = { soft: .82, medium: .68, strong: .5 };
-let bgURL = null;
-// With no photo chosen, the app's own photo is used (brand/background.jpg, shared with the owner's permission).
-const BG_DEFAULT = "brand/background.jpg";
-async function applyBgPhoto(){
-  const rec = await get("files", "bg:photo").catch(() => null);
-  if (bgURL?.startsWith("blob:")) URL.revokeObjectURL(bgURL);
-  bgURL = null;
-  const strength = isReader() ? "medium" : pref("bgStrength", "medium"); // readers can't change it
-  if (strength !== "off") bgURL = rec ? URL.createObjectURL(rec.blob) : BG_DEFAULT;
-  document.body.classList.toggle("has-bg", !!bgURL);
-  $("#bgPhoto").style.backgroundImage = bgURL ? `url("${bgURL}")` : "";
-  document.documentElement.style.setProperty("--bgfade", BG_FADE[strength] ?? .68);
-  const sp = $("#splashPhoto"); if (sp) { sp.classList.toggle("hidden", !bgURL); if (bgURL) sp.src = bgURL; }
-  renderBgSetting();
-}
-// Shared photo: kept privately in the library owner's Supabase folder as background.jpg (same access rules
-// as the stories: the owner and their readers only). bgShared mirrors whether it exists there.
-let bgShared = null; // { etag } or null
-const bgObjPath = () => `${SB.reader?.ownerId || SB.uid}/background.jpg`;
-async function accountBg(){
-  const r = await ok(await sb("/storage/v1/object/list/stories", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ prefix: (SB.reader?.ownerId || SB.uid) + "/", search: "background.jpg", limit: 10 }) }), "Checking the photo");
-  const it = (await r.json()).find(x => x.name === "background.jpg");
-  return it ? { etag: String(it.metadata?.eTag || it.updated_at || it.id) } : null;
-}
-// During sync: bring this phone in line with the account's photo, unless this phone chose its own.
-async function syncBg(){
-  if (!SB || SB.needLogin) return;
-  bgShared = await accountBg();
-  const local = await get("files", "bg:photo");
-  if (isReader() && local && local.source !== "account") { await del("files", "bg:photo"); await applyBgPhoto(); return syncBg(); } // readers always show the owner's photo
-  if (bgShared && (!local || (local.source === "account" && local.etag !== bgShared.etag))) {
-    const blob = await download(bgObjPath());
-    await put("files", { id: "bg:photo", name: "Background photo", blob: new Blob([blob], { type: "image/jpeg" }), source: "account", etag: bgShared.etag });
-    await applyBgPhoto();
-  } else if (!bgShared && local?.source === "account") { await del("files", "bg:photo"); await applyBgPhoto(); }
-  else renderBgSetting();
-}
-async function shareBg(blob){
-  await upload(bgObjPath(), blob, "image/jpeg");
-  bgShared = await accountBg();
-  await patch("files", "bg:photo", { source: "account", etag: bgShared?.etag || "" });
-}
-async function renderBgSetting(){
-  if (view === "settings") updateSummaries();
-  const local = await get("files", "bg:photo").catch(() => null);
-  const owner = SB && !SB.needLogin && !isReader();
-  $("#bgShareRow").classList.toggle("hidden", !owner || !local);
-  $("#bgShare").checked = !!bgShared && local?.source === "account";
-  $("#bgNote").textContent = local?.source === "account"
-    ? (isReader() ? `This photo comes from ${SB.reader.ownerEmail}'s library. Choose a photo to use your own on this phone instead.` : "Saved privately in your account: it shows on all your phones and to your readers.")
-    : !local ? (pref("bgStrength", "medium") === "off" ? "Background photo is off on this phone." : "The app's own photo. Choose a photo to use a different one.")
-    : "A photo you chose for this phone. Tick the box to show it on all your phones and to your readers.";
-  $("#bgThumb").style.backgroundImage = bgURL ? `url("${bgURL}")` : "";
-  $("#bgRemove").classList.toggle("hidden", !local);   // removing a chosen photo goes back to the app's own
-  $("#bgRemove").textContent = "Use the app's photo";
-  $("#bgSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === pref("bgStrength", "medium")));
-}
-async function shrinkPhoto(file, max = 1600){
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
-    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-    const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-    return await new Promise(r => c.toBlob(r, "image/jpeg", .85));
-  } finally { URL.revokeObjectURL(url); }
-}
-$("#bgFile").onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  let blob;
-  try { blob = await shrinkPhoto(f); } catch { toast("That photo could not be opened"); return; }
-  const wasShared = (await get("files", "bg:photo"))?.source === "account" && !isReader();
-  await put("files", { id: "bg:photo", name: "Background photo", blob, source: "device" });
-  await applyBgPhoto();
-  if (wasShared) {
-    try { await shareBg(blob); renderBgSetting(); toast("Background photo changed on all your phones and for your readers"); }
-    catch { toast("Photo set on this phone. It will be shared when you are online."); }
-  } else toast("Background photo set");
-};
-$("#bgRemove").onclick = async () => {
-  const local = await get("files", "bg:photo");
-  if (local?.source === "account" && !isReader()) {
-    if (!await ask("Remove the photo everywhere?", "<p style='margin:0'>It will be removed from all your phones and for your readers.</p>", "Remove")) return;
-    try { await removeFiles([bgObjPath()]); bgShared = null; } catch { toast("No connection. Try again when online."); return; }
-  }
-  await del("files", "bg:photo"); await applyBgPhoto(); toast("Background photo removed");
-  if (isReader() && local?.source !== "account") syncBg().catch(() => {}); // back to the library's photo, if it has one
-};
-$("#bgShare").onchange = async e => {
-  const on = e.target.checked, local = await get("files", "bg:photo");
-  if (!local) { e.target.checked = false; return; }
-  try {
-    if (on) { toast("Sharing the photo…"); await shareBg(local.blob); toast("Photo shared with all your phones and your readers"); }
-    else { await removeFiles([bgObjPath()]); bgShared = null; await patch("files", "bg:photo", { source: "device", etag: "" }); toast("Photo now on this phone only"); }
-  } catch { e.target.checked = !on; toast("No connection. Try again when online."); }
-  renderBgSetting();
-};
-$("#bgSeg").onclick = e => { const b = e.target.closest("button"); if (!b) return; setPref("bgStrength", b.dataset.v); applyBgPhoto(); };
-applyBgPhoto();
+/* ================= No background photo ================= */
+// The app used to show a photo behind the pages. It was removed (1.27): forget any photo a phone saved.
+// (The photo itself, brand/background.jpg, is still shown small and round on the opening screen.)
+function dropBgPhoto(){ del("files", "bg:photo").catch(() => {}); try { localStorage.removeItem("ss-bgStrength"); } catch {} }
+dropBgPhoto();
 
 /* ================= Opening screen ================= */
 {
