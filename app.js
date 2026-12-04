@@ -1123,49 +1123,145 @@ const THAANA = /[\u0780-\u07B1]/;
 const isFili = c => c >= "\u07A6" && c <= "\u07B0";
 // Old fonts keep a Dhivehi line in screen order (left to right): put the letters back in reading order.
 const clustersReversed = w => { const out = []; for (const c of w) { if (isFili(c) && out.length) out[out.length - 1] += c; else out.push(c); } return out.reverse().join(""); };
-const cleanWord = w => w.replace(/[^\u0780-\u07B1A-Za-z]/g, "");
 const pageText = new Map();
 async function textOf(n){
   if (!pageText.has(n)) pageText.set(n, R.doc.getPage(n).then(p => p.getTextContent()).catch(() => ({ items: [] })));
   return pageText.get(n);
+}
+// Dhivehi PDFs store their text in many ways: whole lines, single letters, letters backwards, or no widths.
+// So the words are found from the ink on the drawn page, and the letters under each word are gathered from the text.
+function itemClusters(it, v, legacy){
+  let s = (legacy ? toThaana(it.str) : it.str).replace(/[^\u0780-\u07B1 ]/g, "");
+  const t = pdfjs.Util.transform(v.transform, it.transform), fh = Math.hypot(t[2], t[3]) || 10, left = t[4];
+  // A full stop, comma and the like ends a word too.
+  if (!s.trim()) return !legacy && /[^\s]/.test(it.str) && !/[A-Za-z0-9]/.test(it.str) ? [{ c: null, x: left + (it.width || 0) * v.scale / 2 }] : [];
+  // A vowel sign on its own: it belongs to the letter it sits on.
+  // (a space after it marks the end of the word, just left of that letter)
+  if (!legacy && [...s.trim()].every(isFili)) return [{ c: s.trim(), x: left, fili: true }, ...(/\s$/.test(s) ? [{ c: null, x: left - fh * 0.25 }] : [])];
+  // Vowel sign written before its letter means the text runs in screen order (left to right).
+  const filiFirst = !legacy && isFili(s.trim()[0]), cl = []; let hold = "";
+  for (const c of s) {
+    if (c === " ") { hold = ""; cl.push(null); }
+    else if (isFili(c)) { if (filiFirst) hold += c; else if (cl.length && cl[cl.length - 1]) cl[cl.length - 1] += c; }
+    else { cl.push(c + (filiFirst ? hold : "")); hold = ""; }
+  }
+  // Letters share the width; a space sits between the letters on either side of it.
+  const m = cl.filter(Boolean).length || 1, w = (it.width || 0) * v.scale > 1 ? it.width * v.scale : m * fh * 0.5, ltr = legacy || filiFirst;
+  const at = f => ltr ? left + f * w : left + w - f * w, step = ltr ? fh * 0.2 : -fh * 0.2;
+  let i = 0;
+  return cl.map(c => {
+    if (!c) { const x = i === 0 ? at(0) - step : i >= m ? at(1) + step : at(i / m); return { c, x }; }
+    const x = at((i + 0.5) / m), half = w / m / 2; i++;
+    return { c, x, l: x - half, r: x + half };
+  });
+}
+// Columns of ink across one line of the drawn page, grouped into words.
+function inkWords(cv, rect, top, bottom, fh, spaces){
+  try {
+    const k = cv.width / rect.width, y0 = Math.max(0, Math.floor(top * k)), y1 = Math.min(cv.height, Math.ceil(bottom * k)), W = cv.width, H = y1 - y0;
+    if (H < 2) return null;
+    const px = cv.getContext("2d").getImageData(0, y0, W, H).data, lum = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) lum[i] = (px[i * 4] * 3 + px[i * 4 + 1] * 6 + px[i * 4 + 2]) / 10;
+    const sorted = Uint8Array.from(lum).sort(), bg = sorted[sorted.length >> 1];
+    const ink = (x, y) => Math.abs(lum[y * W + x] - bg) > 70;
+    const runs = []; let a = -1;
+    for (let x = 0; x <= W; x++) {
+      let on = false; if (x < W) for (let y = 0; y < H; y++) if (ink(x, y)) { on = true; break; }
+      if (on && a < 0) a = x; else if (!on && a >= 0) { runs.push([a, x]); a = -1; }
+    }
+    if (!runs.length || runs.length > 400) return null;
+    // A word gap is clearly wider than the gaps between letters; a space in the text also marks one.
+    const gaps = runs.slice(1).map((r, i) => ({ l: runs[i][1] / k, r: r[0] / k, w: (r[0] - runs[i][1]) / k }));
+    const brk = gaps.map(g => g.w >= fh * 0.6);
+    if (spaces.length) {
+      // Each space in the text takes its own real gap in the ink nearby: word gaps are the wider ones.
+      const pairs = [];
+      spaces.forEach((x, si) => gaps.forEach((g, gi) => { if (g.w < fh * 0.08) return; const dd = x < g.l ? g.l - x : x > g.r ? x - g.r : 0; if (dd <= fh * 1.2) pairs.push({ si, gi, dd, w: g.w }); }));
+      pairs.sort((p, q) => q.w - p.w || p.dd - q.dd);
+      const usedS = new Set(), usedG = new Set();
+      for (const o of pairs) if (!usedS.has(o.si) && !usedG.has(o.gi)) { usedS.add(o.si); usedG.add(o.gi); brk[o.gi] = true; }
+    } else {
+      // No spaces stored: a word gap is clearly wider than the gaps between letters.
+      const g = gaps.map(o => o.w).sort((p, q) => p - q), minT = fh * 0.18; let th = fh * 0.33, jump = 0;
+      for (let i = 0; i + 1 < g.length; i++) if (g[i + 1] >= minT && g[i + 1] - g[i] > jump) { jump = g[i + 1] - g[i]; th = (g[i] + g[i + 1]) / 2; }
+      th = Math.max(minT, Math.min(fh * 0.7, th));
+      gaps.forEach((o, i) => { if (o.w >= th) brk[i] = true; });
+    }
+    const words = []; let cur = [runs[0][0], runs[0][1]];
+    runs.slice(1).forEach((r, i) => { if (brk[i]) { words.push(cur); cur = [r[0], r[1]]; } else cur[1] = r[1]; });
+    words.push(cur);
+    return words.map(([l, r]) => {
+      let t = H, b = 0; for (let y = 0; y < H; y++) for (let x = l; x < r; x++) if (ink(x, y)) { if (y < t) t = y; if (y > b) b = y; break; }
+      return { l: l / k, r: r / k, t: (y0 + t) / k, b: (y0 + b + 1) / k };
+    });
+  } catch { return null; }
 }
 async function wordAt(x, y){
   const d = document.elementsFromPoint(x, y).map(e => e.closest?.(".page[data-n]")).find(Boolean);
   const cv = d?.querySelector("canvas"); if (!cv) return null;
   const n = +d.dataset.n, rect = cv.getBoundingClientRect(), px = x - rect.left, py = y - rect.top;
   const page = await R.doc.getPage(n), v1 = page.getViewport({ scale: 1 }), v = page.getViewport({ scale: rect.width / v1.width });
-  const tc = await textOf(n);
+  const items = (await textOf(n)).items.filter(it => it.str && it.str.trim());
+  if (!items.length) return { n, d, none: true, hasText: false };
+  // The line under the finger: Thaana first, then old-font text in a Dhivehi story.
+  const thaana = items.some(it => THAANA.test(it.str)), latin = items.some(it => /[A-Za-z]/.test(it.str));
+  const legacy = !thaana && latin && R.rtl;
   let best = null;
-  for (const it of tc.items) {
-    if (!it.str || !it.str.trim()) continue;
+  for (const it of items) {
+    if (!(thaana ? THAANA.test(it.str) : /[A-Za-z]/.test(it.str))) continue;
     const t = pdfjs.Util.transform(v.transform, it.transform), fh = Math.hypot(t[2], t[3]) || 10;
-    const left = t[4], w = (it.width || 0) * v.scale, top = t[5] - fh * 1.05, bottom = t[5] + fh * 0.45;
-    if (py < top - 4 || py > bottom + 4 || w <= 0) continue;
-    const dx = px < left ? left - px : px > left + w ? px - left - w : 0;
-    const dy = py < top ? top - py : py > bottom ? py - bottom : 0;
-    const score = dx + dy * 3;
-    if (!best || score < best.score) best = { it, left, w, top, bottom, score };
+    const top = t[5] - fh * 0.95, bottom = t[5] + fh * 0.4;
+    const dy = py < top ? top - py : py > bottom ? py - bottom : 0, mid = Math.abs(py - (t[5] - fh * 0.3));
+    const score = dy * 4 + mid;
+    if (!best || score < best.score) best = { score, dy, base: t[5], fh };
   }
-  if (!best || best.score > 40) return { n, d, none: true, hasText: tc.items.some(i => i.str && i.str.trim()) };
-  const { it, left, w, top, bottom } = best, s = it.str;
-  const thaana = THAANA.test(s), legacy = !thaana && /[A-Za-z]/.test(s) && R.rtl;
-  // Some PDFs keep Thaana letters in screen order (a word then starts with a vowel sign): read those left to right and flip each word.
-  const visual = thaana && /(^|\s)[\u07A6-\u07B0]/.test(s);
-  const rtl = thaana && it.dir !== "ltr" && !visual;
-  // Words with their character positions; the finger's spot along the line picks one.
-  const words = []; s.replace(/\S+/g, (m, i) => { if (cleanWord(m)) words.push({ raw: m, i, j: i + m.length }); return m; });
-  if (!words.length) return { n, d, none: true, hasText: true };
-  const f = Math.max(0, Math.min(1, rtl ? (left + w - px) / w : (px - left) / w)), ci = f * s.length;
-  let k = words.findIndex(o => ci >= o.i && ci <= o.j + 1);
-  if (k < 0) k = words.reduce((b, o, i) => Math.abs((o.i + o.j) / 2 - ci) < Math.abs((words[b].i + words[b].j) / 2 - ci) ? i : b, 0);
-  const box = o => { const a = o.i / s.length * w, b = o.j / s.length * w; return rtl ? { l: left + w - b, r: left + w - a } : { l: left + a, r: left + b }; };
-  const asThaana = o => { const c = cleanWord(o.raw); return legacy ? toThaana(c) : visual ? [...c].reverse().join("") : c; };
-  const list = words.map(o => ({ word: asThaana(o), box: box(o) }));
-  return { n, d, cv, rect, k, list, top, bottom, legacy, english: !thaana && !legacy };
+  if (!best || best.dy > best.fh * 0.6) return { n, d, none: true, hasText: true };
+  if (!thaana && !legacy) return { n, d, english: true };
+  const { base, fh } = best;
+  const line = items.filter(it => { const t = pdfjs.Util.transform(v.transform, it.transform); return Math.abs(t[5] - base) < fh * 0.5; });
+  const all = line.flatMap((it, ii) => itemClusters(it, v, legacy).map((o, q) => Object.assign(o, { ii, q }))), cl = all.filter(o => !o.fili);
+  for (const f of all.filter(o => o.fili)) {
+    // A letter carries one vowel sign, which the PDF places near the letter's left edge.
+    const cost = o => (/[\u07A6-\u07B0]/.test(o.c) ? 100 : 0) + (f.x >= o.l - 1 && f.x <= o.r + 1 ? 0 : 20) + Math.abs(f.x - (o.l + (o.r - o.l) * 0.25));
+    const on = cl.filter(o => o.c).sort((p, q) => cost(p) - cost(q))[0];
+    if (on) on.c += f.c;
+  }
+  const letters = cl.filter(o => o.c), spaces = cl.filter(o => !o.c).map(o => o.x);
+  if (!letters.length) return { n, d, none: true, hasText: true };
+  let boxes = inkWords(cv, rect, base - fh * 1.05, base + fh * 0.5, fh, spaces);
+  if (!boxes || !boxes.length) {
+    // No ink to go by: split the letters at the spaces.
+    boxes = []; let cur = null;
+    [...cl].sort((p, q) => q.x - p.x).forEach(o => { if (!o.c) { cur = null; return; } if (!cur) boxes.push(cur = { l: o.x, r: o.x, t: base - fh * 0.85, b: base + fh * 0.35 }); cur.l = Math.min(cur.l, o.x - fh * 0.25); cur.r = Math.max(cur.r, o.x + fh * 0.25); });
+  }
+  const pad = fh * 0.12, groups = boxes.map(() => []);
+  for (const o of letters) {
+    let bi = boxes.findIndex(b => o.x >= b.l - pad && o.x <= b.r + pad);
+    if (bi < 0) bi = boxes.reduce((m, b, i) => { const dd = Math.min(Math.abs(o.x - b.l), Math.abs(o.x - b.r)); return dd < m.d ? { d: dd, i } : m; }, { d: fh, i: -1 }).i;
+    if (bi >= 0) groups[bi].push(o);
+  }
+  // Reading order: right to left. Where the ink shows no gap but the text has a space, the word is split there too.
+  const gapIn = (a, b) => a.ii === b.ii && cl.some(o => !o.c && o.ii === a.ii && o.q > Math.min(a.q, b.q) && o.q < Math.max(a.q, b.q));
+  const list = [];
+  boxes.forEach((box, i) => {
+    const ls = groups[i].sort((p, q) => q.x - p.x); let cur = [], r = box.r;
+    ls.forEach((o, j) => {
+      if (j && gapIn(ls[j - 1], o)) { const cut = ((ls[j - 1].l ?? ls[j - 1].x) + (o.r ?? o.x)) / 2; list.push({ box: { ...box, l: cut, r }, word: cur.map(c => c.c).join("") }); cur = []; r = cut; }
+      cur.push(o);
+    });
+    if (cur.length) list.push({ box: { ...box, r }, word: cur.map(c => c.c).join("") });
+  });
+  list.sort((p, q) => q.box.r - p.box.r);
+  if (!list.length) return { n, d, none: true, hasText: true };
+  let k = list.findIndex(o => px >= o.box.l - 2 && px <= o.box.r + 2);
+  // Next to a word is fine; out past the end of a line is not.
+  if (k < 0) k = list.reduce((m, o, i) => { const dd = Math.min(Math.abs(px - o.box.l), Math.abs(px - o.box.r)); return dd < m.d ? { d: dd, i } : m; }, { d: fh * 0.7, i: -1 }).i;
+  if (k < 0) return { n, d, none: true, hasText: true };
+  return { n, d, cv, rect, k, list, legacy };
 }
 // For old fonts both letter orders are tried; the one Radheef knows wins.
 function bestForm(word, legacy){
-  const forms = legacy ? [clustersReversed(word), word] : [word];
+  const forms = legacy ? [word, clustersReversed(word)] : [word];
   for (const f of forms) { const r = searchRadheef(f); if (r && (r.exact.length || r.stem.length)) return f; }
   return forms[0];
 }
@@ -1174,7 +1270,7 @@ function highlightWord(hit, i){
   if (!hit?.list) return;
   const b = hit.list[i].box, crect = hit.cv.getBoundingClientRect(), prect = hit.d.getBoundingClientRect();
   const el = document.createElement("div"); el.className = "word-hl";
-  Object.assign(el.style, { left: (crect.left - prect.left + b.l - 3) + "px", top: (crect.top - prect.top + hit.top - 2) + "px", width: (b.r - b.l + 6) + "px", height: (hit.bottom - hit.top + 4) + "px" });
+  Object.assign(el.style, { left: (crect.left - prect.left + b.l - 3) + "px", top: (crect.top - prect.top + b.t - 3) + "px", width: (b.r - b.l + 6) + "px", height: (b.b - b.t + 6) + "px" });
   hit.d.appendChild(el);
 }
 let wpHit = null;
@@ -1210,19 +1306,24 @@ async function lookUpAt(x, y){
 $("#wpNear").addEventListener("click", e => { const b = e.target.closest("[data-wi]"); if (b && wpHit) showMeaning(+b.dataset.wi); });
 $("#wpClose").onclick = closeWordPop;
 $("#wpMore").onclick = () => { const w = $("#wpMore").dataset.w; closeWordPop(); openRadheef(); showWord(w); };
-// Press and hold (about half a second) without moving.
-let lpT = null, lpX = 0, lpY = 0, lpEat = false;
-$("#stage").addEventListener("pointerdown", e => {
+// Press and hold (under half a second). A finger always wobbles a little, and the page may scroll a few
+// pixels under it, so only a clear move (a swipe or scroll) cancels the press.
+let lpT = null, lpX = 0, lpY = 0, lpX0 = 0, lpY0 = 0, lpS = 0, lpEat = false;
+const LP_MOVE = 16, stageEl = $("#stage");
+stageEl.addEventListener("pointerdown", e => {
   lpEat = false;
-  if (!R.doc || (e.pointerType === "mouse" && e.button !== 0)) return;
-  clearTimeout(lpT); lpX = e.clientX; lpY = e.clientY;
-  lpT = setTimeout(() => { lpT = null; if (pinch) return; lpEat = true; lookUpAt(lpX, lpY); }, 480);
+  if (!R.doc || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+  clearTimeout(lpT); lpX = lpX0 = e.clientX; lpY = lpY0 = e.clientY; lpS = stageEl.scrollTop + stageEl.scrollLeft;
+  lpT = setTimeout(() => { lpT = null; if (pinch) return; lpEat = true; lookUpAt(lpX, lpY); }, 450);
 });
 const lpCancel = () => { clearTimeout(lpT); lpT = null; };
-$("#stage").addEventListener("pointermove", e => { if (lpT && Math.hypot(e.clientX - lpX, e.clientY - lpY) > 10) lpCancel(); });
-["pointerup", "pointercancel", "pointerleave"].forEach(t => $("#stage").addEventListener(t, lpCancel));
-$("#stage").addEventListener("touchstart", e => { if (e.touches.length > 1) lpCancel(); }, { passive: true });
-$("#stage").addEventListener("scroll", lpCancel, { passive: true });
+const lpMove = (x, y) => { if (!lpT) return; lpX = x; lpY = y; if (Math.hypot(x - lpX0, y - lpY0) > LP_MOVE) lpCancel(); };
+stageEl.addEventListener("pointermove", e => { if (e.isPrimary) lpMove(e.clientX, e.clientY); });
+// Touch moves keep coming even after the browser has started to pan, unlike pointer moves.
+stageEl.addEventListener("touchmove", e => { if (e.touches.length > 1) lpCancel(); else lpMove(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+stageEl.addEventListener("touchstart", e => { if (e.touches.length > 1) lpCancel(); }, { passive: true });
+["pointerup", "touchend"].forEach(t => stageEl.addEventListener(t, lpCancel));
+stageEl.addEventListener("scroll", () => { if (lpT && Math.abs(stageEl.scrollTop + stageEl.scrollLeft - lpS) > LP_MOVE) lpCancel(); }, { passive: true });
 $("#stage").addEventListener("contextmenu", e => e.preventDefault());
 // The tap that ends a press-and-hold must not also turn the page or toggle the controls.
 // A tap on the page while the meaning is showing just closes it.
@@ -1573,7 +1674,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.38";
+const APP_VER = "1.39";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
