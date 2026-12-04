@@ -751,6 +751,7 @@ async function openStory(id, page){
     }
     if (R.story?.id !== id) return; // closed while downloading
   }
+  pageText.clear();
   R.task = pdfjs.getDocument({ data: await f.blob.arrayBuffer() }); R.doc = await R.task.promise;
   if (!s.dir) { s.dir = await detectDir(R.doc); await patch("stories", id, { dir: s.dir }); enqueue("story:" + id); } // stories added before directions existed
   setDir(s.dir);
@@ -758,8 +759,8 @@ async function openStory(id, page){
   s.lastOpened = Date.now(); await patch("stories", id, { lastOpened: s.lastOpened });
   await loadMarks(); await draw(); $("#rLoading").classList.add("hidden");
   showBars(true);
-  const hints = pref("toolsHints", 0);
-  if (hints < 3) { setPref("toolsHints", hints + 1); setTimeout(() => R.story && toast(R.fitW ? "Scroll down to read. Bookmark and Tools are at the right edge" : "Bookmark and Tools stay in the corner while you read"), 4300); }
+  const hints = pref("wordHints", 0);
+  if (hints < 3) { setPref("wordHints", hints + 1); setTimeout(() => R.story && toast(R.rtl ? "Press and hold a word to see its meaning from Radheef" : R.fitW ? "Scroll down to read. Bookmark and Tools are at the right edge" : "Bookmark and Tools stay in the corner while you read"), 4300); }
 }
 function setDir(dir){
   R.rtl = dir !== "ltr";
@@ -781,7 +782,7 @@ async function closeReader(fromPop){
   R.task?.destroy(); R.task = null; R.doc = null; R.story = null;
   clearTimeout(barsT); setFullscreen(false);
   reader.classList.add("hidden"); $("#drawer").classList.remove("open"); document.body.style.overflow = "";
-  stopScroll(); spread.innerHTML = "";
+  closeWordPop(); stopScroll(); spread.innerHTML = "";
   if (!fromPop) history.back();
   go(view);
   sync();
@@ -860,6 +861,7 @@ async function buildPages(start){
 }
 async function draw(dir){
   if (!R.doc) return;
+  if (dir) closeWordPop();
   R.two = isTwo(); R.fitW = fitWidth(); loadZoom();
   placeZoomBar();
   if (R.fitW) return drawScroll();
@@ -1020,6 +1022,7 @@ addEventListener("keydown", e => {
   else if (e.key === "PageUp") { e.preventDefault(); turn(-1, true); }
   else if (R.fitW && (e.key === "ArrowDown" || e.key === "ArrowUp")) return; // the browser scrolls a little
   else if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); turn((e.key === "ArrowLeft") === R.rtl ? 1 : -1, true); }
+  else if (e.key === "Escape" && !$("#wordPop").classList.contains("hidden")) closeWordPop();
   else if (e.key === "Escape") { $("#drawer").classList.contains("open") ? $("#drawer").classList.remove("open") : closeReader(); }
   else if (e.key.toLowerCase() === "b") toggleMark();
   else if (e.key === "+" || e.key === "=") $("#zIn").click();
@@ -1112,6 +1115,122 @@ function setTone(t){
 $("#zTone").onclick = () => { const k = Object.keys(TONES), t = k[(k.indexOf(pref("tone", "normal")) + 1) % k.length]; setPref("tone", t); setTone(t); showBars(true); };
 setTone(pref("tone", "normal"));
 let rt; addEventListener("resize", () => { if (!R.doc) return; if (R.fitW) onScroll(); clearTimeout(rt); rt = setTimeout(() => draw(), 200); });
+
+/* ----- Press and hold a word: its meaning from Radheef ----- */
+// The pages are drawn as pictures, but most PDFs also carry their text. The word under the finger is found
+// from that text: Unicode Thaana as it is, or old "A_" Thaana fonts (stored as English letters) turned into Thaana.
+const THAANA = /[\u0780-\u07B1]/;
+const isFili = c => c >= "\u07A6" && c <= "\u07B0";
+// Old fonts keep a Dhivehi line in screen order (left to right): put the letters back in reading order.
+const clustersReversed = w => { const out = []; for (const c of w) { if (isFili(c) && out.length) out[out.length - 1] += c; else out.push(c); } return out.reverse().join(""); };
+const cleanWord = w => w.replace(/[^\u0780-\u07B1A-Za-z]/g, "");
+const pageText = new Map();
+async function textOf(n){
+  if (!pageText.has(n)) pageText.set(n, R.doc.getPage(n).then(p => p.getTextContent()).catch(() => ({ items: [] })));
+  return pageText.get(n);
+}
+async function wordAt(x, y){
+  const d = document.elementsFromPoint(x, y).map(e => e.closest?.(".page[data-n]")).find(Boolean);
+  const cv = d?.querySelector("canvas"); if (!cv) return null;
+  const n = +d.dataset.n, rect = cv.getBoundingClientRect(), px = x - rect.left, py = y - rect.top;
+  const page = await R.doc.getPage(n), v1 = page.getViewport({ scale: 1 }), v = page.getViewport({ scale: rect.width / v1.width });
+  const tc = await textOf(n);
+  let best = null;
+  for (const it of tc.items) {
+    if (!it.str || !it.str.trim()) continue;
+    const t = pdfjs.Util.transform(v.transform, it.transform), fh = Math.hypot(t[2], t[3]) || 10;
+    const left = t[4], w = (it.width || 0) * v.scale, top = t[5] - fh * 1.05, bottom = t[5] + fh * 0.45;
+    if (py < top - 4 || py > bottom + 4 || w <= 0) continue;
+    const dx = px < left ? left - px : px > left + w ? px - left - w : 0;
+    const dy = py < top ? top - py : py > bottom ? py - bottom : 0;
+    const score = dx + dy * 3;
+    if (!best || score < best.score) best = { it, left, w, top, bottom, score };
+  }
+  if (!best || best.score > 40) return { n, d, none: true, hasText: tc.items.some(i => i.str && i.str.trim()) };
+  const { it, left, w, top, bottom } = best, s = it.str;
+  const thaana = THAANA.test(s), legacy = !thaana && /[A-Za-z]/.test(s) && R.rtl;
+  // Some PDFs keep Thaana letters in screen order (a word then starts with a vowel sign): read those left to right and flip each word.
+  const visual = thaana && /(^|\s)[\u07A6-\u07B0]/.test(s);
+  const rtl = thaana && it.dir !== "ltr" && !visual;
+  // Words with their character positions; the finger's spot along the line picks one.
+  const words = []; s.replace(/\S+/g, (m, i) => { if (cleanWord(m)) words.push({ raw: m, i, j: i + m.length }); return m; });
+  if (!words.length) return { n, d, none: true, hasText: true };
+  const f = Math.max(0, Math.min(1, rtl ? (left + w - px) / w : (px - left) / w)), ci = f * s.length;
+  let k = words.findIndex(o => ci >= o.i && ci <= o.j + 1);
+  if (k < 0) k = words.reduce((b, o, i) => Math.abs((o.i + o.j) / 2 - ci) < Math.abs((words[b].i + words[b].j) / 2 - ci) ? i : b, 0);
+  const box = o => { const a = o.i / s.length * w, b = o.j / s.length * w; return rtl ? { l: left + w - b, r: left + w - a } : { l: left + a, r: left + b }; };
+  const asThaana = o => { const c = cleanWord(o.raw); return legacy ? toThaana(c) : visual ? [...c].reverse().join("") : c; };
+  const list = words.map(o => ({ word: asThaana(o), box: box(o) }));
+  return { n, d, cv, rect, k, list, top, bottom, legacy, english: !thaana && !legacy };
+}
+// For old fonts both letter orders are tried; the one Radheef knows wins.
+function bestForm(word, legacy){
+  const forms = legacy ? [clustersReversed(word), word] : [word];
+  for (const f of forms) { const r = searchRadheef(f); if (r && (r.exact.length || r.stem.length)) return f; }
+  return forms[0];
+}
+function highlightWord(hit, i){
+  document.querySelectorAll(".word-hl").forEach(e => e.remove());
+  if (!hit?.list) return;
+  const b = hit.list[i].box, crect = hit.cv.getBoundingClientRect(), prect = hit.d.getBoundingClientRect();
+  const el = document.createElement("div"); el.className = "word-hl";
+  Object.assign(el.style, { left: (crect.left - prect.left + b.l - 3) + "px", top: (crect.top - prect.top + hit.top - 2) + "px", width: (b.r - b.l + 6) + "px", height: (hit.bottom - hit.top + 4) + "px" });
+  hit.d.appendChild(el);
+}
+let wpHit = null;
+function showMeaning(i){
+  const hit = wpHit, word = bestForm(hit.list[i].word, hit.legacy);
+  highlightWord(hit, i);
+  $("#wpWord").textContent = word; $("#wpMore").dataset.w = word;
+  const r = searchRadheef(word);
+  let html = "";
+  if (r?.exact.length) html = r.exact.map(entryHTML).join("");
+  else if (r?.stem.length) html = `<div class="wp-label">Closest word in Radheef</div>` + r.stem.map(entryHTML).join("");
+  else if (r?.starts.length) html = `<div class="wp-label">Words starting with this</div>` + r.starts.slice(0, 4).map(entryHTML).join("");
+  else html = `<p class="wp-note">This word is not in Radheef. Try the word without its ending, or pick another word below.</p>`;
+  $("#wpBody").innerHTML = html; $("#wpBody").scrollTop = 0;
+  // The words around it, in case the finger landed next to the one wanted.
+  const from = Math.max(0, i - 3), to = Math.min(hit.list.length, i + 4);
+  $("#wpNear").innerHTML = hit.list.slice(from, to).map((o, j) => o.word ? `<button type="button" class="pill dv${from + j === i ? " on" : ""}" data-wi="${from + j}">${esc(bestForm(o.word, hit.legacy))}</button>` : "").join("");
+  $("#wordPop").classList.remove("hidden");
+  remember(word);
+}
+function closeWordPop(){ $("#wordPop").classList.add("hidden"); document.querySelectorAll(".word-hl").forEach(e => e.remove()); wpHit = null; }
+async function lookUpAt(x, y){
+  if (!R.doc) return;
+  const hit = await wordAt(x, y).catch(e => { console.warn(e); return null; });
+  if (!hit) return;
+  if (hit.none) { toast(hit.hasText ? "No word there. Press and hold right on a word." : "This page is a picture with no text, so words can't be looked up here. Use Radheef to type the word."); return; }
+  if (hit.english) { toast("Radheef has Dhivehi words only"); return; }
+  try { await loadRadheef(); } catch { toast("Radheef could not be loaded. Connect to the internet once and try again."); return; }
+  $("#toast").classList.remove("show"); clearTimeout(toastT);
+  wpHit = hit; showMeaning(hit.k);
+  if (navigator.vibrate) try { navigator.vibrate(12); } catch {}
+}
+$("#wpNear").addEventListener("click", e => { const b = e.target.closest("[data-wi]"); if (b && wpHit) showMeaning(+b.dataset.wi); });
+$("#wpClose").onclick = closeWordPop;
+$("#wpMore").onclick = () => { const w = $("#wpMore").dataset.w; closeWordPop(); openRadheef(); showWord(w); };
+// Press and hold (about half a second) without moving.
+let lpT = null, lpX = 0, lpY = 0, lpEat = false;
+$("#stage").addEventListener("pointerdown", e => {
+  lpEat = false;
+  if (!R.doc || (e.pointerType === "mouse" && e.button !== 0)) return;
+  clearTimeout(lpT); lpX = e.clientX; lpY = e.clientY;
+  lpT = setTimeout(() => { lpT = null; if (pinch) return; lpEat = true; lookUpAt(lpX, lpY); }, 480);
+});
+const lpCancel = () => { clearTimeout(lpT); lpT = null; };
+$("#stage").addEventListener("pointermove", e => { if (lpT && Math.hypot(e.clientX - lpX, e.clientY - lpY) > 10) lpCancel(); });
+["pointerup", "pointercancel", "pointerleave"].forEach(t => $("#stage").addEventListener(t, lpCancel));
+$("#stage").addEventListener("touchstart", e => { if (e.touches.length > 1) lpCancel(); }, { passive: true });
+$("#stage").addEventListener("scroll", lpCancel, { passive: true });
+$("#stage").addEventListener("contextmenu", e => e.preventDefault());
+// The tap that ends a press-and-hold must not also turn the page or toggle the controls.
+// A tap on the page while the meaning is showing just closes it.
+reader.addEventListener("click", e => {
+  if (!e.target.closest("#stage")) return;
+  if (lpEat) { lpEat = false; e.stopImmediatePropagation(); e.preventDefault(); return; }
+  if (!$("#wordPop").classList.contains("hidden")) { e.stopImmediatePropagation(); e.preventDefault(); closeWordPop(); }
+}, true);
 
 /* ----- Bookmarks inside the reader ----- */
 async function loadMarks(){ R.marks = R.story ? await byStory("marks", R.story.id) : []; }
@@ -1454,7 +1573,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.37";
+const APP_VER = "1.38";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */

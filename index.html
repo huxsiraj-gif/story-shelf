@@ -267,6 +267,28 @@ nav.tabs button.on svg{background:var(--chip)}
 .quick #qTools{width:auto;border-radius:999px;padding:0 18px 0 14px;display:inline-flex;gap:8px;font:600 14px/1 system-ui,sans-serif;letter-spacing:.2px}
 .quick svg{width:22px;height:22px}.quick #qTools svg{width:20px;height:20px}
 .quick #qMark.on .plus{display:none}
+/* Press and hold a word: its meaning from Radheef in a panel at the bottom */
+.stage{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.word-hl{position:absolute;background:rgba(246,199,104,.45);border-radius:4px;pointer-events:none;z-index:1;box-shadow:0 0 0 2px rgba(217,74,58,.55);animation:drop .2s ease-out}
+.wordpop{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:600px;z-index:5;background:var(--card);color:var(--ink);border-radius:20px 20px 0 0;box-shadow:0 -10px 34px rgba(0,0,0,.35);padding:10px 16px calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;max-height:55vh;animation:sheetUp .22s ease-out}
+@keyframes sheetUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.wordpop::before{content:"";width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 6px}
+.wp-head{display:flex;align-items:center;gap:10px}
+.wp-word{flex:1;min-width:0;font-size:26px;font-weight:700;color:var(--brand);text-align:right;direction:rtl;line-height:1.5}
+.wp-src{font-size:12px;font-weight:600;color:var(--accent);background:var(--chip);border-radius:999px;padding:4px 10px}
+#reader .wordpop .icon-btn{color:var(--mute)}
+.wp-body{overflow:auto;margin:4px -4px 0;padding:0 4px}
+.wp-body .rd-entry{padding:8px 0;border-bottom:1px solid var(--line)}.wp-body .rd-entry:last-child{border-bottom:0}
+.wp-body .rd-hw{font-family:var(--dv-font,inherit);font-size:20px}
+.wp-body .rd-senses{font-family:var(--dv-font,inherit)}
+.wp-note{color:var(--mute);font-size:14px;margin:8px 0}
+.wp-label{font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.4px;margin:8px 0 0}
+.wp-foot{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.wp-near{display:flex;gap:6px;flex:1;min-width:0;overflow-x:auto;direction:rtl}
+.wp-near .pill{flex:none;font-size:17px;padding:4px 12px;min-height:36px}
+.wp-near .pill.on{background:var(--accent);color:var(--accent-ink)}
+#wpMore{flex:none;min-height:38px;padding:6px 14px}
+@media (orientation:landscape) and (max-height:600px){.wordpop{max-height:80vh;border-radius:18px;bottom:8px;max-width:520px}}
 .stage{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;perspective:2200px;padding:calc(6px + env(safe-area-inset-top,0px)) calc(6px + env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) calc(6px + env(safe-area-inset-left,0px))}
 #reader.rtl .spread{flex-direction:row-reverse}
 #reader.rtl .bar-bot{flex-direction:row-reverse}
@@ -547,6 +569,12 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
   <div class="quick" id="quickBar">
     <button class="icon-btn" id="qMark" aria-label="Bookmark this page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z"/><path class="plus" d="M12 7.5v5M9.5 10h5"/></svg></button>
     <button class="icon-btn" id="qTools" aria-label="Show the tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Tools</span></button>
+  </div>
+  <div class="wordpop hidden" id="wordPop" role="dialog" aria-label="Word meaning">
+    <div class="wp-head"><div class="wp-word dv" id="wpWord"></div><span class="wp-src">Radheef</span>
+      <button class="icon-btn" id="wpClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+    <div class="wp-body" id="wpBody"></div>
+    <div class="wp-foot"><div class="wp-near" id="wpNear"></div><button class="btn ghost" id="wpMore">Open in Radheef</button></div>
   </div>
   <aside class="drawer" id="drawer">
     <header><h3 class="serif">Bookmarks</h3><button class="icon-btn" id="drawerClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></header>
