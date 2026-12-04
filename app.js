@@ -1181,7 +1181,9 @@ function itemClusters(it, v, legacy){
   // (a space after it marks the end of the word, just left of that letter)
   if (!legacy && [...s.trim()].every(isFili)) return [{ c: s.trim(), x: left, fili: true }, ...(/\s$/.test(s) ? [{ c: null, x: left - fh * 0.25 }] : [])];
   // Vowel sign written before its letter means the text runs in screen order (left to right).
-  const filiFirst = !legacy && isFili(s.trim()[0]), cl = []; let hold = "";
+  // Decided over all the words: in screen order words start with a vowel sign; in reading order they end with one.
+  const toks = s.trim().split(/\s+/), startF = toks.filter(w => isFili(w[0])).length, endF = toks.filter(w => isFili(w[w.length - 1])).length;
+  const filiFirst = !legacy && (startF > endF || (startF === endF && isFili(s.trim()[0]))), cl = []; let hold = "";
   for (const c of s) {
     if (c === " ") { hold = ""; cl.push(null); }
     else if (isFili(c)) { if (filiFirst) hold += c; else if (cl.length && cl[cl.length - 1]) cl[cl.length - 1] += c; }
@@ -1303,9 +1305,12 @@ async function wordAt(x, y){
 }
 // For old fonts both letter orders are tried; the one Radheef knows wins.
 function bestForm(word, legacy){
-  const forms = legacy ? [word, clustersReversed(word)] : [word];
-  for (const f of forms) { const r = searchRadheef(f); if (r && (r.exact.length || r.stem.length)) return f; }
-  return forms[0];
+  const r = searchRadheef(word);
+  if (r && (r.exact.length || r.stem.length)) return word;
+  // Letters that came out backwards: the turned-around word is used only if Radheef knows it exactly.
+  const back = clustersReversed(word), rb = back !== word && searchRadheef(back);
+  if (rb && (rb.exact.length || (legacy && rb.stem.length))) return back;
+  return word;
 }
 function highlightWord(hit, i){
   document.querySelectorAll(".word-hl").forEach(e => e.remove());
@@ -1716,7 +1721,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.40";
+const APP_VER = "1.41";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
