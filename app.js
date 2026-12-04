@@ -719,6 +719,46 @@ const canFullscreen = () => !!appBridge;
 $("#fsRow").classList.toggle("hidden", !appBridge);
 document.addEventListener("fullscreenchange", () => { fsOn = !!document.fullscreenElement; updateFullBtn(); });
 $("#rFull").onclick = () => setFullscreen(!(appBridge ? fsOn : !!document.fullscreenElement));
+/* ----- Rotate: read sideways ----- */
+// A website can't turn the phone's screen by itself, so the reading view is turned on the screen instead,
+// and the phone is then held sideways to read. Where the phone does allow it, the screen itself is turned.
+// If the phone turns its own screen (auto-rotate), the turned view steps aside by itself.
+const turned = () => reader.classList.contains("turned");
+const viewW = () => turned() ? innerHeight : innerWidth, viewH = () => turned() ? innerWidth : innerHeight;
+// Screen point -> point in the reading view, and an element's box in the reading view.
+const lp = (x, y) => turned() ? { x: y, y: innerWidth - x } : { x, y };
+function lr(el){
+  const r = el.getBoundingClientRect();
+  return turned() ? { left: r.top, top: innerWidth - r.right, width: r.height, height: r.width, right: r.bottom, bottom: innerWidth - r.left } : r;
+}
+let turnLocked = false;
+function applyTurn(){
+  const want = pref("turn", "") === "1", on = want && !turnLocked && innerHeight > innerWidth;
+  reader.classList.toggle("turned", on); document.body.classList.toggle("turned", on && !reader.classList.contains("hidden"));
+  reader.style.setProperty("--tw", innerHeight + "px"); reader.style.setProperty("--th", innerWidth + "px");
+  const b = $("#rTurn");
+  b.classList.toggle("on", want);
+  b.querySelector("span").textContent = want ? "Upright" : "Rotate";
+  b.setAttribute("aria-label", want ? "Back to upright reading" : "Rotate: read sideways");
+  // Already sideways by itself and not asked to turn: nothing to rotate.
+  b.classList.toggle("hidden", !want && innerWidth > innerHeight);
+}
+async function setTurn(want){
+  setPref("turn", want ? "1" : "");
+  if (want && screen.orientation?.lock) {
+    try {
+      await Promise.race([screen.orientation.lock("landscape"), new Promise((_, no) => setTimeout(no, 900))]);
+      await new Promise(r => setTimeout(r, 500));
+      turnLocked = innerWidth > innerHeight; // only if the screen really turned
+      if (!turnLocked) try { screen.orientation.unlock(); } catch {}
+    } catch { turnLocked = false; }
+  } else if (!want && turnLocked) { try { screen.orientation.unlock(); } catch {} turnLocked = false; }
+  applyTurn(); closeWordPop();
+  if (R.doc) { if (R.fitW) onScroll(true); await draw(); }
+  showBars(true);
+  if (want && turned()) toast("Turn your phone sideways to read");
+}
+$("#rTurn").onclick = () => setTurn(pref("turn", "") !== "1");
 // Controls float over the page and tuck away while reading; tapping the middle of the page brings them back.
 let barsT;
 function showBars(autoHide){
@@ -734,6 +774,7 @@ async function openStory(id, page){
   if (!s) { setFullscreen(false); toast("Story not found"); return; }
   R.story = s; R.page = page || s.lastPage || 1; R.zoomKey = null; R.frac = 0; R.fitW = false; stopScroll();
   reader.classList.remove("hidden", "immersive"); document.body.style.overflow = "hidden";
+  applyTurn();
   $("#rTitle").textContent = s.title; $("#rLoading").textContent = "Opening book…"; $("#rLoading").classList.remove("hidden"); spread.classList.add("hidden");
   $("#rSlider").max = s.pages;
   history.pushState({ reader: true }, "");
@@ -782,6 +823,7 @@ async function closeReader(fromPop){
   R.task?.destroy(); R.task = null; R.doc = null; R.story = null;
   clearTimeout(barsT); setFullscreen(false);
   reader.classList.add("hidden"); $("#drawer").classList.remove("open"); document.body.style.overflow = "";
+  document.body.classList.remove("turned"); if (turnLocked) { try { screen.orientation.unlock(); } catch {} turnLocked = false; }
   closeWordPop(); stopScroll(); spread.innerHTML = "";
   if (!fromPop) history.back();
   go(view);
@@ -800,12 +842,12 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && R.s
 addEventListener("pagehide", () => { if (R.session) saveSession(); });
 
 // A phone turned sideways: wide and short.
-const phoneSideways = () => innerWidth > innerHeight && innerHeight < 600;
+const phoneSideways = () => viewW() > viewH() && viewH() < 600;
 function isTwo(){
   const l = pref("layout", "auto");
   if (l === "single") return false;
-  if (l === "double") return innerWidth > 560;
-  return innerWidth > innerHeight && innerWidth >= 820 && !phoneSideways(); // a sideways phone shows one page at a time
+  if (l === "double") return viewW() > 560;
+  return viewW() > viewH() && viewW() >= 820 && !phoneSideways(); // a sideways phone shows one page at a time
 }
 // One page across the whole width (a sideways phone): it is taller than the screen and scrolls up and down.
 const fitWidth = () => !R.two && phoneSideways();
@@ -1034,10 +1076,10 @@ let sx = null, sy = 0;
 let sl0 = 0;
 $("#stage").addEventListener("touchstart", e => {
   if (e.touches.length > 1) { sx = null; return; }
-  sx = e.touches[0].clientX; sy = e.touches[0].clientY; sl0 = $("#stage").scrollLeft;
+  ({ x: sx, y: sy } = lp(e.touches[0].clientX, e.touches[0].clientY)); sl0 = $("#stage").scrollLeft;
 }, { passive: true });
 $("#stage").addEventListener("touchend", e => {
-  if (sx == null || pinch) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+  if (sx == null || pinch) return; const q = lp(e.changedTouches[0].clientX, e.changedTouches[0].clientY), dx = q.x - sx, dy = q.y - sy; sx = null;
   if (!(Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5)) return;
   if (scrolls()) {
     // Zoomed in: a swipe first moves across the page; it turns the page only from the page's edge.
@@ -1062,12 +1104,12 @@ async function setZoom(z, cx, cy){
   if (R.fitW) { // keep reading the same line
     onScroll(); R.zoom = z; setPref(R.zoomKey, z); await drawScroll(); showBars(true); return;
   }
-  const st = $("#stage"), r = st.getBoundingClientRect();
+  const st = $("#stage"), r = lr(st);
   cx ??= r.left + r.width / 2; cy ??= r.top + r.height / 2;
-  const sp = spread.getBoundingClientRect(), fx = (cx - sp.left) / sp.width, fy = (cy - sp.top) / sp.height;
+  const sp = lr(spread), fx = (cx - sp.left) / sp.width, fy = (cy - sp.top) / sp.height;
   R.zoom = z; setPref(R.zoomKey || "zoom", z);
   await draw();
-  const sp2 = spread.getBoundingClientRect();
+  const sp2 = lr(spread);
   st.scrollLeft += sp2.left + fx * sp2.width - cx;
   st.scrollTop += sp2.top + fy * sp2.height - cy;
   showBars(true);
@@ -1080,7 +1122,7 @@ $("#stage").addEventListener("click", e => {
   if (!scrolls() || !R.doc || e.target.closest(".tapzone")) return;
   // While the tools are showing, one tap anywhere on the page hides them.
   if (!reader.classList.contains("immersive")) { if (!$("#drawer").classList.contains("open")) { clearTimeout(barsT); reader.classList.add("immersive"); } return; }
-  const r = $("#stage").getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
+  const r = lr($("#stage")), x = (lp(e.clientX, e.clientY).x - r.left) / r.width;
   if (x < 0.25) turn(R.rtl ? 1 : -1, true); else if (x > 0.75) turn(R.rtl ? -1 : 1, true);
   else reader.classList.contains("immersive") ? showBars(false) : reader.classList.add("immersive");
 });
@@ -1089,7 +1131,7 @@ let pinch = null;
 const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
 $("#stage").addEventListener("touchstart", e => {
   if (e.touches.length !== 2 || !R.doc) return;
-  const t = e.touches, cx = (t[0].clientX + t[1].clientX) / 2, cy = (t[0].clientY + t[1].clientY) / 2, sp = spread.getBoundingClientRect();
+  const t = e.touches, { x: cx, y: cy } = lp((t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2), sp = lr(spread);
   pinch = { d0: dist(t), cx, cy, k: 1 };
   spread.style.transformOrigin = `${cx - sp.left}px ${cy - sp.top}px`;
 }, { passive: true });
@@ -1114,7 +1156,7 @@ function setTone(t){
 }
 $("#zTone").onclick = () => { const k = Object.keys(TONES), t = k[(k.indexOf(pref("tone", "normal")) + 1) % k.length]; setPref("tone", t); setTone(t); showBars(true); };
 setTone(pref("tone", "normal"));
-let rt; addEventListener("resize", () => { if (!R.doc) return; if (R.fitW) onScroll(); clearTimeout(rt); rt = setTimeout(() => draw(), 200); });
+let rt; addEventListener("resize", () => { if (!R.doc) return; applyTurn(); if (R.fitW) onScroll(); clearTimeout(rt); rt = setTimeout(() => draw(), 200); });
 
 /* ----- Press and hold a word: its meaning from Radheef ----- */
 // The pages are drawn as pictures, but most PDFs also carry their text. The word under the finger is found
@@ -1199,7 +1241,7 @@ function inkWords(cv, rect, top, bottom, fh, spaces){
 async function wordAt(x, y){
   const d = document.elementsFromPoint(x, y).map(e => e.closest?.(".page[data-n]")).find(Boolean);
   const cv = d?.querySelector("canvas"); if (!cv) return null;
-  const n = +d.dataset.n, rect = cv.getBoundingClientRect(), px = x - rect.left, py = y - rect.top;
+  const n = +d.dataset.n, rect = lr(cv), q = lp(x, y), px = q.x - rect.left, py = q.y - rect.top;
   const page = await R.doc.getPage(n), v1 = page.getViewport({ scale: 1 }), v = page.getViewport({ scale: rect.width / v1.width });
   const items = (await textOf(n)).items.filter(it => it.str && it.str.trim());
   if (!items.length) return { n, d, none: true, hasText: false };
@@ -1268,7 +1310,7 @@ function bestForm(word, legacy){
 function highlightWord(hit, i){
   document.querySelectorAll(".word-hl").forEach(e => e.remove());
   if (!hit?.list) return;
-  const b = hit.list[i].box, crect = hit.cv.getBoundingClientRect(), prect = hit.d.getBoundingClientRect();
+  const b = hit.list[i].box, crect = lr(hit.cv), prect = lr(hit.d);
   const el = document.createElement("div"); el.className = "word-hl";
   Object.assign(el.style, { left: (crect.left - prect.left + b.l - 3) + "px", top: (crect.top - prect.top + b.t - 3) + "px", width: (b.r - b.l + 6) + "px", height: (b.b - b.t + 6) + "px" });
   hit.d.appendChild(el);
@@ -1674,7 +1716,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.39";
+const APP_VER = "1.40";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */

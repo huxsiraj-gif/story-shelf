@@ -346,6 +346,26 @@ nav.tabs button.on svg{background:var(--chip)}
   #reader .bar-bot{padding-left:calc(10px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px))}
   #reader .bar-top{padding-left:calc(10px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px))}
 }
+/* Rotate: the reading view turned on the screen, to be read with the phone held sideways */
+#reader.turned{inset:auto;top:0;left:var(--th,100vw);width:var(--tw,100vh);height:var(--th,100vw);transform-origin:0 0;transform:rotate(90deg)}
+#reader.turned .wordpop{max-height:80%;border-radius:18px;bottom:8px;max-width:520px}
+#reader .icon-btn.lbl.on{color:#f6c768}
+body.turned #toast{right:auto;bottom:auto;top:50%;left:72px;transform:translate(-50%,-50%) rotate(90deg) translateY(20px);max-width:80vh}
+body.turned #toast.show{transform:translate(-50%,-50%) rotate(90deg)}
+#reader.turned .bar-top,#reader.turned .bar-bot{padding-top:2px;padding-bottom:2px}
+#reader.turned .bar-top{padding-top:calc(2px + env(safe-area-inset-top,0px))}
+#reader.turned .bar-bot{padding-bottom:calc(2px + env(safe-area-inset-bottom,0px) + var(--badge,0px))}
+#reader.turned .bar-top .icon-btn,#reader.turned .bar-bot .icon-btn{width:40px;height:40px}
+#reader.turned .icon-btn.lbl{min-width:40px;min-height:40px;padding:0}
+#reader.turned .icon-btn.lbl span{display:none}
+#reader.turned .quick{flex-direction:column;gap:8px;top:50%;bottom:auto;right:calc(10px + env(safe-area-inset-right,0px));transform:translate(8px,-50%)}
+#reader.turned.immersive .quick{transform:translateY(-50%);opacity:.9}
+#reader.turned .quick .icon-btn{width:40px;height:40px}
+#reader.turned .quick #qTools{width:40px;padding:0;border-radius:50%}
+#reader.turned .quick #qTools span{display:none}
+#reader.turned .quick svg,#reader.turned .quick #qTools svg{width:18px;height:18px}
+#reader.turned .bar-bot{padding-left:calc(10px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px))}
+#reader.turned .bar-top{padding-left:calc(10px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px))}
 .stage.zoomed .loading{text-align:center;margin-top:40px}
 .zoombar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(72px + env(safe-area-inset-bottom,0px) + var(--badge,0px));z-index:3;display:flex;align-items:center;gap:2px;padding:4px 6px;border-radius:999px;background:rgba(24,14,8,.78);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 6px 20px rgba(0,0,0,.35);transition:opacity .25s,transform .25s}
 #reader.immersive .zoombar{opacity:0;transform:translate(-50%,40px);pointer-events:none}
@@ -546,6 +566,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
     <button class="icon-btn lbl" id="rDict" aria-label="Look up a word in Radheef" title="Radheef"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H13M4 19.5V5.5A2.5 2.5 0 0 1 6.5 3H20v7"/><circle cx="17" cy="16" r="3.2"/><path d="M19.4 18.4L22 21"/></svg><span>Radheef</span></button>
     <button class="icon-btn lbl" id="rMark" aria-label="Bookmark this page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z"/><path class="plus" d="M12 7.5v5M9.5 10h5"/></svg><span>Bookmark</span></button>
     <button class="icon-btn lbl" id="rFull" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Full screen</span></button>
+    <button class="icon-btn lbl" id="rTurn" aria-label="Rotate: read sideways"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="9" height="15" rx="2"/><path d="M7 15h1"/><path d="M15.5 5.5a7 7 0 0 1 5 6.8"/><path d="M22 10.5l-1.5 2.3-2.3-1.6"/><rect x="9" y="15" width="12" height="6" rx="1.5" stroke-dasharray="2 2"/></svg><span>Rotate</span></button>
     <button class="icon-btn lbl" id="rMarks" aria-label="Bookmarks in this story"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Marks</span></button>
   </div>
   <div class="stage" id="stage">
