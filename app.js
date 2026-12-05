@@ -662,7 +662,8 @@ async function addFiles(files, prog = $("#upProgress")){
 // news headlines and web PDFs (supabase/functions/web). The page itself may only talk to Supabase (see the CSP in index.html).
 const WEB = SB_URL + "/functions/v1/web";
 // Free Dhivehi books their authors or publishers shared online under a free licence. Add more here.
-// Books from Dhivehi Bahuge Academy, shared here with the Academy's permission (given to the library owner).
+// Books from Dhivehi Bahuge Academy, shared here with the Academy's permission (given to the library owner),
+// and Dhivehi religious books shared online under a Creative Commons licence or in the public domain (archive.org).
 const LIC_DBA = "With permission of Dhivehi Bahuge Academy";
 const FREE_BOOKS = [
   { title: "ދިވެހިބަހުގެ ގަވާއިދު", sub: "Dhivehi Bahuge Qawaaidhu: Dhivehi grammar, books 1–4 · 208 pages", lic: LIC_DBA, cat: "Grammar", size: 1888394,
@@ -686,6 +687,27 @@ const FREE_BOOKS = [
   { title: "ބަސްތޫރަ 6", sub: "Basthoora 6 (February 2019): new Dhivehi words for modern terms", lic: LIC_DBA, cat: "Basthoora", size: 1477654,
     page: "https://archive.org/details/basthoora-6-2019",
     pdf: "https://archive.org/download/basthoora-6-2019/basthoora-6-2019.pdf" },
+  { title: "ކީރިތި ޤުރުއާނުގެ މާނައިގެ ދިވެހި ތަރުޖަމާ", sub: "The meaning of the Holy Quran in Dhivehi · Islamic Foundation of Maldives", lic: "CC BY-NC-ND 3.0", cat: "Religious", size: 28216323,
+    page: "https://archive.org/details/Keerithi-Quranuge-maanaige-dhivehi-tharujamaa",
+    pdf: "https://archive.org/download/Keerithi-Quranuge-maanaige-dhivehi-tharujamaa/Quran_tharujama.pdf" },
+  { title: "Thauleemu Dhiyaanaith", sub: "Religious education (1944) · Mohamed Jameel Didi", lic: "Public domain", cat: "Religious", size: 7181380,
+    page: "https://archive.org/details/religious-education-thauleemu-dhiyaanaith",
+    pdf: "https://archive.org/download/religious-education-thauleemu-dhiyaanaith/Religious%20Education%20%28Thauleemu%20Dhiyaanaith%29.pdf" },
+  { title: "ހަލާކުކުރެއްވި އުންމަތްތަކުގެ ވާހަކަ", sub: "Halaaku kurehvi ummaih thakuge vaahaka: stories of the nations that were destroyed", lic: "Public domain (CC0)", cat: "Religious", size: 4695726,
+    page: "https://archive.org/details/halaaku-kurehvi-ummaih-thakuge-vaahaka",
+    pdf: "https://archive.org/download/halaaku-kurehvi-ummaih-thakuge-vaahaka/Halaaku%20kurehvi%20ummaih%20thakuge%20vaahaka_text.pdf" },
+  { title: "ކިތާބުއްޞިޔާމް", sub: "Kitaabu al-Siyaam: fasting · Sheikh Mohamed Ibrahim, Naifaru", lic: "CC BY-NC-ND 4.0", cat: "Religious", size: 2504208,
+    page: "https://archive.org/details/kitaabualsiyaam_201805",
+    pdf: "https://archive.org/download/kitaabualsiyaam_201805/kitaabualsiyaam.pdf" },
+  { title: "ކުތުބުއްސިއްތާއަށް މަގެއް", sub: "Kutubussithah ah Mageh: a guide to the six books of hadith · Mohamed Sinan", lic: "CC BY-NC-ND 3.0", cat: "Religious", size: 1364571,
+    page: "https://archive.org/details/kutubussithah",
+    pdf: "https://archive.org/download/kutubussithah/kutubussithah.pdf" },
+  { title: "ހިދާޔަތުގެ މަގުވަނީ ރިސާލަތުގައެވެ", sub: "Hidhaayaiythuge maguvanee risaalaiythugaeve: from Ibn Taymiyyah's Majmoo' al-Fataawa, in Dhivehi", lic: "Public domain", cat: "Religious", size: 1387503,
+    page: "https://archive.org/details/hidhaayai_risaalai",
+    pdf: "https://archive.org/download/hidhaayai_risaalai/final_%DE%80%DE%A8%DE%8B%DE%A7%DE%94%DE%A6%DE%8C%DE%AA%DE%8E%DE%AC%20%DE%89%DE%A6%DE%8E%DE%AA%DE%88%DE%A6%DE%82%DE%A9%20%DE%83%DE%A8%DE%90%DE%A7%DE%8D%DE%A6%DE%8C%DE%AA%DE%8E%DE%A6%DE%87%DE%AC%DE%88%DE%AC.pdf" },
+  { title: "Fithuru Zakaathuge Fiqh", sub: "A summary of the rules of Zakat al-Fitr", lic: "Public domain", cat: "Religious", size: 1318460,
+    page: "https://archive.org/details/fithuru-zakaathuge-fiqh-galandhaaru",
+    pdf: "https://archive.org/download/fithuru-zakaathuge-fiqh-galandhaaru/Fithuru_Zakaathuge_fiqh_Galandhaaru.pdf" },
 ];
 let dsPane = "news";
 function renderDiscover(){
@@ -2150,7 +2172,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.51";
+const APP_VER = "1.52";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
