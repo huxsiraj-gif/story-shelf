@@ -45,7 +45,7 @@ async function news() {
 
 // Let's Read (letsreadasia.org): every Dhivehi book with a Creative Commons licence and a PDF to download.
 const LR_DHIVEHI = "5250369328250880";
-type Book = { id: string; title: string; desc: string; level: string; pages: number; lic: string; cover: string; pdf: string; page: string };
+type Book = { id: string; title: string; desc: string; level: string; pages: number; lic: string; cover: string; pdf: string; page: string; origin?: string };
 async function kids() {
   const got = await Promise.allSettled([roomToRead(), letsRead()]);
   const books = got.flatMap(g => g.status === "fulfilled" ? g.value : []);
@@ -83,6 +83,7 @@ async function letsRead(): Promise<Book[]> {
       lic: lic.replace(/^CC-/, "CC ").replace(/-(\d+(?:\.\d+)?)$/, " $1"),
       cover: b.thumborCoverImageUrl || b.coverImageUrl || "", pdf,
       page: `https://reader.letsreadasia.org/book/${b.masterBookId || b.id}?bookLang=${LR_DHIVEHI}`,
+      origin: String(b.countryOfOrigin || ""), // where the story was first written ("Maldives" for Dhivehi originals)
     });
   }
   return books;
