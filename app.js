@@ -737,11 +737,11 @@ async function loadKids(){
     try { localStorage.setItem("ss-kids", JSON.stringify({ at: kidsAt, books })); } catch {}
   } catch { if (!KIDS) $("#kidsNote").textContent = "Couldn't get the storybooks. Check your internet and try again."; }
 }
-// The saved list from before Room to Read was added has no Room to Read books: fetch again.
-try { const c = JSON.parse(localStorage.getItem("ss-kids") || "null"); if (c?.books && !c.books.some(b => !b.pdf)) localStorage.removeItem("ss-kids"); } catch {}
+// A saved list from an older version (no Room to Read books, or no "Made in Maldives" info): fetch again.
+try { const c = JSON.parse(localStorage.getItem("ss-kids") || "null"); if (c?.books && (!c.books.some(b => !b.pdf) || !c.books.some(b => "origin" in b))) localStorage.removeItem("ss-kids"); } catch {}
 const kidsMatch = () => {
   const q = fold($("#kidsQ").value.trim());
-  return (KIDS || []).filter(b => (!kidsLevel || (kidsLevel === "4" ? +b.level >= 4 : kidsLevel === "1" ? +b.level <= 1 : b.level === kidsLevel))
+  return (KIDS || []).filter(b => (!kidsLevel || (kidsLevel === "mv" ? b.origin === "Maldives" : kidsLevel === "4" ? +b.level >= 4 : kidsLevel === "1" ? +b.level <= 1 : b.level === kidsLevel))
     && (!q || fold(b.title).includes(q) || fold(b.desc).includes(q)));
 };
 async function renderKids(){
@@ -2003,7 +2003,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.48";
+const APP_VER = "1.49";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
