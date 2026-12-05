@@ -1273,11 +1273,23 @@ async function wordAt(x, y){
   const letters = cl.filter(o => o.c), spaces = cl.filter(o => !o.c).map(o => o.x);
   if (!letters.length) return { n, d, none: true, hasText: true };
   let boxes = inkWords(cv, rect, base - fh * 1.05, base + fh * 0.5, fh, spaces);
-  if (!boxes || !boxes.length) {
+  const inked = !!boxes?.length;
+  if (!inked) {
     // No ink to go by: split the letters at the spaces.
     boxes = []; let cur = null;
     [...cl].sort((p, q) => q.x - p.x).forEach(o => { if (!o.c) { cur = null; return; } if (!cur) boxes.push(cur = { l: o.x, r: o.x, t: base - fh * 0.85, b: base + fh * 0.35 }); cur.l = Math.min(cur.l, o.x - fh * 0.25); cur.r = Math.max(cur.r, o.x + fh * 0.25); });
   }
+  // Best case: the text has as many words as the printed line, so they pair up in reading order.
+  // (Where a PDF keeps a whole line as one piece, a letter's spot is only an estimate and can drift into the next word.)
+  const tokens = []; { let cur = null; for (const o of [...cl].sort((p, q) => q.x - p.x)) { if (!o.c) { cur = null; continue; } if (!cur) tokens.push(cur = []); cur.push(o); } }
+  let paired = null;
+  if (inked && tokens.length > 1) {
+    let bs = [...boxes].sort((p, q) => q.r - p.r);
+    if (bs.length !== tokens.length) bs = bs.filter(b => b.r - b.l >= fh * 0.4); // a lone comma or dash
+    if (bs.length === tokens.length) paired = bs.map((box, i) => ({ box, word: tokens[i].map(o => o.c).join("") }));
+  }
+  const list = paired || byPlace();
+  function byPlace(){
   const pad = fh * 0.12, groups = boxes.map(() => []);
   for (const o of letters) {
     let bi = boxes.findIndex(b => o.x >= b.l - pad && o.x <= b.r + pad);
@@ -1295,7 +1307,8 @@ async function wordAt(x, y){
     });
     if (cur.length) list.push({ box: { ...box, r }, word: cur.map(c => c.c).join("") });
   });
-  list.sort((p, q) => q.box.r - p.box.r);
+  return list.sort((p, q) => q.box.r - p.box.r);
+  }
   if (!list.length) return { n, d, none: true, hasText: true };
   let k = list.findIndex(o => px >= o.box.l - 2 && px <= o.box.r + 2);
   // Next to a word is fine; out past the end of a line is not.
@@ -1321,24 +1334,51 @@ function highlightWord(hit, i){
   hit.d.appendChild(el);
 }
 let wpHit = null;
-function showMeaning(i){
-  const hit = wpHit, word = bestForm(hit.list[i].word, hit.legacy);
-  highlightWord(hit, i);
+// The meaning of a word, shown in the panel.
+function renderMeaning(word){
   $("#wpWord").textContent = word; $("#wpMore").dataset.w = word;
   const r = searchRadheef(word);
   let html = "";
   if (r?.exact.length) html = r.exact.map(entryHTML).join("");
-  else if (r?.stem.length) html = `<div class="wp-label">Closest word in Radheef</div>` + r.stem.map(entryHTML).join("");
-  else if (r?.starts.length) html = `<div class="wp-label">Words starting with this</div>` + r.starts.slice(0, 4).map(entryHTML).join("");
-  else html = `<p class="wp-note">This word is not in Radheef. Try the word without its ending, or pick another word below.</p>`;
+  else if (r?.stem.length) html = `<div class="wp-label">Closest match</div>` + r.stem.map(entryHTML).join("");
+  else if (r?.starts.length) html = `<div class="wp-label">Words that start like this</div>` + r.starts.slice(0, 4).map(entryHTML).join("");
+  else html = `<div class="wp-miss"><b>Not found in Radheef</b>If the word above doesn't match the page, correct it and search again.<br><button type="button" class="btn" data-fix>Correct the word</button></div>`;
   $("#wpBody").innerHTML = html; $("#wpBody").scrollTop = 0;
+  remember(word);
+}
+function showMeaning(i){
+  const hit = wpHit, word = bestForm(hit.list[i].word, hit.legacy);
+  highlightWord(hit, i); endFix();
+  renderMeaning(word);
   // The words around it, in case the finger landed next to the one wanted.
   const from = Math.max(0, i - 3), to = Math.min(hit.list.length, i + 4);
   $("#wpNear").innerHTML = hit.list.slice(from, to).map((o, j) => o.word ? `<button type="button" class="pill dv${from + j === i ? " on" : ""}" data-wi="${from + j}">${esc(bestForm(o.word, hit.legacy))}</button>` : "").join("");
+  $("#wpNearLbl").classList.toggle("hidden", to - from < 2);
   $("#wordPop").classList.remove("hidden");
-  remember(word);
 }
-function closeWordPop(){ $("#wordPop").classList.add("hidden"); document.querySelectorAll(".word-hl").forEach(e => e.remove()); wpHit = null; }
+// Correct the word: the PDF's text can be wrong, so the reader can type the word as it is printed.
+function startFix(){
+  const w = $("#wpWord").textContent;
+  $("#wordPop").classList.add("fixing"); $("#wpIn").value = w;
+  $("#wpIn").focus(); try { $("#wpIn").setSelectionRange(0, w.length); } catch {}
+}
+function endFix(){ $("#wordPop").classList.remove("fixing"); $("#wpIn").blur(); }
+$("#wpEdit").onclick = startFix;
+$("#wpWord").onclick = startFix;
+$("#wpBody").addEventListener("click", e => { if (e.target.closest("[data-fix]")) startFix(); });
+$("#wpIn").addEventListener("input", e => {
+  if (!phonOn()) return;
+  const el = e.target, pos = el.selectionStart, v = toThaana(el.value);
+  if (v !== el.value) { el.value = v; el.setSelectionRange(pos, pos); }
+});
+$("#wpIn").addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); endFix(); } });
+$("#wpFix").addEventListener("submit", e => {
+  e.preventDefault();
+  const w = $("#wpIn").value.trim(); if (!w) { $("#wpIn").focus(); return; }
+  endFix(); renderMeaning(w);
+  $("#wpNear").querySelectorAll(".pill.on").forEach(b => b.classList.remove("on"));
+});
+function closeWordPop(){ endFix(); $("#wordPop").classList.add("hidden"); document.querySelectorAll(".word-hl").forEach(e => e.remove()); wpHit = null; }
 async function lookUpAt(x, y){
   if (!R.doc) return;
   const hit = await wordAt(x, y).catch(e => { console.warn(e); return null; });
@@ -1721,7 +1761,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.41";
+const APP_VER = "1.42";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */

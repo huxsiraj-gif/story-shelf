@@ -275,7 +275,20 @@ nav.tabs button.on svg{background:var(--chip)}
 .wordpop::before{content:"";width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 6px}
 .wp-head{display:flex;align-items:center;gap:10px}
 .wp-word{flex:1;min-width:0;font-size:26px;font-weight:700;color:var(--brand);text-align:right;direction:rtl;line-height:1.5}
-.wp-src{font-size:12px;font-weight:600;color:var(--accent);background:var(--chip);border-radius:999px;padding:4px 10px}
+.wp-word{background:none;border:0;padding:0 2px;cursor:pointer;font-family:var(--dv-font,inherit)}
+.wp-edit{display:inline-flex;align-items:center;gap:5px;flex:none;font:inherit;font-size:13px;font-weight:600;color:var(--accent);background:var(--chip);border:0;border-radius:999px;padding:7px 12px;min-height:36px;cursor:pointer}
+.wp-edit svg{width:16px;height:16px}
+.wp-fix{display:none;flex:1;min-width:0;gap:8px;align-items:center}
+.wp-fix input{flex:1;min-width:0;font-family:var(--dv,inherit);font-size:22px;padding:6px 12px;min-height:46px;border-radius:12px;border:2px solid var(--accent);background:var(--bg);color:var(--ink);text-align:right}
+.wp-fix input:focus{outline:none}
+.wp-fix .btn{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:46px}
+.wp-fix .btn svg{width:18px;height:18px}
+.wordpop.fixing .wp-fix{display:flex}.wordpop.fixing .wp-word,.wordpop.fixing .wp-edit{display:none}
+.wp-tip{display:none;font-size:12.5px;color:var(--mute);margin:6px 2px 0}.wordpop.fixing .wp-tip{display:block}
+.wp-nearlbl{margin-top:10px}
+.wp-miss{background:var(--chip);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14.5px;line-height:1.5}
+.wp-miss b{display:block;font-size:15.5px;margin-bottom:2px}
+.wp-miss button{margin-top:8px}
 #reader .wordpop .icon-btn{color:var(--mute)}
 .wp-body{overflow:auto;margin:4px -4px 0;padding:0 4px}
 .wp-body .rd-entry{padding:8px 0;border-bottom:1px solid var(--line)}.wp-body .rd-entry:last-child{border-bottom:0}
@@ -592,10 +605,19 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
     <button class="icon-btn" id="qTools" aria-label="Show the tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Tools</span></button>
   </div>
   <div class="wordpop hidden" id="wordPop" role="dialog" aria-label="Word meaning">
-    <div class="wp-head"><div class="wp-word dv" id="wpWord"></div><span class="wp-src">Radheef</span>
-      <button class="icon-btn" id="wpClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+    <div class="wp-head">
+      <button class="icon-btn" id="wpClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      <button type="button" class="wp-edit" id="wpEdit" aria-label="Word wrong? Correct it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg><span>Correct</span></button>
+      <button type="button" class="wp-word dv" id="wpWord" aria-label="Correct this word"></button>
+      <form class="wp-fix" id="wpFix" autocomplete="off">
+        <button class="btn" type="submit" aria-label="Find this word"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Find</button>
+        <input id="wpIn" class="dv" dir="rtl" lang="dv" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Type the word">
+      </form>
+    </div>
+    <p class="wp-tip" id="wpTip">Type in Dhivehi, or with English letters: <span dir="ltr">lObi → <span class="dv">ލޯބި</span></span></p>
     <div class="wp-body" id="wpBody"></div>
-    <div class="wp-foot"><div class="wp-near" id="wpNear"></div><button class="btn ghost" id="wpMore">Open in Radheef</button></div>
+    <div class="wp-label wp-nearlbl" id="wpNearLbl">Nearby words · tap one</div>
+    <div class="wp-foot"><div class="wp-near" id="wpNear"></div><button class="btn ghost" id="wpMore">Full dictionary</button></div>
   </div>
   <aside class="drawer" id="drawer">
     <header><h3 class="serif">Bookmarks</h3><button class="icon-btn" id="drawerClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></header>
