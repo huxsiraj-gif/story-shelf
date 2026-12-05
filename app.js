@@ -781,7 +781,7 @@ const onlyOwner = () => `Only ${SB?.reader?.ownerEmail || "the library owner"} c
 try { localStorage.removeItem("ss-news"); } catch {} // the news list was removed in 1.54
 
 async function renderBooks(){
-  renderVK();
+  renderVK(); renderES();
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean)), r = isReader();
   const cats = [...new Set(FREE_BOOKS.map(b => b.cat))];
   $("#booksList").innerHTML = cats.map(c => {
@@ -819,6 +819,69 @@ document.addEventListener("click", async e => {
   const ok = await addFromWeb(VK_BASE + book.f, note, book.t, VK_CAT);
   toast(ok ? `“${book.t}” is on your shelf` : note.textContent || "Couldn't add that story");
   renderVK();
+});
+/* Esfiya.com stories are kept as compact text (books/esfiya/<id>.gz, about 75 MB for all of them, where PDFs
+   would be 1.4 GB) and each one is made into a PDF on this phone when it's added (lib/esbook.js). */
+const ES_BASE = "https://huxsiraj-gif.github.io/story-shelf/books/esfiya/", ES_CAT = "Esfiya.com";
+const ES_CATS = ["Love", "Sorrow", "Funny", "Horror", "Religious", "True story", "Kids", "Poems", "Articles", "Creative writing", "Short story", "Other"];
+let ES = null, esShow = 20, esCat = "";
+async function renderES(){
+  if (!ES) try { const r = await fetch("dict/esfiya.json"); if (!r.ok) throw 0; ES = await r.json(); }
+    catch { $("#esNote").textContent = "Couldn't load the Esfiya.com list. Check your internet and try again."; return; }
+  const r = isReader();
+  if (!$("#esCats").children.length) {
+    const n = {}; for (const b of ES) n[b.c] = (n[b.c] || 0) + 1;
+    $("#esCats").innerHTML = `<button data-v="" class="on">All</button>` + ES_CATS.filter(c => n[c]).map(c => `<button data-v="${esc(c)}">${esc(c)}</button>`).join("");
+  }
+  const have = new Set((await all("stories")).map(s => s.src).filter(Boolean));
+  const list = esCat ? ES.filter(b => b.c === esCat) : ES;
+  $("#esNote").textContent = `${list.length} ${list.length === 1 ? "story" : "stories"}${r ? " · " + onlyOwner() : ""}`;
+  $("#esList").innerHTML = list.slice(0, esShow).map(b => `<div class="item book vk"><div class="body"><b>${esc(b.t)}</b>
+      <span>${b.a ? esc(b.a) + " · " : ""}${esc(b.c)} · ${b.s ? `Serial, ${b.n} parts` : "Story"}${b.y ? " · " + esc(b.y) : ""}</span></div>
+      ${have.has(ES_BASE + b.f + ".gz") ? `<span class="btn ghost" aria-disabled="true">On shelf</span>` : r ? "" : `<button class="btn" data-es="${esc(b.f)}">Add</button>`}</div>`).join("");
+  $("#esMore").classList.toggle("hidden", list.length <= esShow);
+}
+$("#esCats").onclick = e => { const b = e.target.closest("button"); if (!b) return; esCat = b.dataset.v; $("#esCats").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); esShow = 20; renderES(); };
+$("#esMore").onclick = () => { esShow += 20; renderES(); };
+// The PDF maker (pdf-lib, fontkit and the fonts) is loaded the first time a story is added.
+let esKit = null;
+const loadScript = src => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
+function esLoad(){
+  return esKit ||= (async () => {
+    if (!window.PDFLib) await loadScript("lib/pdf-lib.min.js");
+    if (!window.fontkit) await loadScript("lib/fontkit.min.js");
+    if (!window.EsBook) await loadScript("lib/esbook.js");
+    const fonts = {};
+    await Promise.all(["T", "TB", "L", "LB", "A"].map(async k => { const r = await fetch(`fonts/es-${k}.ttf`); if (!r.ok) throw 0; fonts[k] = new Uint8Array(await r.arrayBuffer()); }));
+    return fonts;
+  })().catch(e => { esKit = null; throw e; });
+}
+async function addFromEsfiya(book, prog){
+  if (isReader()) { prog.textContent = onlyOwner(); return false; }
+  if (!navigator.onLine) { prog.textContent = "You're offline. Connect to the internet and try again."; return false; }
+  const url = ES_BASE + book.f + ".gz";
+  let story;
+  try {
+    const r = await fetch(url); if (!r.ok) throw 0;
+    const u = new Uint8Array(await r.arrayBuffer());
+    const text = u[0] === 0x1f && u[1] === 0x8b ? await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text() : new TextDecoder().decode(u);
+    story = JSON.parse(text);
+  } catch { prog.textContent = "Couldn't download that story. Check your internet and try again."; return false; }
+  let blob;
+  prog.textContent = "Making the PDF…"; prog.dispatchEvent(new Event("progress"));
+  try { const fonts = await esLoad(); blob = new Blob([await EsBook.make(story, fonts)], { type: "application/pdf" }); }
+  catch (e) { console.error(e); prog.textContent = "Couldn't make the PDF for that story."; return false; }
+  return addPdf(blob, (book.t || "Story") + ".pdf", prog, url, book.t, ES_CAT);
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-es]"); if (!b || b.disabled) return;
+  const book = ES?.find(x => x.f === b.dataset.es); if (!book) return;
+  b.disabled = true; b.textContent = "Downloading…";
+  const note = document.createElement("div");
+  note.addEventListener("progress", () => { b.textContent = "Making PDF…"; });
+  const ok = await addFromEsfiya(book, note);
+  toast(ok ? `“${book.t}” is on your shelf` : note.textContent || "Couldn't add that story");
+  renderES();
 });
 try { localStorage.removeItem("ss-kids"); } catch {} // the children's storybooks list was removed in 1.51
 document.addEventListener("click", async e => {
@@ -858,6 +921,10 @@ async function addFromWeb(url, prog, title, category){
   } catch { prog.textContent = "Couldn't download that link. Check your internet and try again."; return false; }
   if (!name) { try { name = decodeURIComponent(new URL(url).pathname.split("/").pop() || ""); } catch {} }
   if (!/\.pdf$/i.test(name)) name = (name || "Story") + ".pdf";
+  return addPdf(blob, name, prog, url, title, category);
+}
+// Puts a downloaded or made PDF on the shelf like a chosen file, remembering where it came from.
+async function addPdf(blob, name, prog, url, title, category){
   if (title) name = title + ".pdf";
   const before = new Set((await all("stories")).map(s => s.id));
   const ok = await addFiles([new File([blob], name, { type: "application/pdf" })], prog);

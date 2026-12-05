@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://kxwuhibzlhdfaytufksu.supabase.co; font-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' https://kxwuhibzlhdfaytufksu.supabase.co; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://kxwuhibzlhdfaytufksu.supabase.co; font-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' https://kxwuhibzlhdfaytufksu.supabase.co https://huxsiraj-gif.github.io; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#f4ede1" media="(prefers-color-scheme: light)">
@@ -118,7 +118,7 @@ nav.tabs button{flex:1;max-width:160px;border:0;background:transparent;padding:8
 nav.tabs button svg{width:22px;height:22px;padding:4px 16px;box-sizing:content-box;border-radius:999px;transition:background .2s}
 nav.tabs button.on{color:var(--accent);font-weight:600}
 nav.tabs button.on svg{background:var(--chip)}
-#vkBox+#ds-books{margin-top:18px}
+#vkBox+#esBox,#esBox+#ds-books{margin-top:18px}
 #vkBox .group-h{display:flex;align-items:center;gap:8px}
 #vkBox .search{margin-top:4px}
 .item.vk .body b{white-space:normal;direction:rtl;text-align:right;font-family:var(--dv),system-ui,sans-serif;font-size:16px;line-height:1.6}
@@ -481,6 +481,13 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
       <p class="ds-small" id="vkNote"></p>
       <div class="list" id="vkList"></div>
       <button class="btn ghost hidden" id="vkMore" style="width:100%;margin-top:10px">Show more</button>
+    </div>
+    <div id="esBox">
+      <div class="group-h"><h3 class="serif">Esfiya.com</h3></div>
+      <div class="kids-lv" id="esCats"></div>
+      <p class="ds-small" id="esNote"></p>
+      <div class="list" id="esList"></div>
+      <button class="btn ghost hidden" id="esMore" style="width:100%;margin-top:10px">Show more</button>
     </div>
     <div id="ds-books">
       <div class="list" id="booksList"></div>
