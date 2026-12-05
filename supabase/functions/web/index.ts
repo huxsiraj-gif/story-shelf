@@ -31,9 +31,12 @@ async function mihaaru(): Promise<Item[]> {
 
 async function news() {
   const got = await Promise.allSettled([psm(), mihaaru()]);
-  const items = got.flatMap(g => g.status === "fulfilled" ? g.value : [])
+  // Each source newest first (at most 20), then taken in turn so one busy site doesn't fill the list.
+  const lists = got.map(g => (g.status === "fulfilled" ? g.value : [])
     .filter(i => i.title && /^https:\/\//.test(i.url))
-    .sort((a, b) => Date.parse(b.time) - Date.parse(a.time)).slice(0, 80);
+    .sort((a, b) => Date.parse(b.time) - Date.parse(a.time)).slice(0, 20));
+  const items: Item[] = [];
+  for (let k = 0; k < 20; k++) for (const l of lists) if (l[k]) items.push(l[k]);
   return json({ items, failed: got.filter(g => g.status === "rejected").length }, 200, { "Cache-Control": "public, max-age=600" });
 }
 
