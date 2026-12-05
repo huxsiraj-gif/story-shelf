@@ -781,6 +781,7 @@ const onlyOwner = () => `Only ${SB?.reader?.ownerEmail || "the library owner"} c
 try { localStorage.removeItem("ss-news"); } catch {} // the news list was removed in 1.54
 
 async function renderBooks(){
+  renderVK();
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean)), r = isReader();
   const cats = [...new Set(FREE_BOOKS.map(b => b.cat))];
   $("#booksList").innerHTML = cats.map(c => {
@@ -792,6 +793,35 @@ async function renderBooks(){
       ${have.has(b.pdf) ? `<span class="btn ghost" aria-disabled="true">On shelf</span>` : r ? "" : `<button class="btn" data-book="${i}">Add</button>`}</div>`).join("") + `</div>`;
   }).join("") + (r ? `<p class="ds-small">${esc(onlyOwner())}</p>` : "");
 }
+// Vaahaka.com: its short stories and serials, made into PDFs (with permission) and kept on this app's website.
+// The list is in dict/vaahaka.json (f: file, t: title, a: writers, s: 1 for a serial, n: parts, y: year, z: bytes).
+const VK_BASE = "https://huxsiraj-gif.github.io/story-shelf/books/vaahaka/", VK_CAT = "Vaahaka.com";
+let VK = null, vkShow = 20, vkKind = "";
+async function renderVK(){
+  if (!VK) try { const r = await fetch("dict/vaahaka.json"); if (!r.ok) throw 0; VK = await r.json(); }
+    catch { $("#vkNote").textContent = "Couldn't load the Vaahaka.com list. Check your internet and try again."; return; }
+  const q = fold($("#vkQ").value), r = isReader();
+  const have = new Set((await all("stories")).map(s => s.src).filter(Boolean));
+  const list = VK.filter(b => (vkKind === "" || String(b.s) === vkKind) && (!q || fold(b.t).includes(q) || fold(b.a).includes(q)));
+  $("#vkCount").textContent = VK.length;
+  $("#vkNote").textContent = `${list.length} ${list.length === 1 ? "story" : "stories"}${r ? " · " + onlyOwner() : ""}`;
+  $("#vkList").innerHTML = list.slice(0, vkShow).map(b => `<div class="item book vk"><div class="body"><b>${esc(b.t)}</b>
+      <span>${esc(b.a)} · ${b.s ? `Serial, ${b.n} parts` : "Short story"}${b.y ? " · " + esc(b.y) : ""} · ${fmtSize(b.z)}</span></div>
+      ${have.has(VK_BASE + b.f) ? `<span class="btn ghost" aria-disabled="true">On shelf</span>` : r ? "" : `<button class="btn" data-vk="${esc(b.f)}">Add</button>`}</div>`).join("");
+  $("#vkMore").classList.toggle("hidden", list.length <= vkShow);
+}
+$("#vkQ").oninput = () => { vkShow = 20; renderVK(); };
+$("#vkKind").onclick = e => { const b = e.target.closest("button"); if (!b) return; vkKind = b.dataset.v; $("#vkKind").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); vkShow = 20; renderVK(); };
+$("#vkMore").onclick = () => { vkShow += 20; renderVK(); };
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-vk]"); if (!b || b.disabled) return;
+  const book = VK?.find(x => x.f === b.dataset.vk); if (!book) return;
+  b.disabled = true; b.textContent = "Adding…";
+  const note = document.createElement("div");
+  const ok = await addFromWeb(VK_BASE + book.f, note, book.t, VK_CAT);
+  toast(ok ? `“${book.t}” is on your shelf` : note.textContent || "Couldn't add that story");
+  renderVK();
+});
 try { localStorage.removeItem("ss-kids"); } catch {} // the children's storybooks list was removed in 1.51
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-book]"); if (!b || b.disabled) return;
@@ -2209,7 +2239,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.57";
+const APP_VER = "1.58";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
