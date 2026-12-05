@@ -118,6 +118,19 @@ nav.tabs button{flex:1;max-width:160px;border:0;background:transparent;padding:8
 nav.tabs button svg{width:22px;height:22px;padding:4px 16px;box-sizing:content-box;border-radius:999px;transition:background .2s}
 nav.tabs button.on{color:var(--accent);font-weight:600}
 nav.tabs button.on svg{background:var(--chip)}
+#dsSeg{margin:4px 0 14px}
+.ds-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;color:var(--mute);font-size:14px}
+.ds-head .btn{min-height:36px;padding:6px 14px}
+.ds-small{font-size:13px;color:var(--mute);margin:14px 2px}
+.news{display:block;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.news:hover{border-color:var(--accent)}
+.news b{display:block;direction:rtl;text-align:right;font-family:"Noto Sans Thaana",system-ui,sans-serif;font-weight:600;font-size:17px;line-height:1.7}
+.news span{display:block;font-size:12px;color:var(--mute);margin-top:4px}
+.book .body span{white-space:normal}
+.book .btn{min-height:38px;padding:6px 14px;flex:none}
+.ds-link{display:flex;flex-direction:column;gap:8px}
+.ds-link label{font-weight:600}
+.ds-link input{font:inherit;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);direction:ltr}
 .section-title{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:22px 0 10px;font-family:system-ui,sans-serif;font-weight:600}
 .empty{text-align:center;color:var(--mute);padding:48px 16px}
 .empty svg{width:64px;height:64px;opacity:.5}
@@ -448,6 +461,30 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
     <p class="dedication">Dedicated to my loving wife, <b>Saudhiyya Ali ♥</b></p>
   </section>
 
+  <!-- Discover: news headlines, free books, add a story from a web link -->
+  <section id="v-discover" class="hidden">
+    <h2 class="page-title">Discover</h2>
+    <div class="seg" id="dsSeg"><button data-v="news" class="on">News</button><button data-v="books">Free books</button><button data-v="link">Add from link</button></div>
+    <div id="ds-news" class="ds-pane">
+      <div class="ds-head"><span id="newsNote">Latest Dhivehi news</span><button class="btn ghost" id="newsRefresh">Refresh</button></div>
+      <div class="list" id="newsList"></div>
+      <p class="ds-small">Headlines from PSM News and Mihaaru. Tap one to read it on the news website.</p>
+    </div>
+    <div id="ds-books" class="ds-pane hidden">
+      <div class="list" id="booksList"></div>
+      <p class="ds-small">Free Dhivehi books shared online by their authors or publishers (archive.org). Know a free book that should be here? Add it with “Add from link”.</p>
+    </div>
+    <div id="ds-link" class="ds-pane hidden">
+      <form id="linkForm" class="ds-link">
+        <label for="linkIn">Link to a PDF story or book</label>
+        <input type="url" id="linkIn" placeholder="https://…" inputmode="url" autocomplete="off" required>
+        <button class="btn" type="submit" id="linkAdd">Add to shelf</button>
+      </form>
+      <div class="progress" id="linkProgress"></div>
+      <p class="ds-small">Paste a link to a PDF, or to a web page that has a PDF on it. The story is saved to your shelf so you can read it offline, with word lookup and bookmarks. Only add stories you are allowed to share with your readers.</p>
+    </div>
+  </section>
+
   <!-- Bookmarks -->
   <section id="v-bookmarks" class="hidden">
     <div class="section-title">Bookmarks</div>
@@ -565,6 +602,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 
 <nav class="tabs">
   <button data-go="library" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/></svg>Library</button>
+  <button data-go="discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Discover</button>
   <button data-go="bookmarks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>Bookmarks</button>
   <button id="navDict" aria-label="Look up a word in Radheef"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H13M4 19.5V5.5A2.5 2.5 0 0 1 6.5 3H20v7"/><circle cx="17" cy="16" r="3.2"/><path d="M19.4 18.4L22 21"/></svg>Radheef</button>
   <button data-go="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Log</button>

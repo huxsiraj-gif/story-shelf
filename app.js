@@ -337,7 +337,7 @@ $("#themeBtn").onclick = () => { const dark = document.documentElement.dataset.t
 
 /* ================= Navigation ================= */
 let view = "library";
-const RENDER = { library: () => renderLibrary(), bookmarks: () => renderBookmarks(), history: () => renderHistory(), settings: () => renderSettings() };
+const RENDER = { library: () => renderLibrary(), discover: () => renderDiscover(), bookmarks: () => renderBookmarks(), history: () => renderHistory(), settings: () => renderSettings() };
 function go(v){
   view = v;
   for (const s of Object.keys(RENDER)) $("#v-" + s).classList.toggle("hidden", s !== v);
@@ -618,10 +618,10 @@ const drop = $("#drop");
 ["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
 drop.addEventListener("drop", e => addFiles([...e.dataTransfer.files]));
 
-async function addFiles(files){
+async function addFiles(files, prog = $("#upProgress")){
   const pdfs = files.filter(f => f.type === "application/pdf" || /\.pdf$/i.test(f.name));
-  if (!pdfs.length) { toast("Please choose PDF files"); return; }
-  const prog = $("#upProgress"); let ok = 0;
+  if (!pdfs.length) { toast("Please choose PDF files"); return 0; }
+  let ok = 0;
   for (const [i, f] of pdfs.entries()) {
     prog.textContent = `Adding ${i + 1} of ${pdfs.length}: ${f.name}…`;
     try {
@@ -639,7 +639,101 @@ async function addFiles(files){
     } catch (err) { console.error(err); toast(`Could not read ${f.name}`); }
   }
   prog.textContent = ok ? `Added ${ok} ${ok === 1 ? "story" : "stories"} to your shelf.` : "";
-  renderSettings();
+  if (view === "settings") renderSettings();
+  return ok;
+}
+
+/* ================= Discover ================= */
+// Other sites don't let a web page read them directly, so the "web" helper on our Supabase project fetches
+// news headlines and web PDFs (supabase/functions/web). The page itself may only talk to Supabase (see the CSP in index.html).
+const WEB = SB_URL + "/functions/v1/web";
+// Free Dhivehi books their authors or publishers shared online under a free licence. Add more here.
+const FREE_BOOKS = [
+  { title: "އެވޭލާ މޫސުން", sub: "Eveylaa Moosun (Ancient Weather) · Maj. (Ret.) Ahmed Naeem", lic: "CC BY-NC-ND 4.0", size: 2559312,
+    page: "https://archive.org/details/eveylaa-moosun-maj-ret-ahmed-naeem",
+    pdf: "https://archive.org/download/eveylaa-moosun-maj-ret-ahmed-naeem/Eveylaa%20Moosun%20-%20Maj%20Ret%20Ahmed%20Naeem.pdf" },
+  { title: "ހަލާކުކުރެއްވި އުންމަތްތަކުގެ ވާހަކަ", sub: "Halaaku kurehvi ummaih thakuge vaahaka", lic: "Public domain (CC0)", size: 4695726,
+    page: "https://archive.org/details/halaaku-kurehvi-ummaih-thakuge-vaahaka",
+    pdf: "https://archive.org/download/halaaku-kurehvi-ummaih-thakuge-vaahaka/Halaaku%20kurehvi%20ummaih%20thakuge%20vaahaka_text.pdf" },
+];
+let dsPane = "news";
+function renderDiscover(){
+  $("#dsSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === dsPane));
+  for (const p of ["news", "books", "link"]) $("#ds-" + p).classList.toggle("hidden", p !== dsPane);
+  if (dsPane === "news") loadNews();
+  if (dsPane === "books") renderBooks();
+  if (dsPane === "link") { const r = isReader(); $("#linkForm").classList.toggle("hidden", r); $("#linkProgress").textContent = r ? onlyOwner() : ""; }
+}
+$("#dsSeg").onclick = e => { const b = e.target.closest("button"); if (b) { dsPane = b.dataset.v; renderDiscover(); } };
+const onlyOwner = () => `Only ${SB?.reader?.ownerEmail || "the library owner"} can add stories to this library.`;
+
+let newsAt = 0;
+function newsHTML(items){
+  return items.map(i => `<a class="news" href="${esc(i.url)}" target="_blank" rel="noopener"><b>${esc(i.title)}</b><span>${esc(i.source)} · ${esc(ago(Date.parse(i.time)))}</span></a>`).join("");
+}
+async function loadNews(force = false){
+  const list = $("#newsList"), note = $("#newsNote");
+  let saved = null; try { saved = JSON.parse(localStorage.getItem("ss-news") || "null"); } catch {}
+  if (saved && !list.children.length) list.innerHTML = newsHTML(saved.items);
+  if (!force && Date.now() - newsAt < 5 * 60e3) return;
+  note.textContent = "Getting the latest news…";
+  try {
+    const r = await fetch(WEB + "?news=1", { cache: force ? "reload" : "default" });
+    if (!r.ok) throw new Error(r.status);
+    const { items } = await r.json();
+    if (!items?.length) throw new Error("empty");
+    list.innerHTML = newsHTML(items); newsAt = Date.now();
+    try { localStorage.setItem("ss-news", JSON.stringify({ at: newsAt, items })); } catch {}
+    note.textContent = "Latest Dhivehi news";
+  } catch {
+    note.textContent = saved ? `Offline · news from ${ago(saved.at).toLowerCase()}` : "Couldn't get the news. Check your internet and tap Refresh.";
+  }
+}
+$("#newsRefresh").onclick = () => loadNews(true);
+
+async function renderBooks(){
+  const have = new Set((await all("stories")).map(s => s.src).filter(Boolean)), r = isReader();
+  $("#booksList").innerHTML = FREE_BOOKS.map((b, i) => `<div class="item book"><div class="body">
+      <b dir="rtl" style="text-align:right">${esc(b.title)}</b><span>${esc(b.sub)}<br>${esc(b.lic)} · ${fmtSize(b.size)} · <a href="${esc(b.page)}" target="_blank" rel="noopener">About</a></span></div>
+      ${have.has(b.pdf) ? `<span class="btn ghost" aria-disabled="true">On shelf</span>` : r ? "" : `<button class="btn" data-book="${i}">Add</button>`}</div>`).join("")
+    + (r ? `<p class="ds-small">${esc(onlyOwner())}</p>` : "");
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-book]"); if (!b || b.disabled) return;
+  const book = FREE_BOOKS[+b.dataset.book];
+  b.disabled = true; b.textContent = "Adding…";
+  const ok = await addFromWeb(book.pdf, null, book.title);
+  if (ok) toast(`“${book.title}” is on your shelf`);
+  renderBooks();
+});
+$("#linkForm").onsubmit = async e => {
+  e.preventDefault();
+  const url = $("#linkIn").value.trim(), btn = $("#linkAdd");
+  if (!/^https?:\/\//i.test(url)) { $("#linkProgress").textContent = "Paste a link that starts with https://"; return; }
+  btn.disabled = true;
+  if (await addFromWeb(url, $("#linkProgress"))) { $("#linkIn").value = ""; toast("Story added to your shelf"); }
+  btn.disabled = false;
+};
+// Downloads a PDF from the web and puts it on the shelf like a chosen file.
+async function addFromWeb(url, prog, title){
+  prog = prog || $("#linkProgress");
+  if (isReader()) { prog.textContent = onlyOwner(); return false; }
+  if (!navigator.onLine) { prog.textContent = "You're offline. Connect to the internet and try again."; return false; }
+  prog.textContent = "Downloading…";
+  let blob, name = "";
+  try {
+    const r = await fetch(WEB + "?pdf=" + encodeURIComponent(url));
+    if (!r.ok) { let m = ""; try { m = (await r.json()).error; } catch {} prog.textContent = m || "Couldn't download that link."; return false; }
+    blob = await r.blob();
+    try { name = decodeURIComponent(r.headers.get("X-File-Name") || ""); } catch {}
+  } catch { prog.textContent = "Couldn't download that link. Check your internet and try again."; return false; }
+  if (!name) { try { name = decodeURIComponent(new URL(url).pathname.split("/").pop() || ""); } catch {} }
+  if (!/\.pdf$/i.test(name)) name = (name || "Story") + ".pdf";
+  if (title) name = title + ".pdf";
+  const before = new Set((await all("stories")).map(s => s.id));
+  const ok = await addFiles([new File([blob], name, { type: "application/pdf" })], prog);
+  if (ok) for (const s of await all("stories")) if (!before.has(s.id)) { await patch("stories", s.id, { src: url }); }
+  return ok > 0;
 }
 /* Page direction: Dhivehi books turn right to left, English ones left to right.
    Thaana text means Dhivehi; clear English text means English. Anything else (scanned pages,
