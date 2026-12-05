@@ -792,7 +792,7 @@ async function openStory(id, page){
     }
     if (R.story?.id !== id) return; // closed while downloading
   }
-  pageText.clear();
+  pageText.clear(); pageMode.clear();
   R.task = pdfjs.getDocument({ data: await f.blob.arrayBuffer() }); R.doc = await R.task.promise;
   if (!s.dir) { s.dir = await detectDir(R.doc); await patch("stories", id, { dir: s.dir }); enqueue("story:" + id); } // stories added before directions existed
   setDir(s.dir);
@@ -1199,8 +1199,66 @@ function itemClusters(it, v, legacy){
     return { c, x, l: x - half, r: x + half };
   });
 }
+// Thaana as Word (and most programs) writes it: the letters of a line are drawn left to right, each vowel sign
+// just before its letter. The PDF reader turns every piece of text around into reading order, which can leave
+// a word's last vowel sign on the next word, or even on the next line. So each piece is turned back into drawing
+// order, the whole page is read as one stream, and every vowel sign goes onto the letter drawn after it.
+// A few programs put the vowel sign after its letter instead; Radheef decides which way the page reads better.
+function pageStream(items, v){
+  const out = [], spans = [];
+  for (const it of items) {
+    if (!it.str) continue;
+    const t = pdfjs.Util.transform(v.transform, it.transform), fh = Math.hypot(t[2], t[3]) || 10;
+    const rtl = it.dir === "rtl" && THAANA.test(it.str);
+    // A moved vowel sign at the start of a piece comes with a space that isn't a real word gap.
+    const chars = [...(rtl ? it.str.replace(/^([\u07A6-\u07B0])\s+(?=[\u0780-\u07A5\u07B1])/, "$1") : it.str)]; if (rtl) chars.reverse();
+    const wt = c => isFili(c) ? 0 : /\s/.test(c) ? 0.5 : 1, tot = chars.reduce((a, c) => a + wt(c), 0) || 1;
+    const w = (it.width || 0) * v.scale > 1 ? it.width * v.scale : 0; // a piece with no width sits at its spot
+    if (w > 0 && /[\u0780-\u07A5\u07B1]/.test(it.str)) spans.push({ l: t[4], r: t[4] + w, base: t[5], fh });
+    let acc = 0;
+    for (const c of chars) { const k = wt(c); out.push({ c, x: t[4] + (acc + k / 2) / tot * w, hw: k / tot * w / 2, base: t[5], fh }); acc += k; }
+  }
+  // Pieces of a line with a visible gap between them are separate words, even with no space stored.
+  const lines = [];
+  for (const sp of spans.sort((a, b) => a.base - b.base)) {
+    const ln = lines.find(L => Math.abs(L.base - sp.base) < sp.fh * 0.5);
+    ln ? ln.list.push(sp) : lines.push({ base: sp.base, list: [sp] });
+  }
+  for (const L of lines) {
+    L.list.sort((a, b) => a.l - b.l);
+    for (let i = 1; i < L.list.length; i++) {
+      const a = L.list[i - 1], b = L.list[i];
+      if (b.l - Math.max(a.r, ...L.list.slice(0, i).map(o => o.r)) > a.fh * 0.55) out.push({ c: " ", x: (a.r + b.l) / 2, hw: 0, base: L.base, fh: a.fh });
+    }
+  }
+  return out;
+}
+function streamClusters(st, markFirst){
+  const res = []; let pend = "", last = null;
+  st.forEach((g, q) => {
+    if (isFili(g.c)) { if (markFirst) pend += g.c; else if (last) last.c += g.c; return; }
+    if (THAANA.test(g.c)) { last = { c: g.c + (markFirst ? pend : ""), x: g.x, l: g.x - g.hw, r: g.x + g.hw, base: g.base, fh: g.fh, ii: 0, q }; pend = ""; res.push(last); return; }
+    if (/[\u0000-\u001f]/.test(g.c)) return;
+    res.push({ c: null, x: g.x, base: g.base, fh: g.fh, ii: 0, q }); // a space, full stop or number ends a word
+  });
+  return res;
+}
+const pageMode = new Map();
+function pageClusters(n, items, v){
+  const st = pageStream(items, v);
+  if (!pageMode.has(n)) {
+    // Words in drawing order, read back right to left; the way more of them are real words wins.
+    const score = markFirst => {
+      const words = []; let cur = [];
+      for (const o of streamClusters(st, markFirst)) { if (o.c) cur.push(o.c); else { if (cur.length > 1) words.push(cur.reverse().join("")); cur = []; } }
+      return RDB ? words.slice(0, 150).filter(w => RDB.exact.has(fold(w))).length : 0;
+    };
+    pageMode.set(n, score(false) > score(true) ? false : true);
+  }
+  return streamClusters(st, pageMode.get(n));
+}
 // Columns of ink across one line of the drawn page, grouped into words.
-function inkWords(cv, rect, top, bottom, fh, spaces){
+function inkWords(cv, rect, top, bottom, fh, spaces, want = 0, bounds = null){
   try {
     const k = cv.width / rect.width, y0 = Math.max(0, Math.floor(top * k)), y1 = Math.min(cv.height, Math.ceil(bottom * k)), W = cv.width, H = y1 - y0;
     if (H < 2) return null;
@@ -1217,7 +1275,20 @@ function inkWords(cv, rect, top, bottom, fh, spaces){
     // A word gap is clearly wider than the gaps between letters; a space in the text also marks one.
     const gaps = runs.slice(1).map((r, i) => ({ l: runs[i][1] / k, r: r[0] / k, w: (r[0] - runs[i][1]) / k }));
     const brk = gaps.map(g => g.w >= fh * 0.6);
-    if (spaces.length) {
+    if (want >= 1 && gaps.length >= want - 1) {
+      // The text says how many words the line has and roughly where each one ends:
+      // the line breaks at the real gap nearest each word end (wider gaps preferred), or else at the widest gaps.
+      brk.fill(false);
+      if (bounds?.length === want - 1) {
+        const pairs = [];
+        bounds.forEach((x, bi) => gaps.forEach((g, gi) => { if (g.w < fh * 0.06) return; const dd = x < g.l ? g.l - x : x > g.r ? x - g.r : 0; if (dd < fh * 1.5) pairs.push({ bi, gi, cost: dd - Math.min(g.w, fh * 0.4) * 0.5 }); }));
+        pairs.sort((p, q) => p.cost - q.cost);
+        const usedB = new Set(), usedG = new Set();
+        for (const o of pairs) if (!usedB.has(o.bi) && !usedG.has(o.gi)) { usedB.add(o.bi); usedG.add(o.gi); brk[o.gi] = true; }
+        let left = want - 1 - usedB.size;
+        if (left > 0) gaps.map((g, i) => [g.w, i]).filter(([, i]) => !brk[i]).sort((p, q) => q[0] - p[0]).slice(0, left).forEach(([, i]) => { brk[i] = true; });
+      } else gaps.map((g, i) => [g.w, i]).sort((p, q) => q[0] - p[0]).slice(0, want - 1).forEach(([, i]) => { brk[i] = true; });
+    } else if (spaces.length) {
       // Each space in the text takes its own real gap in the ink nearby: word gaps are the wider ones.
       const pairs = [];
       spaces.forEach((x, si) => gaps.forEach((g, gi) => { if (g.w < fh * 0.08) return; const dd = x < g.l ? g.l - x : x > g.r ? x - g.r : 0; if (dd <= fh * 1.2) pairs.push({ si, gi, dd, w: g.w }); }));
@@ -1245,7 +1316,7 @@ async function wordAt(x, y){
   const cv = d?.querySelector("canvas"); if (!cv) return null;
   const n = +d.dataset.n, rect = lr(cv), q = lp(x, y), px = q.x - rect.left, py = q.y - rect.top;
   const page = await R.doc.getPage(n), v1 = page.getViewport({ scale: 1 }), v = page.getViewport({ scale: rect.width / v1.width });
-  const items = (await textOf(n)).items.filter(it => it.str && it.str.trim());
+  const allItems = (await textOf(n)).items, items = allItems.filter(it => it.str && it.str.trim());
   if (!items.length) return { n, d, none: true, hasText: false };
   // The line under the finger: Thaana first, then old-font text in a Dhivehi story.
   const thaana = items.some(it => THAANA.test(it.str)), latin = items.some(it => /[A-Za-z]/.test(it.str));
@@ -1263,7 +1334,16 @@ async function wordAt(x, y){
   if (!thaana && !legacy) return { n, d, english: true };
   const { base, fh } = best;
   const line = items.filter(it => { const t = pdfjs.Util.transform(v.transform, it.transform); return Math.abs(t[5] - base) < fh * 0.5; });
-  const all = line.flatMap((it, ii) => itemClusters(it, v, legacy).map((o, q) => Object.assign(o, { ii, q }))), cl = all.filter(o => !o.fili);
+  let all, cl;
+  // Pages drawn one letter per piece (Chrome-made PDFs) keep each vowel sign next to its letter.
+  const th = items.filter(it => /[\u0780-\u07B1]/.test(it.str)), perGlyph = th.length > 8 && th.filter(it => [...it.str.trim()].length <= 2).length > th.length * 0.7;
+  if (thaana && !perGlyph) {
+    // Unicode Thaana: rebuilt from the page's drawing order (see pageClusters).
+    cl = pageClusters(n, allItems, v).filter(o => Math.abs(o.base - base) < fh * 0.5);
+    all = [];
+  } else {
+    all = line.flatMap((it, ii) => itemClusters(it, v, legacy).map((o, q) => Object.assign(o, { ii, q }))); cl = all.filter(o => !o.fili);
+  }
   for (const f of all.filter(o => o.fili)) {
     // A letter carries one vowel sign, which the PDF places near the letter's left edge.
     const cost = o => (/[\u07A6-\u07B0]/.test(o.c) ? 100 : 0) + (f.x >= o.l - 1 && f.x <= o.r + 1 ? 0 : 20) + Math.abs(f.x - (o.l + (o.r - o.l) * 0.25));
@@ -1272,7 +1352,11 @@ async function wordAt(x, y){
   }
   const letters = cl.filter(o => o.c), spaces = cl.filter(o => !o.c).map(o => o.x);
   if (!letters.length) return { n, d, none: true, hasText: true };
-  let boxes = inkWords(cv, rect, base - fh * 1.05, base + fh * 0.5, fh, spaces);
+  const tokens = []; { let cur = null; for (const o of [...cl].sort((p, q) => q.x - p.x)) { if (!o.c) { cur = null; continue; } if (!cur) tokens.push(cur = []); cur.push(o); } }
+  // Where each word ends, from the text: halfway between one word's left edge and the next word's right edge.
+  const edge = (t, side) => side === "l" ? Math.min(...t.map(o => o.l ?? o.x)) : Math.max(...t.map(o => o.r ?? o.x));
+  const bounds = tokens.slice(1).map((t, i) => (edge(tokens[i], "l") + edge(t, "r")) / 2);
+  let boxes = inkWords(cv, rect, base - fh * 1.05, base + fh * 0.5, fh, spaces, thaana ? tokens.length : 0, thaana ? bounds : null);
   const inked = !!boxes?.length;
   if (!inked) {
     // No ink to go by: split the letters at the spaces.
@@ -1281,9 +1365,8 @@ async function wordAt(x, y){
   }
   // Best case: the text has as many words as the printed line, so they pair up in reading order.
   // (Where a PDF keeps a whole line as one piece, a letter's spot is only an estimate and can drift into the next word.)
-  const tokens = []; { let cur = null; for (const o of [...cl].sort((p, q) => q.x - p.x)) { if (!o.c) { cur = null; continue; } if (!cur) tokens.push(cur = []); cur.push(o); } }
   let paired = null;
-  if (inked && tokens.length > 1) {
+  if (inked && tokens.length) {
     let bs = [...boxes].sort((p, q) => q.r - p.r);
     if (bs.length !== tokens.length) bs = bs.filter(b => b.r - b.l >= fh * 0.4); // a lone comma or dash
     if (bs.length === tokens.length) paired = bs.map((box, i) => ({ box, word: tokens[i].map(o => o.c).join("") }));
@@ -1381,6 +1464,7 @@ $("#wpFix").addEventListener("submit", e => {
 function closeWordPop(){ endFix(); $("#wordPop").classList.add("hidden"); document.querySelectorAll(".word-hl").forEach(e => e.remove()); wpHit = null; }
 async function lookUpAt(x, y){
   if (!R.doc) return;
+  await loadRadheef().catch(() => {}); // also helps read the page's letters the right way round
   const hit = await wordAt(x, y).catch(e => { console.warn(e); return null; });
   if (!hit) return;
   if (hit.none) { toast(hit.hasText ? "No word there. Press and hold right on a word." : "This page is a picture with no text, so words can't be looked up here. Use Radheef to type the word."); return; }
@@ -1761,7 +1845,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.42";
+const APP_VER = "1.43";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
