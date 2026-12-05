@@ -800,17 +800,15 @@ let VK = null, vkShow = 20, vkKind = "";
 async function renderVK(){
   if (!VK) try { const r = await fetch("dict/vaahaka.json"); if (!r.ok) throw 0; VK = await r.json(); }
     catch { $("#vkNote").textContent = "Couldn't load the Vaahaka.com list. Check your internet and try again."; return; }
-  const q = fold($("#vkQ").value), r = isReader();
+  const r = isReader();
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean));
-  const list = VK.filter(b => (vkKind === "" || String(b.s) === vkKind) && (!q || fold(b.t).includes(q) || fold(b.a).includes(q)));
-  $("#vkCount").textContent = VK.length;
+  const list = VK.filter(b => (vkKind === "" || String(b.s) === vkKind));
   $("#vkNote").textContent = `${list.length} ${list.length === 1 ? "story" : "stories"}${r ? " · " + onlyOwner() : ""}`;
   $("#vkList").innerHTML = list.slice(0, vkShow).map(b => `<div class="item book vk"><div class="body"><b>${esc(b.t)}</b>
       <span>${esc(b.a)} · ${b.s ? `Serial, ${b.n} parts` : "Short story"}${b.y ? " · " + esc(b.y) : ""} · ${fmtSize(b.z)}</span></div>
       ${have.has(VK_BASE + b.f) ? `<span class="btn ghost" aria-disabled="true">On shelf</span>` : r ? "" : `<button class="btn" data-vk="${esc(b.f)}">Add</button>`}</div>`).join("");
   $("#vkMore").classList.toggle("hidden", list.length <= vkShow);
 }
-$("#vkQ").oninput = () => { vkShow = 20; renderVK(); };
 $("#vkKind").onclick = e => { const b = e.target.closest("button"); if (!b) return; vkKind = b.dataset.v; $("#vkKind").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); vkShow = 20; renderVK(); };
 $("#vkMore").onclick = () => { vkShow += 20; renderVK(); };
 document.addEventListener("click", async e => {
@@ -2239,7 +2237,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.59";
+const APP_VER = "1.60";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
