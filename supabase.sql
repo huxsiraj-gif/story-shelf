@@ -65,6 +65,9 @@ create policy "own log" on public.story_log for all to authenticated
 insert into storage.buckets (id, name, public, allowed_mime_types)
 values ('stories', 'stories', false, array['application/pdf', 'image/jpeg'])
 on conflict (id) do nothing;
+-- Recorded readings (one audio file per page, "<story>.a<page>.<ext>") and their list ("<story>.audio.json").
+update storage.buckets set allowed_mime_types = array['application/pdf', 'image/jpeg', 'audio/webm', 'audio/mp4', 'audio/ogg', 'application/json']
+where id = 'stories';
 drop policy if exists "stories files read" on storage.objects;
 create policy "stories files read" on storage.objects for select to authenticated
   using (bucket_id = 'stories' and (storage.foldername(name))[1] = (select auth.uid())::text);

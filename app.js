@@ -6,7 +6,7 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL("./lib/pdf.worker.min.mjs", locati
 const uuid = () => crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
 
 /* ================= Local copy (IndexedDB) ================= */
-const DB_NAME = "story-shelf", DB_VER = 2;
+const DB_NAME = "story-shelf", DB_VER = 3;
 let dbp;
 function db(){
   return dbp ||= new Promise((res, rej) => {
@@ -14,6 +14,7 @@ function db(){
     r.onupgradeneeded = e => {
       const d = r.result, t = r.transaction, old = e.oldVersion;
       if (old < 1) { d.createObjectStore("stories", { keyPath: "id" }); d.createObjectStore("files", { keyPath: "id" }); }
+      if (old < 3) d.createObjectStore("audio", { keyPath: "id" }).createIndex("story", "storyId"); // recorded readings, one per page
       if (old < 2) {
         const q = d.createObjectStore("queue", { keyPath: "key" });
         d.createObjectStore("marks", { keyPath: "id" }).createIndex("story", "storyId");
@@ -194,7 +195,7 @@ let qseq = Date.now();
 async function enqueue(key){
   if (!SB) return; // not logged in: nothing to send (logging in uploads what is missing)
   if (personalOnDevice() && /^(bm|log|clear):/.test(key)) return; // bookmarks and the log stay on this phone
-  if (isReader() && key.startsWith("story:")) return; // only the owner changes the library
+  if (isReader() && /^(story|aud):/.test(key)) return; // only the owner changes the library
   await tx("queue", "readwrite", async o => { const e = await wrap(o.get(key)); o.put(e ? { ...e, ver: e.ver + 1 } : { key, seq: ++qseq, ver: 1 }); });
   soon();
 }
@@ -203,10 +204,11 @@ let soonT; function soon(ms = 1500){ clearTimeout(soonT); soonT = setTimeout(syn
 async function pushOne(key){
   const [kind, id, extra] = key.split(":");
   if (kind === "clear") { await rest.remove(id, `${id === "story_log" ? "started_at" : "created_at"}=lte.${iso(+extra)}`); return; }
+  if (kind === "aud") { await pushAudio(id, extra); return; }
   const local = await get(STORE[kind], id);
   if (!local) {
     await rest.remove(TABLE[kind], "id=eq." + encodeURIComponent(id));
-    if (kind === "story") await removeFiles([filePath(id, "pdf"), filePath(id, "jpg")]);
+    if (kind === "story") await removeFiles([filePath(id, "pdf"), filePath(id, "jpg"), ...await audioFiles(id)]);
     return;
   }
   if (kind === "story") {
@@ -839,7 +841,7 @@ document.addEventListener("click", async e => {
   } else if (rm) {
     const s = await get("stories", rm.dataset.remove);
     if (!await ask("Delete story?", `<p style="margin:0">“${esc(s.title)}” and its bookmarks will be deleted. Its reading log entries stay.</p>`, "Delete")) return;
-    await del("stories", s.id); await del("files", s.id); await delWhere("marks", s.id);
+    await del("stories", s.id); await del("files", s.id); await delWhere("marks", s.id); await delWhere("audio", s.id);
     enqueue("story:" + s.id);
     const u = urls.get(s.id); if (u) URL.revokeObjectURL(u.url); urls.delete(s.id);
     toast("Story deleted"); renderSettings();
@@ -956,7 +958,7 @@ async function openStory(id, page){
   setDir(s.dir);
   R.session = { id: uuid(), storyId: s.id, title: s.title, start: Date.now(), end: Date.now(), fromPage: R.page, toPage: R.page, seen: new Set(), saved: false };
   s.lastOpened = Date.now(); await patch("stories", id, { lastOpened: s.lastOpened });
-  await loadMarks(); await draw(); $("#rLoading").classList.add("hidden");
+  await loadMarks(); audioOpen(); await draw(); $("#rLoading").classList.add("hidden");
   showBars(true);
   const hints = pref("wordHints", 0);
   if (hints < 3) { setPref("wordHints", hints + 1); setTimeout(() => R.story && toast(R.rtl ? "Press and hold a word to see its meaning from Radheef" : R.fitW ? "Scroll down to read. Bookmark and Tools are at the right edge" : "Bookmark and Tools stay in the corner while you read"), 4300); }
@@ -977,6 +979,7 @@ $("#dirBtn").onclick = async () => {
 async function closeReader(fromPop){
   $("#toast").classList.remove("show"); // a reading hint shouldn't linger on the shelf
   if (!R.story) return;
+  audioStop(true);
   await saveSession(); R.session = null;
   R.task?.destroy(); R.task = null; R.doc = null; R.story = null;
   clearTimeout(barsT); setFullscreen(false);
@@ -1662,6 +1665,170 @@ reader.addEventListener("click", e => {
   if (!$("#wordPop").classList.contains("hidden")) { e.stopImmediatePropagation(); e.preventDefault(); closeWordPop(); }
 }, true);
 
+
+/* ----- Read aloud: recorded readings, one per page -----
+   The library owner records a page in the reader (Listen → Record); children tap Listen and the story is read
+   to them, turning the pages by itself. Recordings stay on this device ("audio" store) and, when logged in, go to
+   the account next to the PDF (<owner>/<story>.a<page>.<ext>) with a list of them (<story>.audio.json), so the
+   owner's other phones and the people reading the library get them too. */
+const AU = { on: false, run: 0, el: null, url: "", rec: null, stream: null, chunks: [], t0: 0, tick: 0, page: 0, shown: "" };
+const AUD_TYPES = [["audio/webm;codecs=opus", "webm"], ["audio/mp4", "m4a"], ["audio/webm", "webm"], ["audio/ogg;codecs=opus", "ogg"]];
+const audKey = (sid, n) => `${sid}:${n}`;
+const audList = st => st?.audio || {};
+const canRecord = () => !isReader() && !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+async function audioFiles(sid){
+  // Every recording file of a story in this account (to delete them with the story).
+  try {
+    const r = await ok(await sb(`/storage/v1/object/list/stories`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prefix: SB.uid, search: sid + ".a", limit: 1000 }) }), "Listing files");
+    return (await r.json()).map(f => `${SB.uid}/${f.name}`).filter(p => p.startsWith(`${SB.uid}/${sid}.a`));
+  } catch { return []; }
+}
+async function pushAudio(sid, n){
+  const st = await get("stories", sid); if (!st || st.syncError) return;
+  const a = audList(st)[n], c = a && await get("audio", audKey(sid, n));
+  if (a && c) await upload(filePath(sid, `a${n}.${a.ext}`), c.blob, a.type);
+  else { const old = (await audioFiles(sid)).filter(p => new RegExp(`\\.a${n}\\.[a-z0-9]+$`).test(p)); if (old.length) await removeFiles(old); }
+  const list = JSON.stringify({ v: 1, pages: audList(st) });
+  await upload(filePath(sid, "audio.json"), new Blob([list], { type: "application/json" }), "application/json");
+}
+// The account's list of recordings for this story; recordings that changed are fetched again when played.
+async function refreshAudioList(st){
+  if (!SB || SB.needLogin || !(st.uploaded || st.ownerId) || !navigator.onLine) return;
+  if ((await keys("queue")).some(k => String(k).startsWith(`aud:${st.id}:`))) return; // this phone's own changes aren't sent yet
+  let pages;
+  try { pages = JSON.parse(await (await download(storyPath(st, "audio.json"))).text())?.pages || {}; }
+  catch (e) { if (e instanceof HttpErr && (e.status === 400 || e.status === 404)) pages = {}; else return; }
+  const mine = audList(st);
+  if (JSON.stringify(pages) === JSON.stringify(mine)) return;
+  for (const [n, a] of Object.entries(mine)) if (!pages[n] || pages[n].at !== a.at) await del("audio", audKey(st.id, n));
+  st.audio = pages; await patch("stories", st.id, { audio: pages });
+  if (R.story?.id === st.id) { R.story.audio = pages; audioUI(); }
+}
+async function clipBlob(st, n){
+  const a = audList(st)[n]; if (!a) return null;
+  const c = await get("audio", audKey(st.id, n));
+  if (c && c.at === a.at) return c.blob;
+  if (!SB || SB.needLogin) return null;
+  try { const blob = await download(storyPath(st, `a${n}.${a.ext}`)); await put("audio", { id: audKey(st.id, n), storyId: st.id, page: +n, at: a.at, blob }); return blob; }
+  catch { return null; }
+}
+const shownPages = () => (R.fitW ? [R.page] : pagesOf(R.page).filter(Boolean));
+function audioOpen(){
+  audioStop(true);
+  AU.page = 0; AU.shown = "";
+  $("#audBar").classList.add("hidden");
+  audioUI();
+  if (R.story) refreshAudioList(R.story);
+}
+function audioUI(){
+  const st = R.story; if (!st) return;
+  const has = Object.keys(audList(st)).length > 0, owner = !isReader();
+  $("#rAud").classList.toggle("hidden", !has && !owner);
+  $("#rAud").classList.toggle("on", AU.on);
+  $("#rAud span").textContent = AU.on ? "Stop" : has ? "Listen" : "Record";
+  $("#rAud").setAttribute("aria-label", AU.on ? "Stop reading aloud" : has ? "Listen to this story" : "Record yourself reading this story");
+  $("#abListen").textContent = AU.on ? "Stop" : "Listen";
+  $("#abListen").disabled = !has;
+  $("#abRecRow").classList.toggle("hidden", !owner);
+  const pg = shownPages(); if (!pg.includes(AU.page)) AU.page = pg[0] || R.page;
+  const a = audList(st)[AU.page];
+  $("#abPage").textContent = `Page ${AU.page}${pg.length > 1 ? " ⇄" : ""}`;
+  $("#abPage").disabled = pg.length < 2;
+  $("#abPlay").disabled = !a || !!AU.rec; $("#abDel").disabled = !a || !!AU.rec;
+  const n = Object.keys(audList(st)).length;
+  $("#abNote").textContent = AU.rec ? `Recording page ${AU.page}… ${Math.floor((Date.now() - AU.t0) / 1000)}s`
+    : !owner ? "" : a ? `Page ${AU.page} is recorded${a.dur ? ` (${Math.round(a.dur)}s)` : ""}. ${n} of ${st.pages} pages.`
+    : `${n} of ${st.pages} pages recorded.`;
+}
+// Called on every page change (from updateMarkBtn).
+function audioOnPage(){
+  if (!R.story) return;
+  const key = shownPages().join(",");
+  if (key === AU.shown) { audioUI(); return; }
+  AU.shown = key;
+  if (AU.rec) stopRecording(); // a page turn ends the recording, which is kept for the page it was made on
+  audioUI();
+  if (AU.on) playFromHere();
+}
+function stopPlayback(){ AU.run++; if (AU.el) { AU.el.pause(); AU.el = null; } if (AU.url) { URL.revokeObjectURL(AU.url); AU.url = ""; } }
+function audioStop(quiet){ stopPlayback(); AU.on = false; if (AU.rec) stopRecording(true); if (!quiet) audioUI(); }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function playClip(st, n, run){
+  const blob = await clipBlob(st, n); if (!blob || run !== AU.run) return false;
+  if (AU.url) URL.revokeObjectURL(AU.url);
+  AU.url = URL.createObjectURL(blob); AU.el = new Audio(AU.url);
+  await new Promise(res => { AU.el.onended = AU.el.onerror = res; AU.el.play().catch(res); });
+  return true;
+}
+// Reads the pages on screen, then turns the page and carries on until the end of the story.
+async function playFromHere(){
+  stopPlayback(); const run = AU.run, st = R.story; if (!st || !AU.on) return;
+  let played = false;
+  for (const n of shownPages()) { if (run !== AU.run) return; if (audList(st)[n]) played = (await playClip(st, n, run)) || played; }
+  if (run !== AU.run || !AU.on) return;
+  const last = Math.max(...shownPages());
+  if (last >= st.pages) { AU.on = false; audioUI(); toast("The end"); return; }
+  if (!Object.keys(audList(st)).some(n => +n > last)) { AU.on = false; audioUI(); toast("No more recorded pages"); return; }
+  await sleep(played ? 900 : 4000); // pages without a recording stay a few seconds for the pictures
+  if (run === AU.run && AU.on) turn(1);
+}
+function listen(on){
+  if (!R.story) return;
+  if (on && !Object.keys(audList(R.story)).length) { toast("No pages are recorded yet"); return; }
+  AU.on = on; audioUI();
+  if (on) { reader.classList.add("immersive"); playFromHere(); } else stopPlayback();
+}
+$("#rAud").onclick = () => {
+  if (AU.on) { listen(false); return; }
+  if (isReader()) { listen(true); return; }
+  $("#audBar").classList.toggle("hidden"); audioUI();
+};
+$("#abClose").onclick = () => { if (AU.rec) stopRecording(); $("#audBar").classList.add("hidden"); };
+$("#abListen").onclick = () => { $("#audBar").classList.add("hidden"); listen(!AU.on); };
+$("#abPage").onclick = () => { const pg = shownPages(); if (pg.length > 1 && !AU.rec) { AU.page = pg[(pg.indexOf(AU.page) + 1) % pg.length]; audioUI(); } };
+$("#abPlay").onclick = async () => { if (!R.story) return; AU.on = false; stopPlayback(); await playClip(R.story, AU.page, AU.run); };
+$("#abDel").onclick = async () => {
+  const st = R.story, n = AU.page; if (!st || !audList(st)[n]) return;
+  if (!await ask("Delete recording?", `<p style="margin:0">Your reading of page ${n} will be deleted.</p>`, "Delete")) return;
+  stopPlayback(); await del("audio", audKey(st.id, n));
+  const list = { ...audList(st) }; delete list[n]; st.audio = list; await patch("stories", st.id, { audio: list });
+  enqueue(`aud:${st.id}:${n}`); toast(`Recording of page ${n} deleted`); audioUI();
+};
+$("#abRec").onclick = () => (AU.rec ? stopRecording() : startRecording());
+async function startRecording(){
+  if (!R.story || AU.rec) return;
+  if (!canRecord()) { toast("This browser can't record sound"); return; }
+  stopPlayback(); AU.on = false;
+  try { AU.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch {
+    if (inAndroidApp) ask("Record in the browser", `<p style="margin:0">The Android app can't use the microphone yet. Open <b>${esc(appLink())}</b> in Chrome on this phone, log in with the same account and record there. Your recordings will then play in the app too.</p>`, "OK", true);
+    else toast("Allow the microphone to record your reading");
+    return;
+  }
+  const [type, ext] = AUD_TYPES.find(([t]) => MediaRecorder.isTypeSupported(t)) || ["", "webm"];
+  const rec = new MediaRecorder(AU.stream, type ? { mimeType: type } : {});
+  const sid = R.story.id, n = AU.page; AU.chunks = [];
+  rec.ondataavailable = e => { if (e.data?.size) AU.chunks.push(e.data); };
+  rec.onstop = async () => {
+    const dur = (Date.now() - AU.t0) / 1000, base = (rec.mimeType || type || "audio/webm").split(";")[0];
+    AU.stream?.getTracks().forEach(t => t.stop()); AU.stream = null; AU.rec = null; clearInterval(AU.tick);
+    $("#abRec").classList.remove("going"); $("#abRec b").textContent = "Record";
+    if (rec.discard || dur < 0.8 || !AU.chunks.length) { audioUI(); return; }
+    const blob = new Blob(AU.chunks, { type: base }), at = Date.now();
+    await put("audio", { id: audKey(sid, n), storyId: sid, page: n, at, blob });
+    const st = await get("stories", sid); if (!st) return;
+    st.audio = { ...audList(st), [n]: { at, ext: base === "audio/mp4" ? "m4a" : base === "audio/ogg" ? "ogg" : ext, type: base, dur: Math.round(dur * 10) / 10 } };
+    await patch("stories", sid, { audio: st.audio });
+    if (R.story?.id === sid) R.story.audio = st.audio;
+    enqueue(`aud:${sid}:${n}`);
+    toast(`Page ${n} recorded`); audioUI();
+  };
+  AU.rec = rec; AU.t0 = Date.now(); rec.start(1000);
+  $("#abRec").classList.add("going"); $("#abRec b").textContent = "Stop";
+  AU.tick = setInterval(audioUI, 500); audioUI();
+}
+function stopRecording(discard){ const r = AU.rec; if (!r) return; r.discard = !!discard; try { r.stop(); } catch {} }
+
 /* ----- Bookmarks inside the reader ----- */
 async function loadMarks(){ R.marks = R.story ? await byStory("marks", R.story.id) : []; }
 function markPage(){ const v = pagesOf(R.page).filter(Boolean); return v.find(n => R.marks.some(m => m.page === n)) ?? v[0]; }
@@ -1673,6 +1840,7 @@ function updateMarkBtn(){
     b.setAttribute("aria-label", on ? "Remove bookmark" : "Bookmark this page");
   }
   $("#rMark span").textContent = on ? "Marked" : "Bookmark";
+  audioOnPage();
 }
 async function toggleMark(){
   if (!R.story) return;
@@ -2003,7 +2171,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.49";
+const APP_VER = "1.50";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
