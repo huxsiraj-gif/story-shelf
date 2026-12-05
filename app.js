@@ -659,7 +659,7 @@ async function addFiles(files, prog = $("#upProgress")){
 
 /* ================= Discover ================= */
 // Other sites don't let a web page read them directly, so the "web" helper on our Supabase project fetches
-// news headlines and web PDFs (supabase/functions/web). The page itself may only talk to Supabase (see the CSP in index.html).
+// web PDFs (supabase/functions/web). The page itself may only talk to Supabase (see the CSP in index.html).
 const WEB = SB_URL + "/functions/v1/web";
 // Free Dhivehi books their authors or publishers shared online under a free licence. Add more here.
 // Books from Dhivehi Bahuge Academy, shared here with the Academy's permission (given to the library owner),
@@ -708,6 +708,9 @@ const FREE_BOOKS = [
   { title: "Fithuru Zakaathuge Fiqh", sub: "A summary of the rules of Zakat al-Fitr", lic: "Public domain", cat: "Religious", size: 1318460,
     page: "https://archive.org/details/fithuru-zakaathuge-fiqh-galandhaaru",
     pdf: "https://archive.org/download/fithuru-zakaathuge-fiqh-galandhaaru/Fithuru_Zakaathuge_fiqh_Galandhaaru.pdf" },
+  { title: "ދަރުމަ މަޖައްލާ", sub: "Dharuma Majallaa, December 2001 · the 27 scanned parts joined into one book (32 pages)", lic: "CC BY-NC-ND 3.0", cat: "Religious", size: 13264158,
+    page: "https://archive.org/details/december-2001-001",
+    pdf: "https://huxsiraj-gif.github.io/story-shelf/books/dharuma-majallaa-2001-12.pdf" },
   { title: "Heyobas", sub: "Dua book for children · Ustaadh Salmaan Rasheed · Tibyaan Publications", lic: "CC BY-NC-ND 3.0", cat: "Religious", size: 2996764,
     page: "https://archive.org/details/BookSet",
     pdf: "https://archive.org/download/BookSet/Heyobas%20-%20Dua%20Book.pdf" },
@@ -772,39 +775,10 @@ const FREE_BOOKS = [
     page: "https://archive.org/details/sihhee-hadhiyaa",
     pdf: "https://archive.org/download/sihhee-hadhiyaa/sihhee-hadhiyaa_text.pdf" },
 ];
-let dsPane = "news";
-function renderDiscover(){
-  $("#dsSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === dsPane));
-  for (const p of ["news", "books"]) $("#ds-" + p).classList.toggle("hidden", p !== dsPane);
-  if (dsPane === "news") loadNews();
-  if (dsPane === "books") renderBooks();
-}
-$("#dsSeg").onclick = e => { const b = e.target.closest("button"); if (b) { dsPane = b.dataset.v; renderDiscover(); } };
+function renderDiscover(){ renderBooks(); }
 const onlyOwner = () => `Only ${SB?.reader?.ownerEmail || "the library owner"} can add stories to this library.`;
 
-let newsAt = 0;
-function newsHTML(items){
-  return items.map(i => `<a class="news" href="${esc(i.url)}" target="_blank" rel="noopener"><b>${esc(i.title)}</b><span>${esc(i.source)} · ${esc(ago(Date.parse(i.time)))}</span></a>`).join("");
-}
-async function loadNews(force = false){
-  const list = $("#newsList"), note = $("#newsNote");
-  let saved = null; try { saved = JSON.parse(localStorage.getItem("ss-news") || "null"); } catch {}
-  if (saved && !list.children.length) list.innerHTML = newsHTML(saved.items);
-  if (!force && Date.now() - newsAt < 5 * 60e3) return;
-  note.textContent = "Getting the latest news…";
-  try {
-    const r = await fetch(WEB + "?news=1", { cache: force ? "reload" : "default" });
-    if (!r.ok) throw new Error(r.status);
-    const { items } = await r.json();
-    if (!items?.length) throw new Error("empty");
-    list.innerHTML = newsHTML(items); newsAt = Date.now();
-    try { localStorage.setItem("ss-news", JSON.stringify({ at: newsAt, items })); } catch {}
-    note.textContent = "Latest Dhivehi news";
-  } catch {
-    note.textContent = saved ? `Offline · news from ${ago(saved.at).toLowerCase()}` : "Couldn't get the news. Check your internet and tap Refresh.";
-  }
-}
-$("#newsRefresh").onclick = () => loadNews(true);
+try { localStorage.removeItem("ss-news"); } catch {} // the news list was removed in 1.54
 
 async function renderBooks(){
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean)), r = isReader();
@@ -2235,7 +2209,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.53";
+const APP_VER = "1.54";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */

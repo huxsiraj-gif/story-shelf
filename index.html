@@ -118,19 +118,12 @@ nav.tabs button{flex:1;max-width:160px;border:0;background:transparent;padding:8
 nav.tabs button svg{width:22px;height:22px;padding:4px 16px;box-sizing:content-box;border-radius:999px;transition:background .2s}
 nav.tabs button.on{color:var(--accent);font-weight:600}
 nav.tabs button.on svg{background:var(--chip)}
-#dsSeg{margin:4px 0 14px}
 .kids-lv{display:flex;gap:6px;overflow-x:auto;margin:10px 0 0;padding-bottom:2px}
 .kids-lv button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:999px;padding:6px 12px;font-size:13px}
 .kids-lv button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 #booksList .group-h{display:flex;align-items:center;gap:8px}
 #booksList .list{margin-bottom:18px}
-.ds-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;color:var(--mute);font-size:14px}
-.ds-head .btn{min-height:36px;padding:6px 14px}
 .ds-small{font-size:13px;color:var(--mute);margin:14px 2px}
-.news{display:block;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
-.news:hover{border-color:var(--accent)}
-.news b{display:block;direction:rtl;text-align:right;font-family:"Noto Sans Thaana",system-ui,sans-serif;font-weight:600;font-size:17px;line-height:1.7}
-.news span{display:block;font-size:12px;color:var(--mute);margin-top:4px}
 .book .body span{white-space:normal}
 .book .btn{min-height:38px;padding:6px 14px;flex:none}
 .section-title{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:22px 0 10px;font-family:system-ui,sans-serif;font-weight:600}
@@ -476,16 +469,10 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
     <p class="dedication">Dedicated to my loving wife, <b>Saudhiyya Ali ♥</b></p>
   </section>
 
-  <!-- Discover: news headlines and Dhivehi Bahuge Academy books -->
+  <!-- Discover: Dhivehi books to add to the shelf -->
   <section id="v-discover" class="hidden">
     <h2 class="page-title">Discover</h2>
-    <div class="seg" id="dsSeg"><button data-v="news" class="on">News</button><button data-v="books">Books</button></div>
-    <div id="ds-news" class="ds-pane">
-      <div class="ds-head"><span id="newsNote">Latest Dhivehi news</span><button class="btn ghost" id="newsRefresh">Refresh</button></div>
-      <div class="list" id="newsList"></div>
-      <p class="ds-small">Newest headlines from PSM News and Mihaaru, taken in turn. Tap one to read it on the news website.</p>
-    </div>
-    <div id="ds-books" class="ds-pane hidden">
+    <div id="ds-books">
       <div class="list" id="booksList"></div>
       <p class="ds-small">Grammar and Basthoora: books from Dhivehi Bahuge Academy, shared with the Academy’s permission (the grammar was published by the National Centre for Linguistic and Historical Research, whose work the Academy carries on). Religious, Learning, Dictionaries and General: Dhivehi books their authors or publishers shared free online (archive.org) under a Creative Commons licence or in the public domain; each shows its licence.</p>
     </div>
