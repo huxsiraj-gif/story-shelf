@@ -119,6 +119,11 @@ nav.tabs button svg{width:22px;height:22px;padding:4px 16px;box-sizing:content-b
 nav.tabs button.on{color:var(--accent);font-weight:600}
 nav.tabs button.on svg{background:var(--chip)}
 #dsSeg{margin:4px 0 14px}
+.kids-lv{display:flex;gap:6px;overflow-x:auto;margin:10px 0 0;padding-bottom:2px}
+.kids-lv button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:999px;padding:6px 12px;font-size:13px}
+.kids-lv button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+#booksList .group-h{display:flex;align-items:center;gap:8px}
+#booksList .list{margin-bottom:18px}
 .ds-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;color:var(--mute);font-size:14px}
 .ds-head .btn{min-height:36px;padding:6px 14px}
 .ds-small{font-size:13px;color:var(--mute);margin:14px 2px}
@@ -128,18 +133,6 @@ nav.tabs button.on svg{background:var(--chip)}
 .news span{display:block;font-size:12px;color:var(--mute);margin-top:4px}
 .book .body span{white-space:normal}
 .book .btn{min-height:38px;padding:6px 14px;flex:none}
-#bkSeg{margin:0 0 12px}
-.kids-lv{display:flex;gap:6px;overflow-x:auto;margin:10px 0 0;padding-bottom:2px}
-.kids-lv button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:999px;padding:6px 12px;font-size:13px}
-.kids-lv button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.kid{align-items:flex-start}
-.kid img,.kid .noimg{width:64px;aspect-ratio:3/4;object-fit:cover;border-radius:4px;flex:none;background:var(--chip)}
-.item.kid .body b{white-space:normal;direction:rtl;text-align:right;font-family:"Noto Sans Thaana",system-ui,sans-serif;font-size:16px;line-height:1.6}
-.item.kid .body q{direction:rtl;text-align:right;font-style:normal;font-family:"Noto Sans Thaana",system-ui,sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.7;quotes:none;color:var(--mute)}
-.kid .btn{align-self:center;text-decoration:none}
-.ds-link{display:flex;flex-direction:column;gap:8px}
-.ds-link label{font-weight:600}
-.ds-link input{font:inherit;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);direction:ltr}
 .section-title{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:22px 0 10px;font-family:system-ui,sans-serif;font-weight:600}
 .empty{text-align:center;color:var(--mute);padding:48px 16px}
 .empty svg{width:64px;height:64px;opacity:.5}
@@ -235,9 +228,10 @@ nav.tabs button.on svg{background:var(--chip)}
 /* Settings: one card per section, opened by tapping its row */
 .page-title{font:700 26px/1.2 Georgia,serif;color:var(--brand);margin:4px 2px 14px}
 .grp{background:var(--card);border:1px solid var(--line);border-radius:18px;margin-bottom:12px;box-shadow:0 1px 2px rgba(40,20,5,.05),0 6px 18px rgba(40,20,5,.06);overflow:hidden}
-.grp>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:64px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.grp>.grp-row{width:100%;border:0;background:transparent;color:inherit;font:inherit;text-align:start}
+.grp>summary,.grp>.grp-row{list-style:none;display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:64px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .grp>summary::-webkit-details-marker{display:none}
-.grp>summary:hover{background:color-mix(in srgb,var(--chip) 60%,transparent)}
+.grp>summary:hover,.grp>.grp-row:hover{background:color-mix(in srgb,var(--chip) 60%,transparent)}
 .grp .ico{width:40px;height:40px;border-radius:12px;background:var(--chip);color:var(--accent);display:grid;place-items:center;flex:none}
 .grp .ttl{flex:1;min-width:0}
 .grp .ttl b{display:block;font-size:16px;font-weight:650}
@@ -470,6 +464,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
     <div id="continueBox"></div>
     <div class="section-title" id="shelfTitle">Your stories</div>
     <input type="search" id="q" class="search hidden" placeholder="Search stories…" aria-label="Search stories">
+    <div class="kids-lv hidden" id="libCats" aria-label="Categories"></div>
     <div style="height:14px"></div>
     <div class="shelf" id="shelf"></div>
     <div id="libEmpty" class="empty hidden">
@@ -481,38 +476,18 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
     <p class="dedication">Dedicated to my loving wife, <b>Saudhiyya Ali ♥</b></p>
   </section>
 
-  <!-- Discover: news headlines, free books, add a story from a web link -->
+  <!-- Discover: news headlines and Dhivehi Bahuge Academy books -->
   <section id="v-discover" class="hidden">
     <h2 class="page-title">Discover</h2>
-    <div class="seg" id="dsSeg"><button data-v="news" class="on">News</button><button data-v="books">Free books</button><button data-v="link">Add from link</button></div>
+    <div class="seg" id="dsSeg"><button data-v="news" class="on">News</button><button data-v="books">Academy books</button></div>
     <div id="ds-news" class="ds-pane">
       <div class="ds-head"><span id="newsNote">Latest Dhivehi news</span><button class="btn ghost" id="newsRefresh">Refresh</button></div>
       <div class="list" id="newsList"></div>
       <p class="ds-small">Newest headlines from PSM News and Mihaaru, taken in turn. Tap one to read it on the news website.</p>
     </div>
     <div id="ds-books" class="ds-pane hidden">
-      <div class="seg" id="bkSeg"><button data-v="kids" class="on">Children's stories</button><button data-v="other">Other books</button></div>
-      <div id="bk-kids">
-        <input type="search" id="kidsQ" class="search" placeholder="Search storybooks…" aria-label="Search children's storybooks">
-        <div class="kids-lv" id="kidsLv"><button data-v="" class="on">All</button><button data-v="mv">Made in Maldives</button><button data-v="1">Level 1</button><button data-v="2">Level 2</button><button data-v="3">Level 3</button><button data-v="4">Level 4–5</button></div>
-        <p class="ds-small" id="kidsNote"></p>
-        <div class="list" id="kidsList"></div>
-        <button class="btn ghost hidden" id="kidsMore" style="width:100%;margin-top:10px">Show more</button>
-        <p class="ds-small">Storybooks from <a href="https://www.letsreadasia.org/" target="_blank" rel="noopener">Let’s Read</a>, a program of The Asia Foundation, free to read and share under Creative Commons licences (each book lists its authors and illustrators inside), and from <a href="https://literacycloud.org/" target="_blank" rel="noopener">Room to Read</a>, translated by the National Institute of Education. Room to Read books can be read free on their website but not downloaded, so “Read” opens them there.</p>
-      </div>
-      <div id="bk-other" class="hidden">
-        <div class="list" id="booksList"></div>
-        <p class="ds-small">Free Dhivehi books shared online by their authors or publishers (archive.org). Know a free book that should be here? Add it with “Add from link”.</p>
-      </div>
-    </div>
-    <div id="ds-link" class="ds-pane hidden">
-      <form id="linkForm" class="ds-link">
-        <label for="linkIn">Link to a PDF story or book</label>
-        <input type="url" id="linkIn" placeholder="https://…" inputmode="url" autocomplete="off" required>
-        <button class="btn" type="submit" id="linkAdd">Add to shelf</button>
-      </form>
-      <div class="progress" id="linkProgress"></div>
-      <p class="ds-small">Paste a link to a PDF, or to a web page that has a PDF on it. The story is saved to your shelf so you can read it offline, with word lookup and bookmarks. Only add stories you are allowed to share with your readers.</p>
+      <div class="list" id="booksList"></div>
+      <p class="ds-small">Books from Dhivehi Bahuge Academy, shared with the Academy’s permission. The grammar was published by the National Centre for Linguistic and Historical Research, whose work the Academy carries on.</p>
     </div>
   </section>
 
@@ -524,6 +499,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 
   <!-- History -->
   <section id="v-history" class="hidden">
+    <button class="btn ghost" data-go="settings" style="margin-bottom:10px"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg> Settings</button>
     <div class="section-title">Reading log</div>
     <div class="stats" id="histStats"></div>
     <div id="histList"></div>
@@ -540,6 +516,10 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
         <div id="acct"></div>
       </div>
     </details>
+    <div class="grp"><button class="grp-row" data-go="history">
+      <span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+      <span class="ttl"><b>Reading log</b><small>When each story was read, and for how long</small></span>
+      <svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></button></div>
     <details class="grp" data-grp="install" id="grp-install">
       <summary><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 7v7M9 11l3 3 3-3"/></svg></span>
         <span class="ttl"><b>Install the app</b><small id="sum-install"></small></span>
@@ -636,7 +616,6 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
   <button data-go="discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Discover</button>
   <button data-go="bookmarks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>Bookmarks</button>
   <button id="navDict" aria-label="Look up a word in Radheef"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H13M4 19.5V5.5A2.5 2.5 0 0 1 6.5 3H20v7"/><circle cx="17" cy="16" r="3.2"/><path d="M19.4 18.4L22 21"/></svg>Radheef</button>
-  <button data-go="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Log</button>
   <button data-go="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
 </nav>
 

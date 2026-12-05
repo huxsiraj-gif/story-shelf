@@ -175,13 +175,13 @@ const storyPath = (s, ext) => `${s.ownerId || SB.uid}/${s.id}.${ext}`;
 const toRow = {
   // Columns left out of an upsert keep their stored value, so a phone keeping its reading position to itself
   // never overwrites another phone's.
-  story: s => ({ id: s.id, title: s.title, pages: s.pages, size: s.size, added_at: iso(s.addedAt), dir: s.dir || null, updated_at: new Date().toISOString(),
+  story: s => ({ id: s.id, title: s.title, pages: s.pages, size: s.size, added_at: iso(s.addedAt), dir: s.dir || null, category: s.category || null, updated_at: new Date().toISOString(),
     ...(personalOnDevice() ? {} : { last_page: s.lastPage, last_opened: iso(s.lastOpened) }) }),
   bm: m => ({ id: m.id, story_id: m.storyId, page: m.page, note: m.note || "", created_at: iso(m.createdAt) }),
   log: l => ({ id: l.id, story_id: l.storyId, title: l.title, started_at: iso(l.start), ended_at: iso(l.end), from_page: l.fromPage, to_page: l.toPage, pages_viewed: l.pagesViewed || 1 }),
 };
 const fromRow = {
-  story: r => ({ id: r.id, title: String(r.title ?? ""), pages: num(r.pages, 1), size: num(r.size), addedAt: msOf(r.added_at), ...(r.dir === "rtl" || r.dir === "ltr" ? { dir: r.dir } : {}), uploaded: true, ownerId: r.user_id,
+  story: r => ({ id: r.id, title: String(r.title ?? ""), pages: num(r.pages, 1), size: num(r.size), addedAt: msOf(r.added_at), ...(r.dir === "rtl" || r.dir === "ltr" ? { dir: r.dir } : {}), category: typeof r.category === "string" ? r.category.slice(0, 40) : "", uploaded: true, ownerId: r.user_id,
     ...(personalOnDevice() ? {} : { lastPage: r.last_page, lastOpened: msOf(r.last_opened) }) }),
   bm: r => ({ id: r.id, storyId: r.story_id, page: num(r.page, 1), note: String(r.note ?? ""), createdAt: msOf(r.created_at) }),
   log: r => ({ id: r.id, storyId: r.story_id, title: r.title, start: msOf(r.started_at), end: msOf(r.ended_at), fromPage: num(r.from_page, 1), toPage: num(r.to_page, 1), pagesViewed: num(r.pages_viewed, 1) }),
@@ -343,7 +343,7 @@ const RENDER = { library: () => renderLibrary(), discover: () => renderDiscover(
 function go(v){
   view = v;
   for (const s of Object.keys(RENDER)) $("#v-" + s).classList.toggle("hidden", s !== v);
-  document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("on", b.dataset.go === v));
+  document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("on", b.dataset.go === (v === "history" ? "settings" : v))); // the log lives in Settings
   scrollTo(0, 0);
   RENDER[v]();
   if (v === "settings") { renderAccount(); renderInstall(); updateSummaries(); }
@@ -364,14 +364,26 @@ async function renderLibrary(){
     <button class="continue" data-open="${last.id}">${coverHTML(last)}<div class="meta"><small>Page ${last.lastPage} of ${last.pages}</small><h3 class="serif">${esc(last.title)}</h3>
     <div class="bar"><i style="width:${Math.round(last.lastPage / last.pages * 100)}%"></i></div></div></button>` : "");
   const q = $("#q").value.trim().toLowerCase();
-  $("#shelf").innerHTML = stories.filter(s => !q || s.title.toLowerCase().includes(q)).map(s => {
+  // Categories (such as Basthoora): chips to show one at a time, once any story has one.
+  // Stories without a category are the Dhivehi Vaahaka (the library's own stories).
+  const cats = [...new Set(stories.map(s => s.category).filter(Boolean))].sort();
+  if (libCat && libCat !== OTHER_CAT && !cats.includes(libCat)) libCat = "";
+  const hasOther = stories.some(s => !s.category);
+  $("#libCats").classList.toggle("hidden", !cats.length);
+  $("#libCats").innerHTML = cats.length ? [["", "All"], ...(hasOther ? [[OTHER_CAT, "Dhivehi Vaahaka"]] : []), ...cats.map(c => [c, c])]
+    .map(([v, t]) => `<button data-libcat="${esc(v)}" class="${v === libCat ? "on" : ""}">${esc(t)}</button>`).join("") : "";
+  const inCat = s => !libCat || (libCat === OTHER_CAT ? !s.category : s.category === libCat);
+  $("#shelf").innerHTML = stories.filter(s => inCat(s) && (!q || s.title.toLowerCase().includes(q))).map(s => {
     const pct = s.lastOpened ? Math.round(s.lastPage / s.pages * 100) : 0;
     return `<button class="book" data-open="${s.id}"><div class="cover">${coverHTML(s)}${marked.has(s.id) ? '<span class="mark"></span>' : ""}</div>
-      <h3 class="serif">${esc(s.title)}</h3><p>${s.pages} pages · ${pct >= 100 ? "Finished" : pct ? pct + "% read" : "New"}</p>
+      <h3 class="serif">${esc(s.title)}</h3><p>${s.pages} ${s.pages === 1 ? "page" : "pages"} · ${pct >= 100 ? "Finished" : pct ? pct + "% read" : "New"}</p>
       <div class="bar"><i style="width:${pct}%"></i></div></button>`;
   }).join("");
 }
 $("#q").oninput = renderLibrary;
+const OTHER_CAT = "~vaahaka"; // the chip for stories without a category
+let libCat = pref("libCat", "");
+$("#libCats").onclick = e => { const b = e.target.closest("[data-libcat]"); if (!b) return; libCat = b.dataset.libcat; setPref("libCat", libCat); renderLibrary(); };
 document.addEventListener("click", e => { const b = e.target.closest("[data-open]"); if (b) openStory(b.dataset.open, b.dataset.page ? +b.dataset.page : null); });
 
 /* ================= Bookmarks page ================= */
@@ -650,42 +662,37 @@ async function addFiles(files, prog = $("#upProgress")){
 // news headlines and web PDFs (supabase/functions/web). The page itself may only talk to Supabase (see the CSP in index.html).
 const WEB = SB_URL + "/functions/v1/web";
 // Free Dhivehi books their authors or publishers shared online under a free licence. Add more here.
+// Books from Dhivehi Bahuge Academy, shared here with the Academy's permission (given to the library owner).
+const LIC_DBA = "With permission of Dhivehi Bahuge Academy";
 const FREE_BOOKS = [
-  { title: "އެވޭލާ މޫސުން", sub: "Eveylaa Moosun (Ancient Weather) · Maj. (Ret.) Ahmed Naeem", lic: "CC BY-NC-ND 4.0", size: 2559312,
-    page: "https://archive.org/details/eveylaa-moosun-maj-ret-ahmed-naeem",
-    pdf: "https://archive.org/download/eveylaa-moosun-maj-ret-ahmed-naeem/Eveylaa%20Moosun%20-%20Maj%20Ret%20Ahmed%20Naeem.pdf" },
-  { title: "ހަލާކުކުރެއްވި އުންމަތްތަކުގެ ވާހަކަ", sub: "Halaaku kurehvi ummaih thakuge vaahaka", lic: "Public domain (CC0)", size: 4695726,
-    page: "https://archive.org/details/halaaku-kurehvi-ummaih-thakuge-vaahaka",
-    pdf: "https://archive.org/download/halaaku-kurehvi-ummaih-thakuge-vaahaka/Halaaku%20kurehvi%20ummaih%20thakuge%20vaahaka_text.pdf" },
-  { title: "Sihhee Hadhiyaa", sub: "Health guide · Prof. Hassan Ugail", lic: "CC BY-NC-ND 3.0", size: 6684256,
-    page: "https://archive.org/details/sihhee-hadhiyaa",
-    pdf: "https://archive.org/download/sihhee-hadhiyaa/sihhee-hadhiyaa_text.pdf" },
-  { title: "Thauleemu Dhiyaanaith", sub: "Religious Education (1944) · Mohamed Jameel Didi", lic: "Public domain", size: 7181380,
-    page: "https://archive.org/details/religious-education-thauleemu-dhiyaanaith",
-    pdf: "https://archive.org/download/religious-education-thauleemu-dhiyaanaith/Religious%20Education%20%28Thauleemu%20Dhiyaanaith%29.pdf" },
-  { title: "ކީރިތި ޤުރުއާނުގެ މާނައިގެ ދިވެހި ތަރުޖަމާ", sub: "Keerithi Quranuge Maanaige Dhivehi Tharujamaa · Islamic Foundation of Maldives", lic: "CC BY-NC-ND 3.0", size: 28216323,
-    page: "https://archive.org/details/Keerithi-Quranuge-maanaige-dhivehi-tharujamaa",
-    pdf: "https://archive.org/download/Keerithi-Quranuge-maanaige-dhivehi-tharujamaa/Quran_tharujama.pdf" },
-  { title: "ކިތާބުއްޞިޔާމް", sub: "Kitaabu al-Siyaam (fasting) · Sheikh Mohamed Ibrahim, Naifaru", lic: "CC BY-NC-ND 4.0", size: 2504208,
-    page: "https://archive.org/details/kitaabualsiyaam_201805",
-    pdf: "https://archive.org/download/kitaabualsiyaam_201805/kitaabualsiyaam.pdf" },
-  { title: "Kokkoge Alif Ba (Book 1)", sub: "For children: the Arabic letters, in Dhivehi · Haamiim Ali", lic: "CC BY-NC-ND 3.0", size: 3795571,
-    page: "https://archive.org/details/kokkoge-alifba-book1",
-    pdf: "https://archive.org/download/kokkoge-alifba-book1/Kokkoge_Alif_Ba_One.pdf" },
-  { title: "English – Dhivehi Dictionary", sub: "Word list, English to Dhivehi", lic: "CC BY-NC-ND 3.0", size: 1063257,
-    page: "https://archive.org/details/maldives_dictionary",
-    pdf: "https://archive.org/download/maldives_dictionary/maldives_dictionary.pdf" },
-  { title: "Dhivehi Law Dictionary", sub: "Legal terms explained in Dhivehi · ހުސްނުއްސުއޫދު", lic: "CC BY-NC-ND 4.0", size: 12165652,
-    page: "https://archive.org/details/dhivehi-law-dictionary",
-    pdf: "https://archive.org/download/dhivehi-law-dictionary/dhivehi_law_dictionary.pdf" },
+  { title: "ދިވެހިބަހުގެ ގަވާއިދު", sub: "Dhivehi Bahuge Qawaaidhu: Dhivehi grammar, books 1–4 · 208 pages", lic: LIC_DBA, cat: "Grammar", size: 1888394,
+    page: "https://archive.org/details/dhivehi_bahuge_qawaidhu",
+    pdf: "https://archive.org/download/dhivehi_bahuge_qawaidhu/dhivehi_bahuge_qawaidhu.pdf" },
+  { title: "ބަސްތޫރަ 1", sub: "Basthoora 1 (July 2014): new Dhivehi words for modern terms", lic: LIC_DBA, cat: "Basthoora", size: 133619,
+    page: "https://archive.org/details/basthoora-1",
+    pdf: "https://archive.org/download/basthoora-1/Basthoora-1-2014.pdf" },
+  { title: "ބަސްތޫރަ 2", sub: "Basthoora 2 (January 2015): new Dhivehi words for modern terms", lic: LIC_DBA, cat: "Basthoora", size: 2428216,
+    page: "https://archive.org/details/basthoora-2",
+    pdf: "https://archive.org/download/basthoora-2/Basthoora-2-2015.pdf" },
+  { title: "ބަސްތޫރަ 3", sub: "Basthoora 3 (February 2016): new Dhivehi words for modern terms", lic: LIC_DBA, cat: "Basthoora", size: 7299499,
+    page: "https://archive.org/details/basthoora-3",
+    pdf: "https://archive.org/download/basthoora-3/Basthoora-3-2016.pdf" },
+  { title: "ބަސްތޫރަ 4", sub: "Basthoora 4 (February 2018): new Dhivehi words for modern terms", lic: LIC_DBA, cat: "Basthoora", size: 2251290,
+    page: "https://archive.org/details/basthoora-4",
+    pdf: "https://archive.org/download/basthoora-4/basthoora-4-2018.pdf" },
+  { title: "ބަސްތޫރަ 5", sub: "Basthoora 5 (April 2018): new Dhivehi words for modern terms", lic: LIC_DBA, cat: "Basthoora", size: 3028075,
+    page: "https://archive.org/details/basthoora-5-2018",
+    pdf: "https://archive.org/download/basthoora-5-2018/basthoora-5-2018.pdf" },
+  { title: "ބަސްތޫރަ 6", sub: "Basthoora 6 (February 2019): new Dhivehi words for modern terms", lic: LIC_DBA, cat: "Basthoora", size: 1477654,
+    page: "https://archive.org/details/basthoora-6-2019",
+    pdf: "https://archive.org/download/basthoora-6-2019/basthoora-6-2019.pdf" },
 ];
 let dsPane = "news";
 function renderDiscover(){
   $("#dsSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === dsPane));
-  for (const p of ["news", "books", "link"]) $("#ds-" + p).classList.toggle("hidden", p !== dsPane);
+  for (const p of ["news", "books"]) $("#ds-" + p).classList.toggle("hidden", p !== dsPane);
   if (dsPane === "news") loadNews();
   if (dsPane === "books") renderBooks();
-  if (dsPane === "link") { const r = isReader(); $("#linkForm").classList.toggle("hidden", r); $("#linkProgress").textContent = r ? onlyOwner() : ""; }
 }
 $("#dsSeg").onclick = e => { const b = e.target.closest("button"); if (b) { dsPane = b.dataset.v; renderDiscover(); } };
 const onlyOwner = () => `Only ${SB?.reader?.ownerEmail || "the library owner"} can add stories to this library.`;
@@ -715,74 +722,43 @@ async function loadNews(force = false){
 $("#newsRefresh").onclick = () => loadNews(true);
 
 async function renderBooks(){
-  $("#bkSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === bkPane));
-  $("#bk-kids").classList.toggle("hidden", bkPane !== "kids"); $("#bk-other").classList.toggle("hidden", bkPane !== "other");
-  if (bkPane === "kids") return renderKids();
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean)), r = isReader();
-  $("#booksList").innerHTML = FREE_BOOKS.map((b, i) => `<div class="item book"><div class="body">
+  const cats = [...new Set(FREE_BOOKS.map(b => b.cat))];
+  $("#booksList").innerHTML = cats.map(c => {
+    const list = FREE_BOOKS.map((b, i) => [b, i]).filter(([b]) => b.cat === c), left = list.filter(([b]) => !have.has(b.pdf)).length;
+    return `<div class="group-h"><h3 class="serif">${esc(c)}</h3><span class="pill">${list.length}</span>
+      ${!r && list.length > 1 && left ? `<button class="btn ghost" data-bookcat="${esc(c)}" style="margin-inline-start:auto">Add all ${left}</button>` : ""}</div>
+      <div class="list">` + list.map(([b, i]) => `<div class="item book"><div class="body">
       <b dir="auto" style="text-align:start">${esc(b.title)}</b><span>${esc(b.sub)}<br>${esc(b.lic)} · ${fmtSize(b.size)} · <a href="${esc(b.page)}" target="_blank" rel="noopener">About</a></span></div>
-      ${have.has(b.pdf) ? `<span class="btn ghost" aria-disabled="true">On shelf</span>` : r ? "" : `<button class="btn" data-book="${i}">Add</button>`}</div>`).join("")
-    + (r ? `<p class="ds-small">${esc(onlyOwner())}</p>` : "");
+      ${have.has(b.pdf) ? `<span class="btn ghost" aria-disabled="true">On shelf</span>` : r ? "" : `<button class="btn" data-book="${i}">Add</button>`}</div>`).join("") + `</div>`;
+  }).join("") + (r ? `<p class="ds-small">${esc(onlyOwner())}</p>` : "");
 }
-let bkPane = "kids";
-$("#bkSeg").onclick = e => { const b = e.target.closest("button"); if (b) { bkPane = b.dataset.v; renderBooks(); } };
-// Children's storybooks: Let's Read's Dhivehi books, listed by the helper (kept for offline use).
-let KIDS = null, kidsAt = 0, kidsShow = 30, kidsLevel = "";
-async function loadKids(){
-  if (!KIDS) try { const c = JSON.parse(localStorage.getItem("ss-kids") || "null"); if (c?.books?.length) { KIDS = c.books; kidsAt = c.at; } } catch {}
-  if (KIDS && Date.now() - kidsAt < 864e5) return;
-  if (!KIDS) $("#kidsNote").textContent = "Getting the storybooks…";
-  try {
-    const r = await fetch(WEB + "?kids=1"); if (!r.ok) throw new Error(r.status);
-    const { books } = await r.json(); if (!books?.length) throw new Error("empty");
-    KIDS = books; kidsAt = Date.now();
-    try { localStorage.setItem("ss-kids", JSON.stringify({ at: kidsAt, books })); } catch {}
-  } catch { if (!KIDS) $("#kidsNote").textContent = "Couldn't get the storybooks. Check your internet and try again."; }
-}
-// A saved list from an older version (no Room to Read books, or no "Made in Maldives" info): fetch again.
-try { const c = JSON.parse(localStorage.getItem("ss-kids") || "null"); if (c?.books && (!c.books.some(b => !b.pdf) || !c.books.some(b => "origin" in b))) localStorage.removeItem("ss-kids"); } catch {}
-const kidsMatch = () => {
-  const q = fold($("#kidsQ").value.trim());
-  return (KIDS || []).filter(b => (!kidsLevel || (kidsLevel === "mv" ? b.origin === "Maldives" : kidsLevel === "4" ? +b.level >= 4 : kidsLevel === "1" ? +b.level <= 1 : b.level === kidsLevel))
-    && (!q || fold(b.title).includes(q) || fold(b.desc).includes(q)));
-};
-async function renderKids(){
-  await loadKids();
-  if (!KIDS) return;
-  const have = new Set((await all("stories")).map(s => s.src).filter(Boolean)), r = isReader(), list = kidsMatch();
-  $("#kidsNote").textContent = `${list.length} ${list.length === 1 ? "storybook" : "storybooks"}${r ? " · " + onlyOwner() : ""}`;
-  $("#kidsList").innerHTML = list.slice(0, kidsShow).map(b => `<div class="item book kid">
-      ${b.cover ? `<img loading="lazy" alt="" src="${esc(WEB + "?img=" + encodeURIComponent(b.cover))}">` : `<span class="noimg"></span>`}
-      <div class="body"><b>${esc(b.title)}</b>${b.desc ? `<q>${esc(b.desc)}</q>` : ""}
-        <span>Level ${esc(b.level || "–")}${b.pages ? ` · ${b.pages} pages` : ""} · ${b.pdf ? `${esc(b.lic)} · <a href="${esc(b.page)}" target="_blank" rel="noopener">About</a>` : "Room to Read · read online"}</span></div>
-      ${!b.pdf ? `<a class="btn ghost" href="${esc(b.page)}" target="_blank" rel="noopener">Read</a>`
-        : have.has(b.pdf) ? `<span class="btn ghost" aria-disabled="true">On shelf</span>` : r ? "" : `<button class="btn" data-kid="${esc(b.id)}">Add</button>`}</div>`).join("");
-  $("#kidsMore").classList.toggle("hidden", list.length <= kidsShow);
-}
-$("#kidsQ").oninput = () => { kidsShow = 30; renderKids(); };
-$("#kidsLv").onclick = e => { const b = e.target.closest("button"); if (!b) return; kidsLevel = b.dataset.v; $("#kidsLv").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); kidsShow = 30; renderKids(); };
-$("#kidsMore").onclick = () => { kidsShow += 30; renderKids(); };
+try { localStorage.removeItem("ss-kids"); } catch {} // the children's storybooks list was removed in 1.51
 document.addEventListener("click", async e => {
-  const b = e.target.closest("[data-book],[data-kid]"); if (!b || b.disabled) return;
-  const book = b.dataset.kid ? KIDS.find(k => k.id === b.dataset.kid) : FREE_BOOKS[+b.dataset.book];
+  const b = e.target.closest("[data-book]"); if (!b || b.disabled) return;
+  const book = FREE_BOOKS[+b.dataset.book];
   if (!book) return;
   b.disabled = true; b.textContent = "Adding…";
   const note = document.createElement("div");
-  const ok = await addFromWeb(book.pdf, note, book.title);
+  const ok = await addFromWeb(book.pdf, note, book.title, book.cat);
   toast(ok ? `“${book.title}” is on your shelf` : note.textContent || "Couldn't add that book");
   renderBooks();
 });
-$("#linkForm").onsubmit = async e => {
-  e.preventDefault();
-  const url = $("#linkIn").value.trim(), btn = $("#linkAdd");
-  if (!/^https?:\/\//i.test(url)) { $("#linkProgress").textContent = "Paste a link that starts with https://"; return; }
-  btn.disabled = true;
-  if (await addFromWeb(url, $("#linkProgress"))) { $("#linkIn").value = ""; toast("Story added to your shelf"); }
-  btn.disabled = false;
-};
+// "Add all": every book of that category not yet on the shelf, one after another.
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-bookcat]"); if (!b || b.disabled) return;
+  const cat = b.dataset.bookcat, have = new Set((await all("stories")).map(s => s.src).filter(Boolean));
+  const todo = FREE_BOOKS.filter(x => x.cat === cat && !have.has(x.pdf));
+  b.disabled = true; let added = 0, n = 0;
+  for (const book of todo) {
+    b.textContent = `Adding ${++n} of ${todo.length}…`;
+    if (await addFromWeb(book.pdf, document.createElement("div"), book.title, book.cat)) added++;
+  }
+  toast(added === todo.length ? `${added} ${cat} books are on your shelf` : `${added} of ${todo.length} added. Check your internet and tap Add all again.`);
+  renderBooks();
+});
 // Downloads a PDF from the web and puts it on the shelf like a chosen file.
-async function addFromWeb(url, prog, title){
-  prog = prog || $("#linkProgress");
+async function addFromWeb(url, prog, title, category){
   if (isReader()) { prog.textContent = onlyOwner(); return false; }
   if (!navigator.onLine) { prog.textContent = "You're offline. Connect to the internet and try again."; return false; }
   prog.textContent = "Downloading…";
@@ -798,7 +774,10 @@ async function addFromWeb(url, prog, title){
   if (title) name = title + ".pdf";
   const before = new Set((await all("stories")).map(s => s.id));
   const ok = await addFiles([new File([blob], name, { type: "application/pdf" })], prog);
-  if (ok) for (const s of await all("stories")) if (!before.has(s.id)) { await patch("stories", s.id, { src: url }); }
+  if (ok) for (const s of await all("stories")) if (!before.has(s.id)) {
+    await patch("stories", s.id, { src: url, ...(title ? { title } : {}), ...(category ? { category } : {}) });
+    if (title || category) await enqueue("story:" + s.id); // send the title and category with the story
+  }
   return ok > 0;
 }
 /* Page direction: Dhivehi books turn right to left, English ones left to right.
@@ -2171,7 +2150,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.50";
+const APP_VER = "1.51";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */

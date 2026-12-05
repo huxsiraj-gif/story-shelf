@@ -17,6 +17,7 @@ create table if not exists public.stories (
   updated_at  timestamptz not null default now(),
   primary key (user_id, id)
 );
+alter table public.stories add column if not exists category text check (category is null or char_length(category) between 1 and 40); -- e.g. Basthoora
 
 create table if not exists public.story_bookmarks (
   user_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,
