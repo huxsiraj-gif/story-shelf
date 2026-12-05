@@ -655,6 +655,27 @@ const FREE_BOOKS = [
   { title: "ހަލާކުކުރެއްވި އުންމަތްތަކުގެ ވާހަކަ", sub: "Halaaku kurehvi ummaih thakuge vaahaka", lic: "Public domain (CC0)", size: 4695726,
     page: "https://archive.org/details/halaaku-kurehvi-ummaih-thakuge-vaahaka",
     pdf: "https://archive.org/download/halaaku-kurehvi-ummaih-thakuge-vaahaka/Halaaku%20kurehvi%20ummaih%20thakuge%20vaahaka_text.pdf" },
+  { title: "Sihhee Hadhiyaa", sub: "Health guide · Prof. Hassan Ugail", lic: "CC BY-NC-ND 3.0", size: 6684256,
+    page: "https://archive.org/details/sihhee-hadhiyaa",
+    pdf: "https://archive.org/download/sihhee-hadhiyaa/sihhee-hadhiyaa_text.pdf" },
+  { title: "Thauleemu Dhiyaanaith", sub: "Religious Education (1944) · Mohamed Jameel Didi", lic: "Public domain", size: 7181380,
+    page: "https://archive.org/details/religious-education-thauleemu-dhiyaanaith",
+    pdf: "https://archive.org/download/religious-education-thauleemu-dhiyaanaith/Religious%20Education%20%28Thauleemu%20Dhiyaanaith%29.pdf" },
+  { title: "ކީރިތި ޤުރުއާނުގެ މާނައިގެ ދިވެހި ތަރުޖަމާ", sub: "Keerithi Quranuge Maanaige Dhivehi Tharujamaa · Islamic Foundation of Maldives", lic: "CC BY-NC-ND 3.0", size: 28216323,
+    page: "https://archive.org/details/Keerithi-Quranuge-maanaige-dhivehi-tharujamaa",
+    pdf: "https://archive.org/download/Keerithi-Quranuge-maanaige-dhivehi-tharujamaa/Quran_tharujama.pdf" },
+  { title: "ކިތާބުއްޞިޔާމް", sub: "Kitaabu al-Siyaam (fasting) · Sheikh Mohamed Ibrahim, Naifaru", lic: "CC BY-NC-ND 4.0", size: 2504208,
+    page: "https://archive.org/details/kitaabualsiyaam_201805",
+    pdf: "https://archive.org/download/kitaabualsiyaam_201805/kitaabualsiyaam.pdf" },
+  { title: "Kokkoge Alif Ba (Book 1)", sub: "For children: the Arabic letters, in Dhivehi · Haamiim Ali", lic: "CC BY-NC-ND 3.0", size: 3795571,
+    page: "https://archive.org/details/kokkoge-alifba-book1",
+    pdf: "https://archive.org/download/kokkoge-alifba-book1/Kokkoge_Alif_Ba_One.pdf" },
+  { title: "English – Dhivehi Dictionary", sub: "Word list, English to Dhivehi", lic: "CC BY-NC-ND 3.0", size: 1063257,
+    page: "https://archive.org/details/maldives_dictionary",
+    pdf: "https://archive.org/download/maldives_dictionary/maldives_dictionary.pdf" },
+  { title: "Dhivehi Law Dictionary", sub: "Legal terms explained in Dhivehi · ހުސްނުއްސުއޫދު", lic: "CC BY-NC-ND 4.0", size: 12165652,
+    page: "https://archive.org/details/dhivehi-law-dictionary",
+    pdf: "https://archive.org/download/dhivehi-law-dictionary/dhivehi_law_dictionary.pdf" },
 ];
 let dsPane = "news";
 function renderDiscover(){
@@ -694,7 +715,7 @@ $("#newsRefresh").onclick = () => loadNews(true);
 async function renderBooks(){
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean)), r = isReader();
   $("#booksList").innerHTML = FREE_BOOKS.map((b, i) => `<div class="item book"><div class="body">
-      <b dir="rtl" style="text-align:right">${esc(b.title)}</b><span>${esc(b.sub)}<br>${esc(b.lic)} · ${fmtSize(b.size)} · <a href="${esc(b.page)}" target="_blank" rel="noopener">About</a></span></div>
+      <b dir="auto" style="text-align:start">${esc(b.title)}</b><span>${esc(b.sub)}<br>${esc(b.lic)} · ${fmtSize(b.size)} · <a href="${esc(b.page)}" target="_blank" rel="noopener">About</a></span></div>
       ${have.has(b.pdf) ? `<span class="btn ghost" aria-disabled="true">On shelf</span>` : r ? "" : `<button class="btn" data-book="${i}">Add</button>`}</div>`).join("")
     + (r ? `<p class="ds-small">${esc(onlyOwner())}</p>` : "");
 }
@@ -1939,7 +1960,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.45";
+const APP_VER = "1.46";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
