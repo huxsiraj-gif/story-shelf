@@ -713,18 +713,58 @@ async function loadNews(force = false){
 $("#newsRefresh").onclick = () => loadNews(true);
 
 async function renderBooks(){
+  $("#bkSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === bkPane));
+  $("#bk-kids").classList.toggle("hidden", bkPane !== "kids"); $("#bk-other").classList.toggle("hidden", bkPane !== "other");
+  if (bkPane === "kids") return renderKids();
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean)), r = isReader();
   $("#booksList").innerHTML = FREE_BOOKS.map((b, i) => `<div class="item book"><div class="body">
       <b dir="auto" style="text-align:start">${esc(b.title)}</b><span>${esc(b.sub)}<br>${esc(b.lic)} · ${fmtSize(b.size)} · <a href="${esc(b.page)}" target="_blank" rel="noopener">About</a></span></div>
       ${have.has(b.pdf) ? `<span class="btn ghost" aria-disabled="true">On shelf</span>` : r ? "" : `<button class="btn" data-book="${i}">Add</button>`}</div>`).join("")
     + (r ? `<p class="ds-small">${esc(onlyOwner())}</p>` : "");
 }
+let bkPane = "kids";
+$("#bkSeg").onclick = e => { const b = e.target.closest("button"); if (b) { bkPane = b.dataset.v; renderBooks(); } };
+// Children's storybooks: Let's Read's Dhivehi books, listed by the helper (kept for offline use).
+let KIDS = null, kidsAt = 0, kidsShow = 30, kidsLevel = "";
+async function loadKids(){
+  if (!KIDS) try { const c = JSON.parse(localStorage.getItem("ss-kids") || "null"); if (c?.books?.length) { KIDS = c.books; kidsAt = c.at; } } catch {}
+  if (KIDS && Date.now() - kidsAt < 864e5) return;
+  if (!KIDS) $("#kidsNote").textContent = "Getting the storybooks…";
+  try {
+    const r = await fetch(WEB + "?kids=1"); if (!r.ok) throw new Error(r.status);
+    const { books } = await r.json(); if (!books?.length) throw new Error("empty");
+    KIDS = books; kidsAt = Date.now();
+    try { localStorage.setItem("ss-kids", JSON.stringify({ at: kidsAt, books })); } catch {}
+  } catch { if (!KIDS) $("#kidsNote").textContent = "Couldn't get the storybooks. Check your internet and try again."; }
+}
+const kidsMatch = () => {
+  const q = fold($("#kidsQ").value.trim());
+  return (KIDS || []).filter(b => (!kidsLevel || (kidsLevel === "4" ? +b.level >= 4 : kidsLevel === "1" ? +b.level <= 1 : b.level === kidsLevel))
+    && (!q || fold(b.title).includes(q) || fold(b.desc).includes(q)));
+};
+async function renderKids(){
+  await loadKids();
+  if (!KIDS) return;
+  const have = new Set((await all("stories")).map(s => s.src).filter(Boolean)), r = isReader(), list = kidsMatch();
+  $("#kidsNote").textContent = `${list.length} ${list.length === 1 ? "storybook" : "storybooks"}${r ? " · " + onlyOwner() : ""}`;
+  $("#kidsList").innerHTML = list.slice(0, kidsShow).map(b => `<div class="item book kid">
+      ${b.cover ? `<img loading="lazy" alt="" src="${esc(WEB + "?img=" + encodeURIComponent(b.cover))}">` : `<span class="noimg"></span>`}
+      <div class="body"><b>${esc(b.title)}</b>${b.desc ? `<q>${esc(b.desc)}</q>` : ""}
+        <span>Level ${esc(b.level || "–")} · ${b.pages} pages · ${esc(b.lic)} · <a href="${esc(b.page)}" target="_blank" rel="noopener">About</a></span></div>
+      ${have.has(b.pdf) ? `<span class="btn ghost" aria-disabled="true">On shelf</span>` : r ? "" : `<button class="btn" data-kid="${esc(b.id)}">Add</button>`}</div>`).join("");
+  $("#kidsMore").classList.toggle("hidden", list.length <= kidsShow);
+}
+$("#kidsQ").oninput = () => { kidsShow = 30; renderKids(); };
+$("#kidsLv").onclick = e => { const b = e.target.closest("button"); if (!b) return; kidsLevel = b.dataset.v; $("#kidsLv").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); kidsShow = 30; renderKids(); };
+$("#kidsMore").onclick = () => { kidsShow += 30; renderKids(); };
 document.addEventListener("click", async e => {
-  const b = e.target.closest("[data-book]"); if (!b || b.disabled) return;
-  const book = FREE_BOOKS[+b.dataset.book];
+  const b = e.target.closest("[data-book],[data-kid]"); if (!b || b.disabled) return;
+  const book = b.dataset.kid ? KIDS.find(k => k.id === b.dataset.kid) : FREE_BOOKS[+b.dataset.book];
+  if (!book) return;
   b.disabled = true; b.textContent = "Adding…";
-  const ok = await addFromWeb(book.pdf, null, book.title);
-  if (ok) toast(`“${book.title}” is on your shelf`);
+  const note = document.createElement("div");
+  const ok = await addFromWeb(book.pdf, note, book.title);
+  toast(ok ? `“${book.title}” is on your shelf` : note.textContent || "Couldn't add that book");
   renderBooks();
 });
 $("#linkForm").onsubmit = async e => {
@@ -1960,7 +2000,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.46";
+const APP_VER = "1.47";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */

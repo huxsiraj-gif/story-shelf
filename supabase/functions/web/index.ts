@@ -1,6 +1,8 @@
 // Story Shelf helper: fetches things the app can't fetch itself because other sites don't allow it.
 //   GET ?news=1      → latest Dhivehi news headlines (title, link, time, source) as JSON
 //   GET ?pdf=<url>   → the PDF at that web address (or the first PDF linked from that page)
+//   GET ?kids=1      → Let's Read's free Dhivehi children's storybooks (The Asia Foundation, Creative Commons)
+//   GET ?img=<url>   → a book cover picture from Let's Read
 // Nothing is stored here; each request is passed straight through.
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "apikey, authorization, content-type" };
@@ -38,6 +40,48 @@ async function news() {
   const items: Item[] = [];
   for (let k = 0; k < 20; k++) for (const l of lists) if (l[k]) items.push(l[k]);
   return json({ items, failed: got.filter(g => g.status === "rejected").length }, 200, { "Cache-Control": "public, max-age=600" });
+}
+
+// Let's Read (letsreadasia.org): every Dhivehi book with a Creative Commons licence and a PDF to download.
+const LR_DHIVEHI = "5250369328250880";
+type Book = { id: string; title: string; desc: string; level: string; pages: number; lic: string; cover: string; pdf: string; page: string };
+async function kids() {
+  const all: any[] = [];
+  for (let c = 0; c < 20; c++) {
+    const r = await fetch(`https://letsreadasia.org/api/book/elastic/search/?lId=${LR_DHIVEHI}&limit=50&cursor=${c}`, { headers: { "User-Agent": UA } });
+    if (!r.ok) throw new Error(`Let's Read answered ${r.status}`);
+    const got = (await r.json()).other || [];
+    all.push(...got);
+    if (got.length < 50) break;
+  }
+  const seen = new Set<string>();
+  const books: Book[] = [];
+  for (const b of all) {
+    const pdf = b?.pdfUrl?.potraitUrl, lic = String(b?.license || "");
+    if (!pdf || !/^CC-/.test(lic) || seen.has(b.id) || String(b?.language?.id) !== LR_DHIVEHI) continue;
+    seen.add(b.id);
+    books.push({
+      id: b.id, title: String(b.name || "").trim(), desc: String(b.description || "").replace(/\s+/g, " ").trim().slice(0, 240),
+      level: String(b.readingLevel ?? ""), pages: Number(b.totalPages) || 0,
+      lic: lic.replace(/^CC-/, "CC ").replace(/-(\d+(?:\.\d+)?)$/, " $1"),
+      cover: b.thumborCoverImageUrl || b.coverImageUrl || "", pdf,
+      page: `https://reader.letsreadasia.org/book/${b.masterBookId || b.id}?bookLang=${LR_DHIVEHI}`,
+    });
+  }
+  return json({ books, source: "Let's Read, The Asia Foundation" }, 200, { "Cache-Control": "public, max-age=86400" });
+}
+// Cover pictures, only from Let's Read's own image servers.
+const IMG_HOSTS = ["letsread-images.hamropatro.com", "storage.googleapis.com", "lh3.googleusercontent.com"];
+async function img(raw: string) {
+  let url: URL;
+  try { url = new URL(raw); } catch { return json({ error: "Bad address" }, 400); }
+  if (url.protocol !== "https:" || !IMG_HOSTS.includes(url.hostname)) return json({ error: "Not allowed" }, 403);
+  const r = await fetch(url, { headers: { "User-Agent": UA } });
+  const type = r.headers.get("content-type") || "";
+  if (!r.ok || !/^image\//.test(type)) return json({ error: "No picture" }, 502);
+  const buf = new Uint8Array(await r.arrayBuffer());
+  if (buf.length > 3 * 1024 * 1024) return json({ error: "Too big" }, 413);
+  return new Response(buf, { headers: { ...CORS, "Content-Type": type, "Cache-Control": "public, max-age=604800" } });
 }
 
 // Only ordinary public web addresses; never this server's own network.
@@ -99,5 +143,7 @@ Deno.serve(async req => {
   const q = new URL(req.url).searchParams;
   if (q.has("news")) return news();
   if (q.get("pdf")) return pdf(q.get("pdf")!);
+  if (q.has("kids")) { try { return await kids(); } catch (e) { return json({ error: (e as Error).message }, 502); } }
+  if (q.get("img")) { try { return await img(q.get("img")!); } catch { return json({ error: "No picture" }, 502); } }
   return json({ error: "Nothing asked for." }, 400);
 });
