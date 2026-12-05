@@ -1,8 +1,9 @@
 // Story Shelf helper: fetches things the app can't fetch itself because other sites don't allow it.
 //   GET ?news=1      → latest Dhivehi news headlines (title, link, time, source) as JSON
 //   GET ?pdf=<url>   → the PDF at that web address (or the first PDF linked from that page)
-//   GET ?kids=1      → Let's Read's free Dhivehi children's storybooks (The Asia Foundation, Creative Commons)
-//   GET ?img=<url>   → a book cover picture from Let's Read
+//   GET ?kids=1      → free Dhivehi children's storybooks: Let's Read (The Asia Foundation, Creative Commons, downloadable)
+//                      and Room to Read's Literacy Cloud (read online only: they don't allow downloads)
+//   GET ?img=<url>   → a book cover picture from Let's Read or Literacy Cloud
 // Nothing is stored here; each request is passed straight through.
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "apikey, authorization, content-type" };
@@ -46,6 +47,22 @@ async function news() {
 const LR_DHIVEHI = "5250369328250880";
 type Book = { id: string; title: string; desc: string; level: string; pages: number; lic: string; cover: string; pdf: string; page: string };
 async function kids() {
+  const got = await Promise.allSettled([roomToRead(), letsRead()]);
+  const books = got.flatMap(g => g.status === "fulfilled" ? g.value : []);
+  if (!books.length) throw new Error("No storybooks right now.");
+  return json({ books, failed: got.filter(g => g.status === "rejected").length }, 200, { "Cache-Control": "public, max-age=86400" });
+}
+// Room to Read: no PDF and no download; the app links to the book on literacycloud.org.
+async function roomToRead(): Promise<Book[]> {
+  const r = await fetch("https://literacycloud.org/api/v1/books-search?languages%5B%5D=Dhivehi&per_page=100", { headers: { "User-Agent": UA, "Accept": "application/json" } });
+  if (!r.ok) throw new Error(`Literacy Cloud answered ${r.status}`);
+  return ((await r.json()).data || []).filter((b: any) => b?.slug && b?.title).map((b: any) => ({
+    id: "rtr-" + b.id, title: String(b.title).trim(), desc: String(b.description || "").replace(/\s+/g, " ").trim().slice(0, 240),
+    level: String(b.level ?? ""), pages: 0, lic: "Room to Read", cover: b.coverImage?.sizes?.[2]?.url || b.coverImage?.sizes?.[0]?.url || "",
+    pdf: "", page: `https://literacycloud.org/stories/${b.slug}`,
+  }));
+}
+async function letsRead(): Promise<Book[]> {
   const all: any[] = [];
   for (let c = 0; c < 20; c++) {
     const r = await fetch(`https://letsreadasia.org/api/book/elastic/search/?lId=${LR_DHIVEHI}&limit=50&cursor=${c}`, { headers: { "User-Agent": UA } });
@@ -68,10 +85,10 @@ async function kids() {
       page: `https://reader.letsreadasia.org/book/${b.masterBookId || b.id}?bookLang=${LR_DHIVEHI}`,
     });
   }
-  return json({ books, source: "Let's Read, The Asia Foundation" }, 200, { "Cache-Control": "public, max-age=86400" });
+  return books;
 }
-// Cover pictures, only from Let's Read's own image servers.
-const IMG_HOSTS = ["letsread-images.hamropatro.com", "storage.googleapis.com", "lh3.googleusercontent.com"];
+// Cover pictures, only from Let's Read's and Literacy Cloud's own image servers.
+const IMG_HOSTS = ["letsread-images.hamropatro.com", "storage.googleapis.com", "lh3.googleusercontent.com", "djuc8g2q9bu2u.cloudfront.net"];
 async function img(raw: string) {
   let url: URL;
   try { url = new URL(raw); } catch { return json({ error: "Bad address" }, 400); }
