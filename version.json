@@ -1,16 +1,16 @@
 {
- "version": "1.60",
+ "version": "1.61",
  "apk": 20,
  "minApk": 20,
  "apkUrl": "https://huxsiraj-gif.github.io/story-shelf/dhivehi-vaahaka.apk",
  "files": {
   "index.html": {
-   "sha256": "9449a664495330c9def7ecbac7c31820876baa096244d9ba8a377f9d8cd5cf74",
-   "size": 64049
+   "sha256": "a638a71ed151b588153edb2bdc1f7ba60ee0fe81392ac809d5dacdaae3f62516",
+   "size": 64430
   },
   "app.js": {
-   "sha256": "1787a34bc43806236927222c9b7728cb1937f0a5c90fc16d3322a3902275dd14",
-   "size": 163303
+   "sha256": "66c2584323907a2194c13cfd327e04c25d8153e1ef43f0db7022416b0db80acd",
+   "size": 168121
   },
   "manifest.webmanifest": {
    "sha256": "db85e131d39099b351b943295285893e1da80e3caa8f3d8cb337585c3989b737",
@@ -40,6 +40,18 @@
    "sha256": "e13f69874ce9e000f68852a97cf0cf79176193368189c4fa8e0b8d32414725b5",
    "size": 139180
   },
+  "lib/esbook.js": {
+   "sha256": "8b70a2990432fb5ecaf968f3b267614d6bc7f435ee8bfdb0e1a30b14d21f317e",
+   "size": 11289
+  },
+  "lib/fontkit.min.js": {
+   "sha256": "d8df561b9fba98e24f2e5130e40948809281bbbc55a20c412359f1a0a5eb35a6",
+   "size": 758440
+  },
+  "lib/pdf-lib.min.js": {
+   "sha256": "0f9a5cad07941f0826586c94e089d89b918c46e5c17cf2d5a3c6f666e3bc694f",
+   "size": 525099
+  },
   "lib/pdf.min.mjs": {
    "sha256": "9fab0c910bf1484835c5c2aeb68f7eb3dfce7f9eb435a004526c5af86d70890c",
    "size": 512483
@@ -55,6 +67,30 @@
   "fonts/NotoSansThaana-Regular.woff2": {
    "sha256": "5da53896ee782b2721497bb5518a22de9306e151b9a229954cc34729104bf492",
    "size": 5384
+  },
+  "fonts/es-A.ttf": {
+   "sha256": "f10366a5847fef509deee931f60d615ae70d040dc4da3eb5852f0f4688ec5281",
+   "size": 105044
+  },
+  "fonts/es-L.ttf": {
+   "sha256": "7b5a95a0adca42d72cf5dcb2772cbdc96e52d2069a81a5bd3fa2c763ba9c12ec",
+   "size": 21144
+  },
+  "fonts/es-LB.ttf": {
+   "sha256": "0f9b7e2ce77a4c014c905df56cb078dd845eb1fcce3774bc6c26cd389a452349",
+   "size": 21004
+  },
+  "fonts/es-T.ttf": {
+   "sha256": "1d2708256182594ee21ecbeb7ddb80a8f2feff0ca7f03ed88db9d4690ac4b79b",
+   "size": 12888
+  },
+  "fonts/es-TB.ttf": {
+   "sha256": "ddca0fa8f83991cf7b54323234d40b8628ea2e424dc0c8d5bff9a180b2be982a",
+   "size": 12748
+  },
+  "dict/esfiya.json": {
+   "sha256": "8431a3e374fa112fd5c21bc8bf24db183ba94ad90e7bfaceb12131458e393a02",
+   "size": 630995
   },
   "dict/radheef.json": {
    "sha256": "f61637f26cfd491f382631085cb9444d3ac2ee1542749c9cee027f5892516f3a",
