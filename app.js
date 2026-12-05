@@ -737,6 +737,8 @@ async function loadKids(){
     try { localStorage.setItem("ss-kids", JSON.stringify({ at: kidsAt, books })); } catch {}
   } catch { if (!KIDS) $("#kidsNote").textContent = "Couldn't get the storybooks. Check your internet and try again."; }
 }
+// The saved list from before Room to Read was added has no Room to Read books: fetch again.
+try { const c = JSON.parse(localStorage.getItem("ss-kids") || "null"); if (c?.books && !c.books.some(b => !b.pdf)) localStorage.removeItem("ss-kids"); } catch {}
 const kidsMatch = () => {
   const q = fold($("#kidsQ").value.trim());
   return (KIDS || []).filter(b => (!kidsLevel || (kidsLevel === "4" ? +b.level >= 4 : kidsLevel === "1" ? +b.level <= 1 : b.level === kidsLevel))
@@ -750,8 +752,9 @@ async function renderKids(){
   $("#kidsList").innerHTML = list.slice(0, kidsShow).map(b => `<div class="item book kid">
       ${b.cover ? `<img loading="lazy" alt="" src="${esc(WEB + "?img=" + encodeURIComponent(b.cover))}">` : `<span class="noimg"></span>`}
       <div class="body"><b>${esc(b.title)}</b>${b.desc ? `<q>${esc(b.desc)}</q>` : ""}
-        <span>Level ${esc(b.level || "–")} · ${b.pages} pages · ${esc(b.lic)} · <a href="${esc(b.page)}" target="_blank" rel="noopener">About</a></span></div>
-      ${have.has(b.pdf) ? `<span class="btn ghost" aria-disabled="true">On shelf</span>` : r ? "" : `<button class="btn" data-kid="${esc(b.id)}">Add</button>`}</div>`).join("");
+        <span>Level ${esc(b.level || "–")}${b.pages ? ` · ${b.pages} pages` : ""} · ${b.pdf ? `${esc(b.lic)} · <a href="${esc(b.page)}" target="_blank" rel="noopener">About</a>` : "Room to Read · read online"}</span></div>
+      ${!b.pdf ? `<a class="btn ghost" href="${esc(b.page)}" target="_blank" rel="noopener">Read</a>`
+        : have.has(b.pdf) ? `<span class="btn ghost" aria-disabled="true">On shelf</span>` : r ? "" : `<button class="btn" data-kid="${esc(b.id)}">Add</button>`}</div>`).join("");
   $("#kidsMore").classList.toggle("hidden", list.length <= kidsShow);
 }
 $("#kidsQ").oninput = () => { kidsShow = 30; renderKids(); };
@@ -2000,7 +2003,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.47";
+const APP_VER = "1.48";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
