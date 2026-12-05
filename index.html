@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://kxwuhibzlhdfaytufksu.supabase.co; font-src 'self' blob: data:; connect-src 'self' https://kxwuhibzlhdfaytufksu.supabase.co; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://kxwuhibzlhdfaytufksu.supabase.co; font-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' https://kxwuhibzlhdfaytufksu.supabase.co; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#f4ede1" media="(prefers-color-scheme: light)">
@@ -276,6 +276,17 @@ nav.tabs button.on svg{background:var(--chip)}
 /* Top-bar buttons carry a name under the icon, so each tool is easy to find */
 #reader .icon-btn.lbl{width:auto;min-width:48px;height:auto;min-height:44px;padding:4px 6px;display:inline-flex;flex-direction:column;align-items:center;gap:2px}
 #reader .icon-btn.lbl svg{width:22px;height:22px}
+#rAud.on{color:var(--accent)}
+.audbar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:7;width:min(440px,calc(100% - 24px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.audbar .ab-row{display:flex;align-items:center;gap:8px}
+.audbar .btn{min-height:40px;padding:6px 12px}
+.audbar .ab-note{flex:1;font-size:13px;color:var(--mute);min-width:0}
+.audbar .ab-pg{border:1px dashed var(--line);background:transparent;color:var(--ink);border-radius:10px;padding:6px 10px;min-height:40px;font-weight:600;white-space:nowrap}
+.audbar .ab-rec i{display:inline-block;width:10px;height:10px;border-radius:50%;background:#e74c3c;margin-right:6px;vertical-align:middle}
+.audbar .ab-rec.going{background:#c0392b;color:#fff}
+.audbar .ab-rec.going i{border-radius:2px;background:#fff;animation:abBlink 1s infinite}
+@keyframes abBlink{50%{opacity:.3}}
+#reader.immersive .audbar{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 #reader .icon-btn.lbl span{font-size:10.5px;line-height:1;opacity:.85;white-space:nowrap}
 @media (max-width:370px){#reader .icon-btn.lbl{min-width:42px;padding:4px 3px}#reader .icon-btn.lbl span{font-size:9.5px}}
 /* While reading with the bars hidden: a small bookmark button and a Tools button stay in the corner */
@@ -638,6 +649,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
     <button class="icon-btn lbl" id="rMark" aria-label="Bookmark this page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z"/><path class="plus" d="M12 7.5v5M9.5 10h5"/></svg><span>Bookmark</span></button>
     <button class="icon-btn lbl" id="rFull" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Full screen</span></button>
     <button class="icon-btn lbl" id="rTurn" aria-label="Rotate: read sideways"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="9" height="15" rx="2"/><path d="M7 15h1"/><path d="M15.5 5.5a7 7 0 0 1 5 6.8"/><path d="M22 10.5l-1.5 2.3-2.3-1.6"/><rect x="9" y="15" width="12" height="6" rx="1.5" stroke-dasharray="2 2"/></svg><span>Rotate</span></button>
+    <button class="icon-btn lbl hidden" id="rAud" aria-label="Listen to this story"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><span>Listen</span></button>
     <button class="icon-btn lbl" id="rMarks" aria-label="Bookmarks in this story"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Marks</span></button>
   </div>
   <div class="stage" id="stage">
@@ -676,6 +688,19 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
     <div class="wp-body" id="wpBody"></div>
     <div class="wp-label wp-nearlbl" id="wpNearLbl">Nearby words · tap one</div>
     <div class="wp-foot"><div class="wp-near" id="wpNear"></div><button class="btn ghost" id="wpMore">Full dictionary</button></div>
+  </div>
+  <div class="audbar hidden" id="audBar" role="group" aria-label="Listen and record">
+    <div class="ab-row">
+      <button class="btn" id="abListen">Listen</button>
+      <span class="ab-note" id="abNote"></span>
+      <button class="icon-btn" id="abClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="ab-row" id="abRecRow">
+      <button class="ab-pg" id="abPage" aria-label="Page to record"></button>
+      <button class="btn ab-rec" id="abRec"><i></i><b>Record</b></button>
+      <button class="btn ghost" id="abPlay">Play</button>
+      <button class="btn ghost" id="abDel" aria-label="Delete this page's recording">Delete</button>
+    </div>
   </div>
   <aside class="drawer" id="drawer">
     <header><h3 class="serif">Bookmarks</h3><button class="icon-btn" id="drawerClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></header>
