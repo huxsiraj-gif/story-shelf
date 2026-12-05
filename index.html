@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self' https://kxwuhibzlhdfaytufksu.supabase.co; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#f4ede1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17120e" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Dhivehi Vaahaka: read your PDF stories like a book, with bookmarks and a reading log. Dedicated to Saudhiyya Ali.">
+<meta property="og:title" content="Dhivehi Vaahaka">
+<meta property="og:description" content="Read stories like a book. Dedicated with love to Saudhiyya Ali.">
+<meta property="og:image" content="https://huxsiraj-gif.github.io/story-shelf/brand/logo-full.png">
+<meta property="og:type" content="website">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vaahaka">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Dhivehi Vaahaka</title>
+<style>
+@font-face{font-family:"Thaana";src:url(fonts/NotoSansThaana-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Thaana";src:url(fonts/NotoSansThaana-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+/* --dv: the font for Dhivehi text. Settings can put a font the reader added in front of the built-in one. */
+:root{--dv:"Thaana"}
+:root{
+  --brand:#0b4652;--heart:#d94a3a;
+  --bg:#f4ede1;--paper:#fffaf1;--card:#fffdf8;--ink:#2b1d12;--mute:#7b6656;--line:rgba(43,29,18,.12);
+  --accent:#a3501f;--accent-ink:#fff;--chip:rgba(163,80,31,.10);--shadow:0 6px 18px rgba(60,35,15,.14);
+  --desk:#5b3a24;--desk2:#3d2616;--ribbon:#c0392b;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --bg:#17120e;--paper:#efe6d6;--card:#231b15;--ink:#f1e6d8;--mute:#b7a391;--line:rgba(241,230,216,.12);
+  --accent:#e08a4f;--accent-ink:#1a120c;--chip:rgba(224,138,79,.14);--shadow:0 6px 18px rgba(0,0,0,.4);
+  --desk:#1e1712;--desk2:#0f0b08;--brand:#8fd8d2;color-scheme:dark}}
+:root[data-theme=dark]{
+  --bg:#17120e;--paper:#efe6d6;--card:#231b15;--ink:#f1e6d8;--mute:#b7a391;--line:rgba(241,230,216,.12);
+  --accent:#e08a4f;--accent-ink:#1a120c;--chip:rgba(224,138,79,.14);--shadow:0 6px 18px rgba(0,0,0,.4);
+  --desk:#1e1712;--desk2:#0f0b08;--brand:#8fd8d2;color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif,var(--dv);overflow-x:hidden}
+h1,h2,h3,.serif{font-family:Georgia,"Iowan Old Style","Palatino Linotype",serif,var(--dv)}
+.dv{font-family:var(--dv),sans-serif;direction:rtl}
+.book h3,.continue h3,.item b,#rTitle{unicode-bidi:plaintext}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--accent)}
+.btn{border:0;border-radius:10px;padding:10px 16px;min-height:44px;background:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn.ghost{background:var(--chip);color:var(--accent)}
+.btn.danger{background:transparent;color:#c0392b;border:1px solid rgba(192,57,43,.35)}
+.icon-btn{border:0;background:transparent;width:44px;height:44px;border-radius:12px;display:inline-grid;place-items:center;color:inherit}
+.icon-btn:hover{background:var(--chip)}
+.icon-btn svg{width:22px;height:22px}
+input[type=text],input[type=search],input[type=url],input[type=email],input[type=password],textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-height:44px}
+input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.hidden{display:none!important}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--mute);display:inline-flex;gap:7px;align-items:center;min-height:36px;white-space:nowrap}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--mute);flex:none}
+.chip.sync{padding:6px 10px;min-height:36px;gap:6px}
+.chip.ok i{background:#3a9d5d}.chip.busy i{background:var(--accent);animation:pulse 1s infinite}.chip.warn i{background:#d08a1f}.chip.bad i{background:#c0392b}
+@keyframes pulse{50%{opacity:.25}}
+.field label{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px}
+.pw{position:relative}.pw input{padding-right:52px}.pw .icon-btn{position:absolute;right:2px;top:50%;transform:translateY(-50%);color:var(--mute)}.pw .icon-btn.on{color:var(--accent)}
+.chip.install{background:var(--accent);color:var(--accent-ink);border-color:transparent;font-weight:600}
+.chip.install svg{width:16px;height:16px}
+@media (max-width:430px){.chip.install span{display:none}.chip.install{padding:6px 10px}header.top .row{gap:4px}header.top h1{font-size:18px}header.top .brand{gap:8px}header.top .brand img{width:34px;height:34px}}
+@media (max-width:360px){header.top h1{font-size:16px}header.top .icon-btn{width:36px}header.top .chip.install{padding:6px 8px;min-height:36px}header.top .brand img{width:30px;height:30px}}
+.install-card{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.install-card .qr{width:132px;height:132px;background:#fff;border-radius:10px;padding:6px;flex:none}
+.install-card .txt{flex:1;min-width:200px}
+.steps{margin:6px 0 0;padding-left:20px}.steps li{margin:6px 0}
+.steps svg{width:18px;height:18px;vertical-align:-3px}
+
+/* ---------- App shell ---------- */
+/* Background photo (chosen in Settings, kept on this device): a fixed layer behind everything, faded
+   with the page colour so text stays readable. --bgfade is the strength setting. */
+.bg-pick{display:flex;gap:14px;align-items:center}
+.bg-ctl{flex:1;min-width:0}
+.bg-pick .thumb-bg{width:72px;height:96px;border-radius:10px;background:var(--chip) center/cover no-repeat;flex:none;border:1px solid var(--line)}
+#splash .portrait{width:92px;height:92px;border-radius:50%;object-fit:cover;object-position:35% 20%;border:3px solid #fff;box-shadow:0 8px 20px rgba(8,47,58,.3);margin:18px auto 0;display:block;animation:rise .8s ease-out}
+header.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px}
+header.top .row{max-width:1000px;margin:0 auto;display:flex;align-items:center;gap:12px}
+header.top .brand{flex:1;min-width:0;display:flex;align-items:center;gap:10px}
+header.top .brand img{width:38px;height:38px;border-radius:10px;flex:none;box-shadow:0 2px 6px rgba(8,47,58,.3)}
+header.top h1{font-size:21px;line-height:1.05;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--brand)}
+header.top h1 span{color:var(--accent)}
+header.top .brand small{display:block;font-size:12px;line-height:1.3;color:var(--accent);font-weight:700}
+.upd{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px) + var(--badge,0px));z-index:40;display:flex;align-items:center;gap:10px;max-width:560px;margin:0 auto;background:#0b4652;color:#fff;border-radius:14px;padding:8px 8px 8px 16px;box-shadow:0 10px 30px rgba(0,0,0,.3);font-size:14px}
+.upd span{flex:1}.upd .btn{background:#f6c768;color:#2b1d12;min-height:38px;padding:6px 14px}.upd .icon-btn{color:#fff;width:38px;height:38px}
+.app-foot{text-align:center;color:var(--mute);font-size:13px;line-height:1.7;margin:32px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+.app-foot div:first-child{color:var(--ink);font-weight:600}
+.dedication{text-align:center;margin:36px 0 4px;color:var(--mute);font:italic 14px/1.5 Georgia,serif}
+.dedication b,.about p b,#splash p b{white-space:nowrap}
+.dedication b{font-style:normal;color:var(--heart)}
+.about{display:flex;gap:16px;align-items:center}
+.about img{width:72px;height:72px;border-radius:18px;flex:none;box-shadow:0 4px 12px rgba(8,47,58,.3)}
+.about h3{margin:0;font-size:20px;color:var(--brand)}
+.about .married{margin:8px 0 0;font-style:normal;font-size:14px;color:var(--mute)}.about .married b{color:var(--accent)}
+.about .dv{font-size:18px;color:var(--accent);font-weight:700;text-align:left;margin:2px 0 6px}
+.about p{margin:0;font:italic 14px/1.45 Georgia,serif;color:var(--mute)}
+.about p b{font-style:normal;color:var(--heart)}
+#splash{position:fixed;inset:0;z-index:100;display:grid;place-items:center;text-align:center;padding:24px;background:linear-gradient(160deg,#fbf6ec,#efe2cc);transition:opacity .5s}
+#splash.out{opacity:0;pointer-events:none}
+#splash img{width:132px;height:132px;border-radius:30px;box-shadow:0 14px 34px rgba(8,47,58,.35);animation:rise .7s ease-out}
+#splash h2{font:700 30px/1.1 Georgia,serif;color:#0b4652;margin:22px 0 4px}
+#splash .dv{font-size:24px;font-weight:700;color:#c2452f;text-align:center}
+#splash p{font:italic 16px/1.5 Georgia,serif;color:#7b6656;margin:22px 0 0}
+#splash p b{font-style:normal;color:#c2452f}
+@keyframes rise{from{transform:translateY(14px) scale(.94);opacity:0}to{transform:none;opacity:1}}
+main{max-width:1000px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom,0px) + var(--badge,0px))}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:calc(env(safe-area-inset-bottom,0px) + var(--badge,0px))}
+nav.tabs button{flex:1;max-width:160px;border:0;background:transparent;padding:8px 4px 10px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--mute)}
+nav.tabs button svg{width:22px;height:22px;padding:4px 16px;box-sizing:content-box;border-radius:999px;transition:background .2s}
+nav.tabs button.on{color:var(--accent);font-weight:600}
+nav.tabs button.on svg{background:var(--chip)}
+.section-title{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:22px 0 10px;font-family:system-ui,sans-serif;font-weight:600}
+.empty{text-align:center;color:var(--mute);padding:48px 16px}
+.empty svg{width:64px;height:64px;opacity:.5}
+.empty h2{color:var(--ink);font-size:20px;margin:12px 0 6px}
+
+/* ---------- Library ---------- */
+.continue{display:flex;gap:16px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:var(--shadow);cursor:pointer;text-align:left;width:100%;color:inherit}
+.continue img,.continue .ph{width:76px;aspect-ratio:3/4;object-fit:cover;border-radius:4px 8px 8px 4px;box-shadow:2px 3px 8px rgba(0,0,0,.25);flex:none}
+.continue .meta{flex:1;min-width:0}
+.continue small{color:var(--accent);font-weight:600;text-transform:uppercase;letter-spacing:.06em;font-size:11px}
+.continue h3{margin:2px 0 6px;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:22px 16px}
+.book{border:0;background:transparent;padding:0;text-align:left;color:inherit}
+.cover{position:relative;aspect-ratio:3/4;border-radius:3px 8px 8px 3px;overflow:hidden;background:var(--paper);box-shadow:3px 5px 14px rgba(40,20,5,.28);transition:transform .2s}
+.book:hover .cover,.book:focus-visible .cover{transform:translateY(-4px) rotate(-1deg)}
+.cover img{width:100%;height:100%;object-fit:cover;display:block}
+.cover::before{content:"";position:absolute;inset:0 auto 0 0;width:8px;background:linear-gradient(90deg,rgba(0,0,0,.25),rgba(255,255,255,.15) 60%,transparent);z-index:1}
+.cover .mark{position:absolute;top:-2px;right:10px;width:14px;height:26px;background:var(--ribbon);clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%);z-index:2}
+.ph{display:grid;place-items:center;background:linear-gradient(135deg,#a3501f,#5b2a10);color:#fff3e4;font-family:Georgia,serif;font-size:14px;padding:10px;text-align:center}
+.book h3{font-size:15px;margin:8px 0 2px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.book p{margin:0 0 6px;font-size:12px;color:var(--mute)}
+.search{margin:4px 0 0}
+
+/* ---------- Lists (bookmarks / history / settings) ---------- */
+.list{display:flex;flex-direction:column;gap:10px}
+.item{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.item .thumb{width:44px;aspect-ratio:3/4;border-radius:2px 5px 5px 2px;object-fit:cover;flex:none;box-shadow:1px 2px 5px rgba(0,0,0,.2);font-size:9px;padding:3px}
+.item .body{flex:1;min-width:0}
+.item .body b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .body span{font-size:13px;color:var(--mute)}
+.item .body q{display:block;font-size:13px;font-style:italic;margin-top:2px;quotes:"“" "”"}
+.item.click{cursor:pointer}
+.item.click:hover{border-color:var(--accent)}
+#rdlg{width:min(560px,calc(100vw - 20px));height:min(720px,calc(100dvh - 20px));max-height:calc(100dvh - 20px);padding:14px 16px}
+/* On phones Radheef is a full-screen page that always fits above the keyboard */
+@media (max-width:640px){#rdlg{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0;padding:calc(8px + env(safe-area-inset-top,0px)) 14px calc(8px + env(safe-area-inset-bottom,0px))}}
+.rd-search{position:relative;display:flex;align-items:center}
+.rd-search input{font-family:var(--dv),system-ui,sans-serif;font-size:22px;padding:10px 44px;min-height:54px;border-radius:14px;border:2px solid var(--line);background:var(--bg);-webkit-appearance:none;appearance:none}
+.rd-search input:focus{border-color:var(--accent);outline:none}
+.rd-search input::placeholder{color:var(--mute);opacity:.6;font-size:16px;font-family:system-ui,sans-serif,var(--dv)}
+.rd-search input::-webkit-search-cancel-button{display:none}
+.rd-glass{position:absolute;left:14px;color:var(--mute);display:grid;pointer-events:none}
+.rd-clear{position:absolute;right:6px;border:0;background:var(--chip);color:var(--ink);width:34px;height:34px;border-radius:50%;display:grid;place-items:center;cursor:pointer}
+.rd-tools{display:flex;align-items:center;gap:10px;margin:10px 0 0;min-height:32px}
+.rd-kbd{border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:999px;padding:4px 12px;min-height:36px;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
+.rd-kbd[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.rd-kbd .dv{font-size:15px}
+.rd-tip{font-size:12.5px;color:var(--mute);line-height:1.35;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media (max-height:600px){#rdlg .rd-head{margin-bottom:6px}}
+.rd-tip b{color:var(--ink);font-weight:600}
+.rd-start{padding:6px 2px}
+.rd-start h4{margin:14px 0 8px;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.rd-start .rd-recent button{font-size:18px;padding:6px 14px;background:var(--chip);color:var(--accent)}
+.rd-start p{font-size:13px;color:var(--mute);margin:16px 0 0}
+#rdlg[open]{display:flex;flex-direction:column}
+#rdlg form{display:flex;flex-direction:column;min-height:0;flex:1}
+.rd-head{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+.rd-head h3{margin:0;flex:1;color:var(--brand)}
+.rd-head h3 .dv{font-size:18px;color:var(--accent);margin-left:10px}
+#rdResults{flex:1;min-height:120px;overflow:auto;margin-top:12px;padding-right:2px;overscroll-behavior:contain}
+.rd-note{font-size:13px;color:var(--mute);margin:4px 0 8px}
+.rd-entry{direction:rtl;text-align:right;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:10px}
+.rd-hw{font:700 22px/1.5 var(--dv),sans-serif;color:var(--brand)}
+.rd-wc{display:inline-block;font:700 12px/1.6 var(--dv),sans-serif;color:var(--accent);background:var(--chip);border-radius:999px;padding:0 8px;margin-inline-start:8px;vertical-align:middle}
+.rd-senses{margin:4px 0 0;padding-inline-start:22px;font:17px/1.9 var(--dv),sans-serif}
+.rd-row{display:flex;width:100%;direction:rtl;gap:10px;align-items:baseline;border:0;border-bottom:1px solid var(--line);background:none;padding:9px 4px;text-align:right;cursor:pointer;color:inherit}
+.rd-row b{font:700 17px var(--dv),sans-serif;white-space:nowrap;color:var(--brand)}
+.rd-row span{font:14px var(--dv),sans-serif;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sel{font:inherit;font-size:15px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:42px;max-width:100%}
+.font-preview{font-size:22px;text-align:right;margin:6px 0 0;padding:10px 12px;background:var(--bg);border-radius:10px;line-height:1.7}
+#rdWord{font-family:var(--dv),sans-serif;font-size:24px;text-align:right;min-height:56px}
+.rd-recent{display:flex;flex-wrap:wrap;gap:6px;direction:rtl}
+.rd-label{width:100%;direction:ltr;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin:4px 0 6px}
+.rd-recent button{border:0;font-size:16px;padding:4px 12px;cursor:pointer}
+.pill{display:inline-block;background:var(--chip);color:var(--accent);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}
+.group-h{display:flex;align-items:center;gap:10px;margin:18px 0 8px}
+.group-h h3{margin:0;font-size:17px;flex:1}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:6px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stat b{display:block;font-size:22px;font-family:Georgia,serif;color:var(--accent)}
+.stat small{color:var(--mute);font-size:12px}
+.day{font-size:13px;color:var(--mute);margin:16px 0 6px;font-weight:600}
+
+/* ---------- Settings ---------- */
+.drop{display:block;cursor:pointer;border:2px dashed color-mix(in srgb,var(--accent) 45%,transparent);border-radius:16px;padding:28px 16px;text-align:center;background:var(--chip);transition:background .2s}
+.drop.over{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.drop svg{width:44px;height:44px;color:var(--accent)}
+.drop p{margin:8px 0 14px;color:var(--mute)}
+.progress{margin-top:12px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+/* Settings: one card per section, opened by tapping its row */
+.page-title{font:700 26px/1.2 Georgia,serif;color:var(--brand);margin:4px 2px 14px}
+.grp{background:var(--card);border:1px solid var(--line);border-radius:18px;margin-bottom:12px;box-shadow:0 1px 2px rgba(40,20,5,.05),0 6px 18px rgba(40,20,5,.06);overflow:hidden}
+.grp>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:64px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.grp>summary::-webkit-details-marker{display:none}
+.grp>summary:hover{background:color-mix(in srgb,var(--chip) 60%,transparent)}
+.grp .ico{width:40px;height:40px;border-radius:12px;background:var(--chip);color:var(--accent);display:grid;place-items:center;flex:none}
+.grp .ttl{flex:1;min-width:0}
+.grp .ttl b{display:block;font-size:16px;font-weight:650}
+.grp .ttl small{display:block;color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.grp .chev{color:var(--mute);transition:transform .2s;flex:none}
+#grp-about .chev{display:none}#grp-about summary{cursor:default}
+.grp[open] .chev{transform:rotate(90deg)}
+.grp[open]>summary{border-bottom:1px solid var(--line)}
+.grp-body{padding:14px 16px 18px}
+#manageList .item .body b{white-space:normal;line-height:1.3}
+#manageList .item{flex-wrap:wrap}
+#manageList .item .body{flex:1 1 150px}
+#manageList .item>.icon-btn:nth-last-child(3){margin-left:auto}
+.sub{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);margin:20px 0 10px;font-weight:650}
+.grp-body .about{display:flex;gap:16px;align-items:center}
+/* Frosted cards over the background photo */
+:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 65%,transparent);outline-offset:2px;border-radius:8px}
+.seg{display:inline-flex;flex-wrap:wrap;max-width:100%;background:var(--chip);border-radius:12px;padding:3px}
+.setrow>span{min-width:0}
+.seg button{border:0;background:transparent;padding:8px 14px;border-radius:8px;min-height:38px;color:var(--mute)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:600}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:6px 0}
+
+/* ---------- Reader ---------- */
+#reader{position:fixed;inset:0;z-index:20;background:radial-gradient(ellipse at center,var(--desk),var(--desk2));color:#f6ead8;touch-action:pan-y}
+#reader .bar-top,#reader .bar-bot{position:absolute;left:0;right:0;display:flex;align-items:center;gap:6px;padding:8px 10px;background:rgba(24,14,8,.78);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:opacity .25s,transform .25s;z-index:3}
+#reader .bar-top{top:0}#reader .bar-bot{bottom:0}
+#reader .bar-top{padding-top:calc(8px + env(safe-area-inset-top,0px))}
+#reader .bar-bot{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px) + var(--badge,0px))}
+#reader.immersive .bar-top{opacity:0;transform:translateY(-100%);pointer-events:none}
+#reader.immersive .bar-bot{opacity:0;transform:translateY(100%);pointer-events:none}
+#reader .title{flex:1;min-width:0;font-family:Georgia,serif;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#reader .icon-btn:hover{background:rgba(255,255,255,.12)}
+#reader .icon-btn.on{color:#ff8a7a}
+#reader .icon-btn.on .plus{display:none}
+/* Top-bar buttons carry a name under the icon, so each tool is easy to find */
+#reader .icon-btn.lbl{width:auto;min-width:48px;height:auto;min-height:44px;padding:4px 6px;display:inline-flex;flex-direction:column;align-items:center;gap:2px}
+#reader .icon-btn.lbl svg{width:22px;height:22px}
+#reader .icon-btn.lbl span{font-size:10.5px;line-height:1;opacity:.85;white-space:nowrap}
+@media (max-width:370px){#reader .icon-btn.lbl{min-width:42px;padding:4px 3px}#reader .icon-btn.lbl span{font-size:9.5px}}
+/* While reading with the bars hidden: a small bookmark button and a Tools button stay in the corner */
+.quick{position:absolute;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px) + var(--badge,0px));z-index:3;display:flex;align-items:center;gap:10px;opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .25s,transform .25s}
+#reader.immersive .quick{opacity:1;transform:none;pointer-events:auto}
+/* Modern floating buttons: solid teal circles with a soft shadow; the bookmark turns red when the page is marked */
+.quick .icon-btn{width:48px;height:48px;border-radius:50%;color:#fff;background:rgba(11,70,82,.92);border:1px solid rgba(255,255,255,.22);box-shadow:0 6px 18px rgba(0,0,0,.28),0 1px 3px rgba(0,0,0,.2);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:transform .15s,background .2s}
+.quick .icon-btn:active{transform:scale(.92)}
+#reader .quick .icon-btn:hover{background:rgba(14,88,102,.96)}
+#reader .quick #qMark.on{background:#d94a3a;color:#fff;border-color:rgba(255,255,255,.35)}
+.quick #qTools{width:auto;border-radius:999px;padding:0 18px 0 14px;display:inline-flex;gap:8px;font:600 14px/1 system-ui,sans-serif;letter-spacing:.2px}
+.quick svg{width:22px;height:22px}.quick #qTools svg{width:20px;height:20px}
+.quick #qMark.on .plus{display:none}
+/* Press and hold a word: its meaning from Radheef in a panel at the bottom */
+.stage{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.word-hl{position:absolute;background:rgba(246,199,104,.45);border-radius:4px;pointer-events:none;z-index:1;box-shadow:0 0 0 2px rgba(217,74,58,.55);animation:drop .2s ease-out}
+.wordpop{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:600px;z-index:5;background:var(--card);color:var(--ink);border-radius:20px 20px 0 0;box-shadow:0 -10px 34px rgba(0,0,0,.35);padding:10px 16px calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;max-height:55vh;animation:sheetUp .22s ease-out}
+@keyframes sheetUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.wordpop::before{content:"";width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 6px}
+.wp-head{display:flex;align-items:center;gap:10px}
+.wp-word{flex:1;min-width:0;font-size:26px;font-weight:700;color:var(--brand);text-align:right;direction:rtl;line-height:1.5}
+.wp-word{background:none;border:0;padding:0 2px;cursor:pointer;font-family:var(--dv-font,inherit)}
+.wp-edit{display:inline-flex;align-items:center;gap:5px;flex:none;font:inherit;font-size:13px;font-weight:600;color:var(--accent);background:var(--chip);border:0;border-radius:999px;padding:7px 12px;min-height:36px;cursor:pointer}
+.wp-edit svg{width:16px;height:16px}
+.wp-fix{display:none;flex:1;min-width:0;gap:8px;align-items:center}
+.wp-fix input{flex:1;min-width:0;font-family:var(--dv,inherit);font-size:22px;padding:6px 12px;min-height:46px;border-radius:12px;border:2px solid var(--accent);background:var(--bg);color:var(--ink);text-align:right}
+.wp-fix input:focus{outline:none}
+.wp-fix .btn{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:46px}
+.wp-fix .btn svg{width:18px;height:18px}
+.wordpop.fixing .wp-fix{display:flex}.wordpop.fixing .wp-word,.wordpop.fixing .wp-edit{display:none}
+.wp-tip{display:none;font-size:12.5px;color:var(--mute);margin:6px 2px 0}.wordpop.fixing .wp-tip{display:block}
+.wp-nearlbl{margin-top:10px}
+.wp-miss{background:var(--chip);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14.5px;line-height:1.5}
+.wp-miss b{display:block;font-size:15.5px;margin-bottom:2px}
+.wp-miss button{margin-top:8px}
+#reader .wordpop .icon-btn{color:var(--mute)}
+.wp-body{overflow:auto;margin:4px -4px 0;padding:0 4px}
+.wp-body .rd-entry{padding:8px 0;border-bottom:1px solid var(--line)}.wp-body .rd-entry:last-child{border-bottom:0}
+.wp-body .rd-hw{font-family:var(--dv-font,inherit);font-size:20px}
+.wp-body .rd-senses{font-family:var(--dv-font,inherit)}
+.wp-note{color:var(--mute);font-size:14px;margin:8px 0}
+.wp-label{font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.4px;margin:8px 0 0}
+.wp-foot{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.wp-near{display:flex;gap:6px;flex:1;min-width:0;overflow-x:auto;direction:rtl}
+.wp-near .pill{flex:none;font-size:17px;padding:4px 12px;min-height:36px}
+.wp-near .pill.on{background:var(--accent);color:var(--accent-ink)}
+#wpMore{flex:none;min-height:38px;padding:6px 14px}
+@media (orientation:landscape) and (max-height:600px){.wordpop{max-height:80vh;border-radius:18px;bottom:8px;max-width:520px}}
+.stage{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;perspective:2200px;padding:calc(6px + env(safe-area-inset-top,0px)) calc(6px + env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) calc(6px + env(safe-area-inset-left,0px))}
+#reader.rtl .spread{flex-direction:row-reverse}
+#reader.rtl .bar-bot{flex-direction:row-reverse}
+#reader.rtl #rSlider{direction:rtl}
+#reader.rtl #rPrev svg,#reader.rtl #rNext svg{transform:scaleX(-1)}
+.dirrow{padding:12px 12px 0}
+.dirrow .btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.spread{position:relative;display:flex;box-shadow:0 18px 40px rgba(0,0,0,.5);border-radius:4px;transform-style:preserve-3d}
+.page{position:relative;background:var(--paper);overflow:hidden;display:grid;place-items:center}
+.page canvas{display:block}
+.page.left{border-radius:4px 0 0 4px}
+.page.right{border-radius:0 4px 4px 0}
+.page.single{border-radius:3px 6px 6px 3px}
+.spread.two .page.left::after{content:"";position:absolute;inset:0 0 0 auto;width:40px;background:linear-gradient(90deg,transparent,rgba(0,0,0,.18));pointer-events:none}
+.spread.two .page.right::after{content:"";position:absolute;inset:0 auto 0 0;width:40px;background:linear-gradient(270deg,transparent,rgba(0,0,0,.22));pointer-events:none}
+.page.single::before{content:"";position:absolute;inset:0 auto 0 0;width:18px;background:linear-gradient(90deg,rgba(0,0,0,.16),transparent);pointer-events:none;z-index:1}
+.page .rib{position:absolute;top:-3px;right:18px;width:18px;height:46px;background:var(--ribbon);clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%);z-index:2;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3));animation:drop .35s ease-out}
+@keyframes drop{from{transform:translateY(-100%)}to{transform:none}}
+.flip{position:absolute;top:0;bottom:0;background:var(--paper);backface-visibility:hidden;z-index:4;pointer-events:none;overflow:hidden}
+.flip canvas{display:block}
+.flip.fwd{transform-origin:left center;animation:fwd .55s cubic-bezier(.45,.05,.35,1) forwards}
+.flip.back{transform-origin:right center;animation:back .55s cubic-bezier(.45,.05,.35,1) forwards}
+.flip::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.0),rgba(0,0,0,.25));animation:shade .55s forwards}
+@keyframes fwd{from{transform:rotateY(0)}to{transform:rotateY(-180deg)}}
+@keyframes back{from{transform:rotateY(0)}to{transform:rotateY(180deg)}}
+@keyframes shade{from{opacity:0}to{opacity:1}}
+.tapzone{position:absolute;top:0;bottom:0;width:30%;z-index:2}
+/* Zoom: the page is drawn larger and the stage scrolls; pinch with two fingers or use the buttons */
+.stage{touch-action:pan-x pan-y}
+.stage.zoomed{display:block;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-top:calc(64px + env(safe-area-inset-top,0px));padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
+.stage.zoomed .spread{margin:0 auto;width:max-content}
+.stage.zoomed .tapzone{display:none}
+/* Scroll view (phone turned sideways): pages one under another, read by scrolling down */
+.stage.zoomed.scrollview{padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:calc(40vh + env(safe-area-inset-bottom,0px))}
+#reader .spread.scroll{flex-direction:column;gap:12px;box-shadow:none;background:none;align-items:center}
+.spread.scroll .page{box-shadow:0 6px 18px rgba(0,0,0,.45);border-radius:3px;flex:none}
+.spread.scroll .page canvas{position:absolute;top:0;left:0}
+.zoombar.inbar{position:static;transform:none;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0;flex:none;transition:none}
+#reader.immersive .zoombar.inbar{transform:none}
+.zoombar.inbar .zpct{min-width:50px}
+/* A phone held sideways has little height: slimmer bars, so more lines of the story show */
+@media (orientation:landscape) and (max-height:600px){
+  #reader .bar-top,#reader .bar-bot{padding-top:2px;padding-bottom:2px}
+  #reader .bar-top{padding-top:calc(2px + env(safe-area-inset-top,0px))}
+  #reader .bar-bot{padding-bottom:calc(2px + env(safe-area-inset-bottom,0px) + var(--badge,0px))}
+  #reader .bar-top .icon-btn,#reader .bar-bot .icon-btn{width:40px;height:40px}
+  #reader .icon-btn.lbl{min-width:40px;min-height:40px;padding:0}#reader .icon-btn.lbl span{display:none}
+  /* Sideways the corner buttons get small and slim: two round icons stacked at the right edge, see-through */
+  /* Sideways: two small round buttons stacked at the right edge */
+  .quick{flex-direction:column;gap:8px;top:50%;bottom:auto;right:calc(10px + env(safe-area-inset-right,0px));transform:translate(8px,-50%)}
+  #reader.immersive .quick{transform:translateY(-50%);opacity:.9}
+  .quick .icon-btn{width:40px;height:40px}
+  .quick #qTools{width:40px;padding:0;border-radius:50%}.quick #qTools span{display:none}
+  .quick svg,.quick #qTools svg{width:18px;height:18px}
+  #reader .bar-bot{padding-left:calc(10px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px))}
+  #reader .bar-top{padding-left:calc(10px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px))}
+}
+/* Rotate: the reading view turned on the screen, to be read with the phone held sideways */
+#reader.turned{inset:auto;top:0;left:var(--th,100vw);width:var(--tw,100vh);height:var(--th,100vw);transform-origin:0 0;transform:rotate(90deg)}
+#reader.turned .wordpop{max-height:80%;border-radius:18px;bottom:8px;max-width:520px}
+#reader .icon-btn.lbl.on{color:#f6c768}
+body.turned #toast{right:auto;bottom:auto;top:50%;left:72px;transform:translate(-50%,-50%) rotate(90deg) translateY(20px);max-width:80vh}
+body.turned #toast.show{transform:translate(-50%,-50%) rotate(90deg)}
+#reader.turned .bar-top,#reader.turned .bar-bot{padding-top:2px;padding-bottom:2px}
+#reader.turned .bar-top{padding-top:calc(2px + env(safe-area-inset-top,0px))}
+#reader.turned .bar-bot{padding-bottom:calc(2px + env(safe-area-inset-bottom,0px) + var(--badge,0px))}
+#reader.turned .bar-top .icon-btn,#reader.turned .bar-bot .icon-btn{width:40px;height:40px}
+#reader.turned .icon-btn.lbl{min-width:40px;min-height:40px;padding:0}
+#reader.turned .icon-btn.lbl span{display:none}
+#reader.turned .quick{flex-direction:column;gap:8px;top:50%;bottom:auto;right:calc(10px + env(safe-area-inset-right,0px));transform:translate(8px,-50%)}
+#reader.turned.immersive .quick{transform:translateY(-50%);opacity:.9}
+#reader.turned .quick .icon-btn{width:40px;height:40px}
+#reader.turned .quick #qTools{width:40px;padding:0;border-radius:50%}
+#reader.turned .quick #qTools span{display:none}
+#reader.turned .quick svg,#reader.turned .quick #qTools svg{width:18px;height:18px}
+#reader.turned .bar-bot{padding-left:calc(10px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px))}
+#reader.turned .bar-top{padding-left:calc(10px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px))}
+.stage.zoomed .loading{text-align:center;margin-top:40px}
+.zoombar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(72px + env(safe-area-inset-bottom,0px) + var(--badge,0px));z-index:3;display:flex;align-items:center;gap:2px;padding:4px 6px;border-radius:999px;background:rgba(24,14,8,.78);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 6px 20px rgba(0,0,0,.35);transition:opacity .25s,transform .25s}
+#reader.immersive .zoombar{opacity:0;transform:translate(-50%,40px);pointer-events:none}
+.zoombar .icon-btn{color:#f6ead8;width:44px;height:44px}
+.zoombar .zpct,.zoombar .ztone{font:inherit;font-size:14px;color:#f6ead8;background:none;border:0;min-width:58px;min-height:44px;border-radius:999px;cursor:pointer;font-variant-numeric:tabular-nums}
+.zoombar .zpct:hover,.zoombar .ztone:hover{background:rgba(255,255,255,.12)}
+.zoombar .zsep{width:1px;height:22px;background:rgba(255,255,255,.25);margin:0 4px}
+.zoombar .ztone{display:flex;align-items:center;gap:6px;padding:0 12px}
+.ztone i{width:16px;height:16px;border-radius:50%;border:1.5px solid rgba(255,255,255,.7);background:#fffdf7}
+#reader.tone-sepia .ztone i{background:#f1e2c4}#reader.tone-night .ztone i{background:#1c1c1c}
+/* Page colours: sepia is softer on the eyes; night turns the page dark with light letters */
+#reader.tone-sepia .page,#reader.tone-sepia .flip{background:#f4e6c8}
+#reader.tone-sepia .page canvas,#reader.tone-sepia .flip canvas{filter:sepia(.45) brightness(.96) contrast(1.05)}
+#reader.tone-night{background:#0c0c0c}
+#reader.tone-night .page,#reader.tone-night .flip{background:#121212}
+#reader.tone-night .page canvas,#reader.tone-night .flip canvas{filter:invert(.9) hue-rotate(180deg) contrast(1.1)}
+.tapzone.l{left:0}.tapzone.r{right:0}
+.tapzone.m{left:30%;right:30%;width:auto}
+.slider{flex:1;accent-color:#e08a4f;min-width:60px;height:36px;margin:0}
+.pg{font-variant-numeric:tabular-nums;font-size:14px;min-width:84px;text-align:center}
+.loading{color:#f6ead8;opacity:.8;font-family:Georgia,serif}
+.drawer{position:absolute;top:0;right:0;bottom:0;width:min(360px,88vw);background:var(--card);color:var(--ink);z-index:6;transform:translateX(100%);visibility:hidden;transition:transform .25s,visibility .25s;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.4)}
+.drawer.open{transform:none;visibility:visible}
+.drawer header{display:flex;align-items:center;padding:calc(10px + env(safe-area-inset-top,0px)) 10px 10px 16px;border-bottom:1px solid var(--line)}
+.drawer header h3{flex:1;margin:0}
+.drawer .list{padding:12px;overflow:auto}
+
+/* ---------- Dialog / toast ---------- */
+dialog{border:0;border-radius:16px;padding:20px;background:var(--card);color:var(--ink);width:min(420px,calc(100vw - 32px));box-shadow:0 20px 50px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(20,10,5,.5)}
+dialog h3{margin:0 0 12px}
+dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px) + var(--badge,0px));transform:translateX(-50%) translateY(20px);background:#2b1d12;color:#fff6ea;padding:10px 16px;border-radius:10px;opacity:0;transition:.25s;z-index:50;pointer-events:none;max-width:calc(100vw - 32px)}
+#toast.show{opacity:1;transform:translateX(-50%)}
+@media (max-width:480px){.shelf{grid-template-columns:repeat(2,1fr)}.stats b{font-size:19px}}
+@media (prefers-reduced-motion:reduce){.flip{display:none}.book .cover{transition:none}}
+</style>
+</head>
+<body>
+<div id="splash" role="dialog" aria-label="Dhivehi Vaahaka">
+  <div><img src="icon.svg" alt=""><h2>Dhivehi Vaahaka</h2><div class="dv">ދިވެހި ވާހަކަ</div>
+  <img class="portrait" id="splashPhoto" src="brand/background.jpg" alt="">
+  <p>Dedicated to my loving wife,<br><b>Saudhiyya Ali ♥</b></p></div>
+</div>
+
+<header class="top"><div class="row">
+  <div class="brand"><img src="icon.svg" alt=""><div style="min-width:0"><h1>Dhivehi <span>Vaahaka</span></h1><small class="dv">ދިވެހި ވާހަކަ</small></div></div>
+  <button class="chip install hidden" id="installBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Install</span></button>
+  <button class="chip sync" id="syncChip" data-go="settings" aria-label="Sync"><i></i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-.5 9.5z"/></svg><span class="hidden">…</span></button>
+  <button class="icon-btn" id="themeBtn" aria-label="Switch light or dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+</div></header>
+
+<main>
+  <!-- Library -->
+  <section id="v-library">
+    <div id="continueBox"></div>
+    <div class="section-title" id="shelfTitle">Your stories</div>
+    <input type="search" id="q" class="search hidden" placeholder="Search stories…" aria-label="Search stories">
+    <div style="height:14px"></div>
+    <div class="shelf" id="shelf"></div>
+    <div id="libEmpty" class="empty hidden">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>
+      <h2>Your shelf is empty</h2>
+      <p>Add PDF stories from the Settings page.</p>
+      <button class="btn" data-go="settings" id="libEmptyAdd">Add stories</button>
+    </div>
+    <p class="dedication">Dedicated to my loving wife, <b>Saudhiyya Ali ♥</b></p>
+  </section>
+
+  <!-- Bookmarks -->
+  <section id="v-bookmarks" class="hidden">
+    <div class="section-title">Bookmarks</div>
+    <div id="bmList"></div>
+  </section>
+
+  <!-- History -->
+  <section id="v-history" class="hidden">
+    <div class="section-title">Reading log</div>
+    <div class="stats" id="histStats"></div>
+    <div id="histList"></div>
+  </section>
+
+  <!-- Settings -->
+  <section id="v-settings" class="hidden">
+    <h2 class="page-title">Settings</h2>
+    <details class="grp" data-grp="account" id="grp-account">
+      <summary><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/></svg></span>
+        <span class="ttl"><b>Account &amp; sync</b><small id="sum-account"></small></span>
+        <svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></summary>
+      <div class="grp-body">
+        <div id="acct"></div>
+      </div>
+    </details>
+    <details class="grp" data-grp="install" id="grp-install">
+      <summary><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 7v7M9 11l3 3 3-3"/></svg></span>
+        <span class="ttl"><b>Install the app</b><small id="sum-install"></small></span>
+        <svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></summary>
+      <div class="grp-body">
+        <div id="installCard"></div>
+      </div>
+    </details>
+    <details class="grp" data-grp="stories" id="grp-stories">
+      <summary><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M12 7v6M9 10h6"/></svg></span>
+        <span class="ttl"><b>Stories</b><small id="sum-stories"></small></span>
+        <svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></summary>
+      <div class="grp-body">
+        <div id="addSection">
+    <label class="drop" id="drop">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3-3 3 3"/></svg>
+          <p>Drop PDF files here, or choose them from your device.<br>You can pick several at once.</p>
+          <span class="btn" style="display:inline-block">Choose PDF files</span>
+          <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
+        </label>
+        <div class="progress" id="upProgress"></div>
+        </div>
+        <h4 class="sub">Your stories</h4>
+        <div class="list" id="manageList"></div>
+      </div>
+    </details>
+    <div id="ownerSettings">
+    <details class="grp" data-grp="look" id="grp-look">
+      <summary><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg></span>
+        <span class="ttl"><b>Appearance</b><small id="sum-look"></small></span>
+        <svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></summary>
+      <div class="grp-body">
+        <h4 class="sub" style="margin-top:4px">Dhivehi font</h4>
+      <div class="setrow"><span>Font</span><select id="dvFont" class="sel" aria-label="Dhivehi font"></select></div>
+      <p class="dv font-preview" id="fontPreview">ދިވެހި ވާހަކަ · ރަދީފު · ބަސް</p>
+      <div class="setrow" style="justify-content:flex-start">
+        <label class="btn ghost" style="cursor:pointer">Add a font file<input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2" hidden></label>
+        <button class="btn danger hidden" id="fontRemove">Remove this font</button></div>
+      <p style="margin:2px 0 0;font-size:13px;color:var(--mute)">Add a Unicode Thaana font such as Faruma, MV Faseyha or DM Nala (.ttf or .otf) from this device. It is used for the app&#39;s Dhivehi text; story pages keep their own fonts. The font stays on this device.</p>
+      </div>
+    </details>
+    <details class="grp" data-grp="reading" id="grp-reading">
+      <summary><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z"/></svg></span>
+        <span class="ttl"><b>Reading</b><small id="sum-reading"></small></span>
+        <svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></summary>
+      <div class="grp-body">
+      <div class="setrow"><span>Page layout</span>
+        <div class="seg" id="layoutSeg"><button data-v="auto">Auto</button><button data-v="single">One page</button><button data-v="double">Two pages</button></div></div>
+      <p class="hint" style="margin:4px 0 10px;font-size:13px;color:var(--mute)">Auto: one page on a phone (turned sideways, the pages scroll down one after another), two pages on a tablet or computer held sideways.</p>
+      <div class="setrow"><span>Page-turn animation</span>
+        <div class="seg" id="animSeg"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+      <div class="setrow" id="fsRow"><span>Full screen while reading</span>
+        <div class="seg" id="fsSeg"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+      </div>
+    </details>
+    <details class="grp" data-grp="storage" id="grp-storage">
+      <summary><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span>
+        <span class="ttl"><b>Storage &amp; backup</b><small id="sum-storage"></small></span>
+        <svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></summary>
+      <div class="grp-body">
+      <p id="storeInfo" style="margin:0 0 12px;color:var(--mute)">…</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn danger" id="clearLog">Clear reading log</button>
+        <button class="btn danger" id="clearBm">Remove all bookmarks</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+        <button class="btn" id="backupBtn">Back up everything</button>
+        <label class="btn ghost" id="restoreLabel" style="cursor:pointer">Restore from a backup<input type="file" id="restoreFile" hidden></label>
+      </div>
+      <p id="backupInfo" style="margin:8px 0 0;font-size:13px;color:var(--mute)">A backup is one file with all your stories, bookmarks, reading log, added fonts and settings. Keep it safe, and use it to move your shelf to another phone, the Android app or the new web address. Restoring adds to what is here and never deletes anything.</p>
+      <p style="margin:12px 0 0;font-size:13px;color:var(--mute)">Everything is kept on this device, so it works offline. When you are logged in, stories, bookmarks and the reading log are also saved to your account and kept the same on all your devices; otherwise clearing this browser&#39;s data or uninstalling the app removes them.</p>
+      </div>
+    </details>
+    </div>
+    <details class="grp" data-grp="about" id="grp-about">
+      <summary><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5M12 8h.01"/></svg></span>
+        <span class="ttl"><b>About</b><small id="sum-about"></small></span>
+        <svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></summary>
+      <div class="grp-body">
+        <div class="about">
+      <img src="icon.svg" alt="">
+      <div><h3 class="serif">Dhivehi Vaahaka</h3><div class="dv">ދިވެހި ވާހަކަ</div>
+      <p>Dedicated to my loving wife, <b>Saudhiyya Ali ♥</b></p>
+      <p class="married" id="married">Married on 10 December 2003</p></div>
+        </div>
+      </div>
+    </details>
+  </section>
+  <footer class="app-foot"><div>Hussain Siraj | 7652298</div><div id="appVer"></div></footer>
+</main>
+
+<nav class="tabs">
+  <button data-go="library" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/></svg>Library</button>
+  <button data-go="bookmarks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>Bookmarks</button>
+  <button id="navDict" aria-label="Look up a word in Radheef"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H13M4 19.5V5.5A2.5 2.5 0 0 1 6.5 3H20v7"/><circle cx="17" cy="16" r="3.2"/><path d="M19.4 18.4L22 21"/></svg>Radheef</button>
+  <button data-go="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Log</button>
+  <button data-go="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+</nav>
+
+<!-- Reader -->
+<div id="reader" class="hidden">
+  <div class="bar-top">
+    <button class="icon-btn" id="rClose" aria-label="Close book"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <div class="title" id="rTitle"></div>
+    <button class="icon-btn lbl" id="rDict" aria-label="Look up a word in Radheef" title="Radheef"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H13M4 19.5V5.5A2.5 2.5 0 0 1 6.5 3H20v7"/><circle cx="17" cy="16" r="3.2"/><path d="M19.4 18.4L22 21"/></svg><span>Radheef</span></button>
+    <button class="icon-btn lbl" id="rMark" aria-label="Bookmark this page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z"/><path class="plus" d="M12 7.5v5M9.5 10h5"/></svg><span>Bookmark</span></button>
+    <button class="icon-btn lbl" id="rFull" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Full screen</span></button>
+    <button class="icon-btn lbl" id="rTurn" aria-label="Rotate: read sideways"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="9" height="15" rx="2"/><path d="M7 15h1"/><path d="M15.5 5.5a7 7 0 0 1 5 6.8"/><path d="M22 10.5l-1.5 2.3-2.3-1.6"/><rect x="9" y="15" width="12" height="6" rx="1.5" stroke-dasharray="2 2"/></svg><span>Rotate</span></button>
+    <button class="icon-btn lbl" id="rMarks" aria-label="Bookmarks in this story"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Marks</span></button>
+  </div>
+  <div class="stage" id="stage">
+    <div class="loading" id="rLoading">Opening book…</div>
+    <div class="spread hidden" id="spread"></div>
+    <div class="tapzone l" id="tapL"></div><div class="tapzone m" id="tapM"></div><div class="tapzone r" id="tapR"></div>
+  </div>
+  <div class="zoombar" id="zoomBar" role="group" aria-label="Zoom and page colour">
+    <button class="icon-btn" id="zOut" aria-label="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6"/></svg></button>
+    <button class="zpct" id="zPct" aria-label="Fit the whole page">100%</button>
+    <button class="icon-btn" id="zIn" aria-label="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6M11 8v6"/></svg></button>
+    <span class="zsep"></span>
+    <button class="ztone" id="zTone" aria-label="Page colour"></button>
+  </div>
+  <div class="bar-bot">
+    <button class="icon-btn" id="rPrev" aria-label="Previous page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <input type="range" class="slider" id="rSlider" min="1" value="1" aria-label="Go to page">
+    <span class="pg" id="rPg"></span>
+    <button class="icon-btn" id="rNext" aria-label="Next page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></button>
+  </div>
+  <div class="quick" id="quickBar">
+    <button class="icon-btn" id="qMark" aria-label="Bookmark this page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z"/><path class="plus" d="M12 7.5v5M9.5 10h5"/></svg></button>
+    <button class="icon-btn" id="qTools" aria-label="Show the tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Tools</span></button>
+  </div>
+  <div class="wordpop hidden" id="wordPop" role="dialog" aria-label="Word meaning">
+    <div class="wp-head">
+      <button class="icon-btn" id="wpClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      <button type="button" class="wp-edit" id="wpEdit" aria-label="Word wrong? Correct it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg><span>Correct</span></button>
+      <button type="button" class="wp-word dv" id="wpWord" aria-label="Correct this word"></button>
+      <form class="wp-fix" id="wpFix" autocomplete="off">
+        <button class="btn" type="submit" aria-label="Find this word"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Find</button>
+        <input id="wpIn" class="dv" dir="rtl" lang="dv" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Type the word">
+      </form>
+    </div>
+    <p class="wp-tip" id="wpTip">Type in Dhivehi, or with English letters: <span dir="ltr">lObi → <span class="dv">ލޯބި</span></span></p>
+    <div class="wp-body" id="wpBody"></div>
+    <div class="wp-label wp-nearlbl" id="wpNearLbl">Nearby words · tap one</div>
+    <div class="wp-foot"><div class="wp-near" id="wpNear"></div><button class="btn ghost" id="wpMore">Full dictionary</button></div>
+  </div>
+  <aside class="drawer" id="drawer">
+    <header><h3 class="serif">Bookmarks</h3><button class="icon-btn" id="drawerClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></header>
+    <div class="dirrow"><button class="btn ghost" id="dirBtn"></button></div>
+    <div class="list" id="drawerList"></div>
+  </aside>
+</div>
+
+<dialog id="dlg"><form method="dialog">
+  <h3 id="dlgTitle"></h3>
+  <div id="dlgBody"></div>
+  <div class="acts"><button class="btn ghost" value="cancel" id="dlgCancel">Cancel</button><button class="btn" value="ok" id="dlgOk">OK</button></div>
+</form></dialog>
+<dialog id="rdlg" aria-label="Radheef"><form method="dialog">
+  <div class="rd-head"><h3 class="serif">Radheef<span class="dv">ރަދީފު</span></h3>
+    <button class="icon-btn" value="cancel" aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+  <div class="rd-search">
+    <span class="rd-glass"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span>
+    <input type="search" id="rdWord" dir="rtl" lang="dv" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search a word · ބަސް" aria-label="Word to look up">
+    <button type="button" class="rd-clear hidden" id="rdClear" aria-label="Clear"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+  </div>
+  <div class="rd-tools">
+    <button type="button" class="rd-kbd" id="rdPhon" aria-pressed="true" title="Turn English letters into Thaana as you type">ABC → <span class="dv">ތ</span></button>
+    <span class="rd-tip" id="rdTip"></span>
+  </div>
+  <div id="rdResults" aria-live="polite"></div>
+</form></dialog>
+<div id="updBar" class="upd hidden" role="status"><span></span><button class="btn" id="updGo"></button><button class="icon-btn" id="updClose" aria-label="Later"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+<div id="toast" role="status"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
