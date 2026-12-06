@@ -788,6 +788,17 @@ const byName = (a, b) => {
   if (tx !== ty) return tx ? -1 : 1;
   return tx ? (x < y ? -1 : x > y ? 1 : 0) : x.localeCompare(y, "en", { sensitivity: "base", numeric: true });
 };
+// A Discover story's button: Add, or Remove once it's on the shelf (readers of a shared library just see "On shelf").
+const shelfBtn = (on, src, reader, add) => on ? (reader ? `<span class="btn ghost" aria-disabled="true">On shelf</span>` : `<button class="btn ghost" data-unshelf="${esc(src)}">Remove</button>`) : reader ? "" : add;
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-unshelf]"); if (!b || b.disabled) return;
+  if (isReader()) { toast(onlyOwner()); return; }
+  const s = (await all("stories")).find(x => x.src === b.dataset.unshelf); if (!s) { renderBooks(); return; }
+  if (!await ask("Remove from your shelf?", `<p style="margin:0">“${esc(s.title)}” and its bookmarks will be removed. You can add it again from Discover any time.</p>`, "Remove")) return;
+  b.disabled = true;
+  await removeStory(s);
+  toast(`“${s.title}” removed`); renderBooks(); sync();
+});
 async function renderBooks(){
   renderVK(); renderES();
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean)), r = isReader();
@@ -798,7 +809,7 @@ async function renderBooks(){
       ${!r && list.length > 1 && left ? `<button class="btn ghost" data-bookcat="${esc(c)}" style="margin-inline-start:auto">Add all ${left}</button>` : ""}</div>
       <div class="list">` + list.map(([b, i]) => `<div class="item book"><div class="body">
       <b dir="auto" style="text-align:start">${esc(b.title)}</b><span>${esc(b.sub)}<br>${esc(b.lic)} · ${fmtSize(b.size)} · <a href="${esc(b.page)}" target="_blank" rel="noopener">About</a></span></div>
-      ${have.has(b.pdf) ? `<span class="btn ghost" aria-disabled="true">On shelf</span>` : r ? "" : `<button class="btn" data-book="${i}">Add</button>`}</div>`).join("") + `</div>`;
+      ${shelfBtn(have.has(b.pdf), b.pdf, r, `<button class="btn" data-book="${i}">Add</button>`)}</div>`).join("") + `</div>`;
   }).join("") + (r ? `<p class="ds-small">${esc(onlyOwner())}</p>` : "");
 }
 // Vaahaka.com: its short stories and serials, made into PDFs (with permission) and kept on this app's website.
@@ -814,7 +825,7 @@ async function renderVK(){
   $("#vkNote").textContent = `${list.length} ${list.length === 1 ? "story" : "stories"}${r ? " · " + onlyOwner() : ""}`;
   $("#vkList").innerHTML = list.slice(0, vkShow).map(b => `<div class="item book vk"><div class="body"><b>${esc(b.t)}</b>
       <span>${esc(b.a)} · ${b.s ? `Serial, ${b.n} parts` : "Short story"}${b.y ? " · " + esc(b.y) : ""} · ${fmtSize(b.z)}</span></div>
-      ${have.has(VK_BASE + b.f) ? `<span class="btn ghost" aria-disabled="true">On shelf</span>` : r ? "" : `<button class="btn" data-vk="${esc(b.f)}">Add</button>`}</div>`).join("");
+      ${shelfBtn(have.has(VK_BASE + b.f), VK_BASE + b.f, r, `<button class="btn" data-vk="${esc(b.f)}">Add</button>`)}</div>`).join("");
   $("#vkMore").classList.toggle("hidden", list.length <= vkShow);
 }
 $("#vkKind").onclick = e => { const b = e.target.closest("button"); if (!b) return; vkKind = b.dataset.v; $("#vkKind").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); vkShow = 20; renderVK(); };
@@ -846,7 +857,7 @@ async function renderES(){
   $("#esNote").textContent = `${list.length} ${list.length === 1 ? "story" : "stories"}${r ? " · " + onlyOwner() : ""}`;
   $("#esList").innerHTML = list.slice(0, esShow).map(b => `<div class="item book vk"><div class="body"><b>${esc(b.t)}</b>
       <span>${b.a ? esc(b.a) + " · " : ""}${esc(b.c)} · ${b.s ? `Serial, ${b.n} parts` : "Story"}${b.y ? " · " + esc(b.y) : ""}</span></div>
-      ${have.has(ES_BASE + b.f + ".gz") ? `<span class="btn ghost" aria-disabled="true">On shelf</span>` : r ? "" : `<button class="btn" data-es="${esc(b.f)}">Add</button>`}</div>`).join("");
+      ${shelfBtn(have.has(ES_BASE + b.f + ".gz"), ES_BASE + b.f + ".gz", r, `<button class="btn" data-es="${esc(b.f)}">Add</button>`)}</div>`).join("");
   $("#esMore").classList.toggle("hidden", list.length <= esShow);
 }
 $("#esCats").onclick = e => { const b = e.target.closest("button"); if (!b) return; esCat = b.dataset.v; $("#esCats").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); esShow = 20; renderES(); };
@@ -983,12 +994,16 @@ document.addEventListener("click", async e => {
   } else if (rm) {
     const s = await get("stories", rm.dataset.remove);
     if (!await ask("Delete story?", `<p style="margin:0">“${esc(s.title)}” and its bookmarks will be deleted. Its reading log entries stay.</p>`, "Delete")) return;
-    await del("stories", s.id); await del("files", s.id); await delWhere("marks", s.id); await delWhere("audio", s.id);
-    enqueue("story:" + s.id);
-    const u = urls.get(s.id); if (u) URL.revokeObjectURL(u.url); urls.delete(s.id);
+    await removeStory(s);
     toast("Story deleted"); renderSettings();
   }
 });
+// Deletes a story with its PDF, bookmarks and recordings (reading log entries stay), here and in the cloud.
+async function removeStory(s){
+  await del("stories", s.id); await del("files", s.id); await delWhere("marks", s.id); await delWhere("audio", s.id);
+  enqueue("story:" + s.id);
+  const u = urls.get(s.id); if (u) URL.revokeObjectURL(u.url); urls.delete(s.id);
+}
 $("#clearLog").onclick = async () => { if (await ask("Clear reading log?", "<p style='margin:0'>All reading history will be removed. Stories and bookmarks stay.</p>", "Clear")) { await clear("reads"); enqueue("clear:story_log:" + Date.now()); toast("Reading log cleared"); } };
 $("#clearBm").onclick = async () => { if (await ask("Remove all bookmarks?", "<p style='margin:0'>Every bookmark in every story will be removed.</p>", "Remove")) { await clear("marks"); enqueue("clear:story_bookmarks:" + Date.now()); toast("Bookmarks removed"); } };
 
@@ -2365,7 +2380,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.67";
+const APP_VER = "1.68";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
