@@ -339,17 +339,25 @@ $("#themeBtn").onclick = () => { const dark = document.documentElement.dataset.t
 
 /* ================= Navigation ================= */
 let view = "library";
-const RENDER = { library: () => renderLibrary(), discover: () => renderDiscover(), bookmarks: () => renderBookmarks(), history: () => renderHistory(), settings: () => renderSettings() };
+const RENDER = { library: () => renderLibrary(), discover: () => renderDiscover(), bookmarks: () => renderBookmarks(), history: () => renderHistory(), solitaire: () => openSolitaire(), settings: () => renderSettings() };
 function go(v){
   view = v;
   for (const s of Object.keys(RENDER)) $("#v-" + s).classList.toggle("hidden", s !== v);
-  document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("on", b.dataset.go === (v === "history" ? "settings" : v))); // the log lives in Settings
+  document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("on", b.dataset.go === (v === "history" || v === "solitaire" ? "settings" : v))); // the log and the game live in Settings
+  if (v !== "solitaire" && window.Solitaire) Solitaire.hide();
   scrollTo(0, 0);
   RENDER[v]();
   if (v === "settings") { renderAccount(); renderInstall(); updateSummaries(); }
 }
 let rrT; function rerender(){ clearTimeout(rrT); rrT = setTimeout(() => RENDER[view](), 100); }
 document.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
+
+// Solitaire: its code (lib/solitaire.js) is loaded the first time the game is opened.
+async function openSolitaire(){
+  try { if (!window.Solitaire) await loadScript("lib/solitaire.js"); }
+  catch { $("#solRoot").textContent = "Couldn't load the game. Check your internet and try again."; return; }
+  Solitaire.show($("#solRoot"), { toast });
+}
 
 /* ================= Library ================= */
 async function renderLibrary(){
@@ -2312,7 +2320,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.62";
+const APP_VER = "1.63";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
