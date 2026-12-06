@@ -339,25 +339,17 @@ $("#themeBtn").onclick = () => { const dark = document.documentElement.dataset.t
 
 /* ================= Navigation ================= */
 let view = "library";
-const RENDER = { library: () => renderLibrary(), discover: () => renderDiscover(), bookmarks: () => renderBookmarks(), history: () => renderHistory(), solitaire: () => openSolitaire(), settings: () => renderSettings() };
+const RENDER = { library: () => renderLibrary(), discover: () => renderDiscover(), bookmarks: () => renderBookmarks(), history: () => renderHistory(), settings: () => renderSettings() };
 function go(v){
   view = v;
   for (const s of Object.keys(RENDER)) $("#v-" + s).classList.toggle("hidden", s !== v);
-  document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("on", b.dataset.go === (v === "history" || v === "solitaire" ? "settings" : v))); // the log and the game live in Settings
-  if (v !== "solitaire" && window.Solitaire) Solitaire.hide();
+  document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("on", b.dataset.go === (v === "history" ? "settings" : v))); // the log lives in Settings
   scrollTo(0, 0);
   RENDER[v]();
   if (v === "settings") { renderAccount(); renderInstall(); updateSummaries(); }
 }
 let rrT; function rerender(){ clearTimeout(rrT); rrT = setTimeout(() => RENDER[view](), 100); }
 document.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
-
-// Solitaire: its code (lib/solitaire.js) is loaded the first time the game is opened.
-async function openSolitaire(){
-  try { if (!window.Solitaire) await loadScript("lib/solitaire.js"); }
-  catch { $("#solRoot").textContent = "Couldn't load the game. Check your internet and try again."; return; }
-  Solitaire.show($("#solRoot"), { toast });
-}
 
 /* ================= Library ================= */
 async function renderLibrary(){
@@ -1148,6 +1140,57 @@ async function saveSession(){
   await enqueue("log:" + S.id);
 }
 addEventListener("popstate", () => { if (R.story) closeReader(true); });
+/* ================= Solitaire ================= */
+// The game opens over everything on its own table, full screen in the Android app (like a book), and can be
+// played sideways: the phone's screen is turned where it allows that, otherwise the table is turned on the screen
+// (the same way as the reader). Its code (lib/solitaire.js) is loaded the first time the game is opened.
+const game = $("#game");
+let gameTurnLocked = false;
+const gameWantTurn = () => pref("solTurn", "") === "1";
+const gameTurned = () => game.classList.contains("turned");
+function applyGameTurn(){
+  const on = gameWantTurn() && !gameTurnLocked && innerHeight > innerWidth && !game.classList.contains("hidden");
+  game.classList.toggle("turned", on); document.body.classList.toggle("turned", on);
+  game.style.setProperty("--tw", innerHeight + "px"); game.style.setProperty("--th", innerWidth + "px");
+}
+async function setGameTurn(want){
+  setPref("solTurn", want ? "1" : "");
+  if (want && screen.orientation?.lock) {
+    try {
+      await Promise.race([screen.orientation.lock("landscape"), new Promise((_, no) => setTimeout(no, 900))]);
+      await new Promise(r => setTimeout(r, 500));
+      gameTurnLocked = innerWidth > innerHeight;
+      if (!gameTurnLocked) try { screen.orientation.unlock(); } catch {}
+    } catch { gameTurnLocked = false; }
+  } else if (!want && gameTurnLocked) { try { screen.orientation.unlock(); } catch {} gameTurnLocked = false; }
+  applyGameTurn(); window.Solitaire?.render();
+  if (want && gameTurned()) toast("Turn your phone sideways to play");
+}
+async function openSolitaire(){
+  if (pref("fs", "on") === "on" && canFullscreen()) setFullscreen(true);
+  game.classList.remove("hidden"); document.body.style.overflow = "hidden";
+  history.pushState({ game: true }, "");
+  if (gameWantTurn()) await setGameTurn(true); else applyGameTurn();
+  try { if (!window.Solitaire) await loadScript("lib/solitaire.js"); }
+  catch { $("#solRoot").innerHTML = `<p style="padding:24px">Couldn't load the game. Check your internet and try again.</p>`; return; }
+  Solitaire.show($("#solRoot"), {
+    toast, close: () => closeSolitaire(),
+    turn: () => setGameTurn(!gameWantTurn()), wantTurn: gameWantTurn, turned: gameTurned,
+    canFull: canFullscreen, isFull: () => fsOn, full: () => setFullscreen(!fsOn),
+  });
+}
+function closeSolitaire(fromPop){
+  if (game.classList.contains("hidden")) return;
+  window.Solitaire?.hide();
+  game.classList.add("hidden"); game.classList.remove("turned"); document.body.classList.remove("turned"); document.body.style.overflow = "";
+  if (gameTurnLocked) { try { screen.orientation.unlock(); } catch {} gameTurnLocked = false; }
+  setFullscreen(false);
+  if (!fromPop) history.back();
+}
+$("#openSol").onclick = openSolitaire;
+addEventListener("popstate", () => { if (!game.classList.contains("hidden")) closeSolitaire(true); });
+addEventListener("resize", () => { if (!game.classList.contains("hidden")) { applyGameTurn(); setTimeout(() => window.Solitaire?.render(), 80); } });
+
 document.addEventListener("visibilitychange", () => { if (document.hidden && R.session) saveSession().then(() => sync()); });
 addEventListener("pagehide", () => { if (R.session) saveSession(); });
 
@@ -2320,7 +2363,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.65";
+const APP_VER = "1.66";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
