@@ -865,7 +865,7 @@ $("#esMore").onclick = () => { esShow += 20; renderES(); };
 // The PDF maker (pdf-lib, fontkit and the fonts) is loaded the first time a story is added.
 let esKit = null;
 // The app version goes on the address, so a browser never mixes a new page with an old cached script.
-const loadScript = src => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src + "?v=" + APP_VER; s.onload = ok; s.onerror = no; document.head.append(s); });
+const loadScript = (src, fresh) => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src + "?v=" + APP_VER + (fresh ? "&t=" + Date.now() : ""); s.onload = ok; s.onerror = no; document.head.append(s); });
 function esLoad(){
   return esKit ||= (async () => {
     if (!window.PDFLib) await loadScript("lib/pdf-lib.min.js");
@@ -1187,7 +1187,7 @@ async function openSolitaire(){
   game.classList.remove("hidden"); document.body.style.overflow = "hidden";
   history.pushState({ game: true }, "");
   if (gameWantTurn()) await setGameTurn(true); else applyGameTurn();
-  try { if (!window.Solitaire) await loadScript("lib/solitaire.js"); }
+  try { await loadSolitaire(); }
   catch { $("#solRoot").innerHTML = `<p style="padding:24px">Couldn't load the game. Check your internet and try again.</p>`; return; }
   Solitaire.show($("#solRoot"), {
     toast, close: () => closeSolitaire(),
@@ -1195,6 +1195,16 @@ async function openSolitaire(){
     canFull: canFullscreen, isFull: () => fsOn, full: () => setFullscreen(!fsOn),
   });
   if (!pref("solTip", "")) { setPref("solTip", "1"); setTimeout(() => toast("Tap a card to move it, or drag it. Tap the pack for more cards."), 600); }
+}
+// The game's code must be the version this app was made with. A stale copy kept by the phone's browser is
+// thrown away and fetched again straight from the server.
+const SOL_BUILD = 2;
+async function loadSolitaire(){
+  if (window.Solitaire?.build === SOL_BUILD) return;
+  window.Solitaire = undefined; await loadScript("lib/solitaire.js");
+  if (window.Solitaire?.build === SOL_BUILD) return;
+  window.Solitaire = undefined; await loadScript("lib/solitaire.js", true);
+  if (window.Solitaire?.build !== SOL_BUILD) throw new Error("old game code");
 }
 function closeSolitaire(fromPop){
   if (game.classList.contains("hidden")) return;
@@ -2380,7 +2390,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.68";
+const APP_VER = "1.69";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
