@@ -780,12 +780,20 @@ const onlyOwner = () => `Only ${SB?.reader?.ownerEmail || "the library owner"} c
 
 try { localStorage.removeItem("ss-news"); } catch {} // the news list was removed in 1.54
 
+// Discover lists are in order of story name: Dhivehi names first, in alphabet order (ހ ށ ނ ރ ބ …, which is
+// also Thaana's order in Unicode), then English ones A to Z. Quote marks and other signs at the start are skipped.
+const nameKey = t => String(t || "").replace(/^[^\p{L}\p{N}]+/u, "");
+const byName = (a, b) => {
+  const x = nameKey(a), y = nameKey(b), tx = /^[\u0780-\u07BF]/.test(x), ty = /^[\u0780-\u07BF]/.test(y);
+  if (tx !== ty) return tx ? -1 : 1;
+  return tx ? (x < y ? -1 : x > y ? 1 : 0) : x.localeCompare(y, "en", { sensitivity: "base", numeric: true });
+};
 async function renderBooks(){
   renderVK(); renderES();
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean)), r = isReader();
   const cats = [...new Set(FREE_BOOKS.map(b => b.cat))];
   $("#booksList").innerHTML = cats.map(c => {
-    const list = FREE_BOOKS.map((b, i) => [b, i]).filter(([b]) => b.cat === c), left = list.filter(([b]) => !have.has(b.pdf)).length;
+    const list = FREE_BOOKS.map((b, i) => [b, i]).filter(([b]) => b.cat === c).sort(([p], [q]) => byName(p.title, q.title)), left = list.filter(([b]) => !have.has(b.pdf)).length;
     return `<div class="group-h"><h3 class="serif">${esc(c)}</h3><span class="pill">${list.length}</span>
       ${!r && list.length > 1 && left ? `<button class="btn ghost" data-bookcat="${esc(c)}" style="margin-inline-start:auto">Add all ${left}</button>` : ""}</div>
       <div class="list">` + list.map(([b, i]) => `<div class="item book"><div class="body">
@@ -798,7 +806,7 @@ async function renderBooks(){
 const VK_BASE = "https://huxsiraj-gif.github.io/story-shelf/books/vaahaka/", VK_CAT = "Vaahaka.com";
 let VK = null, vkShow = 20, vkKind = "";
 async function renderVK(){
-  if (!VK) try { const r = await fetch("dict/vaahaka.json"); if (!r.ok) throw 0; VK = await r.json(); }
+  if (!VK) try { const r = await fetch("dict/vaahaka.json"); if (!r.ok) throw 0; VK = (await r.json()).sort((p, q) => byName(p.t, q.t)); }
     catch { $("#vkNote").textContent = "Couldn't load the Vaahaka.com list. Check your internet and try again."; return; }
   const r = isReader();
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean));
@@ -826,7 +834,7 @@ const ES_BASE = "https://huxsiraj-gif.github.io/story-shelf/books/esfiya/", ES_C
 const ES_CATS = ["Love", "Sorrow", "Funny", "Horror", "Religious", "True story", "Kids", "Poems", "Articles", "Creative writing", "Short story", "Other"];
 let ES = null, esShow = 20, esCat = "";
 async function renderES(){
-  if (!ES) try { const r = await fetch("dict/esfiya.json"); if (!r.ok) throw 0; ES = await r.json(); }
+  if (!ES) try { const r = await fetch("dict/esfiya.json"); if (!r.ok) throw 0; ES = (await r.json()).sort((p, q) => byName(p.t, q.t)); }
     catch { $("#esNote").textContent = "Couldn't load the Esfiya.com list. Check your internet and try again."; return; }
   const r = isReader();
   if (!$("#esCats").children.length) {
@@ -2304,7 +2312,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.61";
+const APP_VER = "1.62";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
