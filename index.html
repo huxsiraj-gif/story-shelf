@@ -123,18 +123,18 @@ nav.tabs button.on svg{background:var(--chip)}
 #vkBox .search{margin-top:4px}
 .item.vk .body b{white-space:normal;direction:rtl;text-align:right;font-family:var(--dv),system-ui,sans-serif;font-size:16px;line-height:1.6}
 #solRoot{position:relative}
-.sol-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-.sol-bar .sol-stat{flex:1;min-width:120px;color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums}
-.sol-bar .btn{padding:8px 12px}
-.sol-board{position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;--cw:48px;--ch:67px}
+.sol-bar{display:flex;align-items:center;gap:6px;margin-bottom:12px}
+.sol-bar .sol-stat{flex:1;min-width:0;color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sol-bar .btn{padding:8px 11px;font-size:14px;white-space:nowrap;flex:none}
+.sol-board{margin:0 -12px;position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;--cw:48px;--ch:67px}
 .sol-slot,.sol-card{position:absolute;left:0;top:0;width:var(--cw);height:var(--ch);border-radius:calc(var(--cw)*.1);box-sizing:border-box}
 .sol-slot{border:2px dashed var(--line);display:grid;place-items:center;color:var(--line);font:700 calc(var(--cw)*.36)/1 system-ui,sans-serif}
 .sol-slot.stock{color:var(--mute);cursor:pointer}
 .sol-card{background:#fffdf8;color:#1f160f;border:1px solid rgba(43,29,18,.28);box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .18s ease;touch-action:none;cursor:pointer;overflow:hidden;font-family:system-ui,sans-serif}
 .sol-card.red{color:#b3261e}
-.sol-card .cr{position:absolute;top:5%;left:8%;font-weight:700;font-size:calc(var(--cw)*.32);line-height:1;text-align:center;letter-spacing:-.04em}
-.sol-card .cr i{display:block;font-style:normal;font-size:.82em;margin-top:1px}
-.sol-card .cs{position:absolute;right:7%;bottom:5%;font-size:calc(var(--cw)*.56);line-height:1}
+.sol-card .cr{position:absolute;top:4%;left:6%;font-weight:700;font-size:calc(var(--cw)*.38);line-height:1;letter-spacing:-.05em;white-space:nowrap}
+.sol-card .cr i{font-style:normal;font-size:.8em;margin-left:1px}
+.sol-card .cs{position:absolute;left:0;right:0;bottom:10%;text-align:center;font-size:calc(var(--cw)*.7);line-height:1}
 .sol-card.down{background:repeating-linear-gradient(45deg,#a3501f 0 4px,#8a4019 4px 8px);border:2px solid #fffdf8;box-shadow:0 0 0 1px rgba(43,29,18,.3)}
 .sol-card.down>*{display:none}
 .sol-card.drag{transition:none;box-shadow:0 10px 22px rgba(0,0,0,.35)}
