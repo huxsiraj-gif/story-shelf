@@ -853,7 +853,8 @@ $("#esCats").onclick = e => { const b = e.target.closest("button"); if (!b) retu
 $("#esMore").onclick = () => { esShow += 20; renderES(); };
 // The PDF maker (pdf-lib, fontkit and the fonts) is loaded the first time a story is added.
 let esKit = null;
-const loadScript = src => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
+// The app version goes on the address, so a browser never mixes a new page with an old cached script.
+const loadScript = src => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src + "?v=" + APP_VER; s.onload = ok; s.onerror = no; document.head.append(s); });
 function esLoad(){
   return esKit ||= (async () => {
     if (!window.PDFLib) await loadScript("lib/pdf-lib.min.js");
@@ -1178,6 +1179,7 @@ async function openSolitaire(){
     turn: () => setGameTurn(!gameWantTurn()), wantTurn: gameWantTurn, turned: gameTurned,
     canFull: canFullscreen, isFull: () => fsOn, full: () => setFullscreen(!fsOn),
   });
+  if (!pref("solTip", "")) { setPref("solTip", "1"); setTimeout(() => toast("Tap a card to move it, or drag it. Tap the pack for more cards."), 600); }
 }
 function closeSolitaire(fromPop){
   if (game.classList.contains("hidden")) return;
@@ -2363,7 +2365,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.66";
+const APP_VER = "1.67";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
