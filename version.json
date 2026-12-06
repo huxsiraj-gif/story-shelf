@@ -1,15 +1,15 @@
 {
- "version": "1.63",
+ "version": "1.64",
  "apk": 20,
  "minApk": 20,
  "apkUrl": "https://huxsiraj-gif.github.io/story-shelf/dhivehi-vaahaka.apk",
  "files": {
   "index.html": {
-   "sha256": "f08f769a4230cdc69f5c0d181ab043d7a658f2008b1a007aa38b1c0029828a55",
-   "size": 67619
+   "sha256": "0dd8d2f030bb31e3164c783d8cf1bd5998ddf4c5665b008758457f0c3e1de6b9",
+   "size": 67728
   },
   "app.js": {
-   "sha256": "1170e89e251a5a9afe3f76f3bd9f206694fd9f19841e75c627e695bf4c3abac9",
+   "sha256": "4d423d4842e85f2ac3e7ec1a1cc7d1c82f91968f5ab147fd057126cd40e3efd7",
    "size": 169298
   },
   "manifest.webmanifest": {
@@ -61,8 +61,8 @@
    "size": 1312452
   },
   "lib/solitaire.js": {
-   "sha256": "920729b654d2a42db5525103eab2c52d419583989f431ad5e33feb377bc9112b",
-   "size": 14694
+   "sha256": "131224c3660ae9206cf1af237f16aa4ae06bb5612aa0e1d7ee64bce2ea2fd1fb",
+   "size": 14872
   },
   "fonts/NotoSansThaana-Bold.woff2": {
    "sha256": "1cbb33a8897c2a934a000320175c7dc7bfa5d869471af0392c6d7c26cdd0a32a",
