@@ -208,6 +208,14 @@ nav.tabs button.on svg{background:var(--chip)}
 .dg-who{display:flex;flex-direction:column;line-height:1.2}.dg-who b{font:600 14px Outfit,system-ui,sans-serif}.dg-st{font:700 10px Outfit,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
 .dg-seat.me.on .dg-st{color:#f3c95c;opacity:1}
 .dg-area:not(.wide) .dg-seat.me{padding:4px;border-radius:999px}.dg-area:not(.wide) .dg-seat.me .dg-who{display:none}
+.sol-card.dg-c{background:linear-gradient(170deg,#fffdf7 0%,#f3eee2 100%);border:1px solid rgba(0,0,0,.08);border-radius:calc(var(--cw)*.12);color:#1b2230}
+.sol-card.dg-c.red{color:#d43a35}
+.sol-card.dg-c .cr{flex-direction:column;align-items:center;gap:0;top:5%;left:7%;font-size:calc(var(--cw)*.3);font-weight:700;letter-spacing:-.03em;line-height:1}
+.sol-card.dg-c .cr i{font-size:.85em;margin-top:1px}
+.sol-card.dg-c .cr.br{top:auto;left:auto;bottom:5%;right:7%;font-size:calc(var(--cw)*.3);opacity:1}
+.sol-card.dg-c .cs{top:50%;transform:translateY(-42%);font-size:calc(var(--cw)*.58)}
+.sol-card.dg-c .cs.ace{font-size:calc(var(--cw)*.6)}
+.dg-hand .sol-card.dg-c .cr.br{display:none}
 .dg-hand{grid-area:hand;--cw:var(--hw);--ch:calc(var(--hw)*1.4);display:flex;justify-content:center;align-items:flex-end;padding:22px 4px 8px;min-width:0;min-height:calc(var(--hw)*1.4 + 30px)}
 .dg-hand .sol-card{position:relative;flex:none;margin-left:calc(var(--hw)*-.44);transform-origin:50% 120%;transform:translateY(calc(var(--y,0px) - var(--lift,0px))) rotate(var(--r,0deg));transition:transform .15s ease;box-shadow:-2px 2px 6px rgba(0,0,0,.28)}
 .dg-hand .sol-card:first-child{margin-left:0}
@@ -230,9 +238,26 @@ nav.tabs button.on svg{background:var(--chip)}
 @media (max-width:520px){#diguRoot .sol-top .sb span{display:none}}
 #game.turned #diguRoot .sol-top .sb span{display:inline}
 .dg-over>div,.dg-help>div{max-width:360px!important;max-height:calc(100% - 32px);overflow:auto}
+.dg-over>div{background:linear-gradient(180deg,#0f3d28,#0a2a1c)!important;color:#f4f1e8!important;border:1px solid rgba(243,201,92,.18)}
+.sol-win.dg-over h3{color:#f3c95c}
+.dg-over .dg-tbl th{color:rgba(244,241,232,.55)}.dg-over .dg-tbl td{border-top-color:rgba(255,255,255,.1)}.dg-over .dg-tbl tr.w td{color:#f3c95c}
+.dg-over .btn{background:linear-gradient(180deg,#f6d77d,#d9a73c);color:#2b1d12;font-weight:700}
 .dg-over .sol-trophy{font-size:34px;margin-bottom:2px}.dg-over h3{font-size:21px!important}.dg-over>div{padding:16px 20px!important}
 @media (max-height:500px){.dg-over>div{max-width:560px!important;display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-items:center}.dg-over .sol-trophy,.dg-over h3{grid-column:1/-1}.dg-over .sol-trophy{display:none}.dg-over .btn{grid-column:1/-1;justify-self:center}.dg-tbl{margin:0 0 10px;font-size:13px}.dg-tbl td{padding:3px 4px}}
-.dg-help p{font-size:14px!important;color:var(--ink)!important}
+.dg-help>div.dg-howto{max-width:440px!important;background:linear-gradient(180deg,#0f3d28,#0a2a1c);color:#f4f1e8;border:1px solid rgba(243,201,92,.18);text-align:center;padding:20px 18px!important}
+.dg-kick{display:block;font:700 11px Outfit,system-ui,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#f3c95c;margin-bottom:6px}
+.sol-win .dg-howto h3{margin:0 0 6px;font:700 21px/1.2 Outfit,system-ui,sans-serif;color:#fff}
+.sol-win .dg-lead{margin:0 0 14px;font-size:13.5px;color:rgba(244,241,232,.75);line-height:1.45}
+.dg-ex{--cw:30px;--ch:42px;display:flex;flex-wrap:wrap;justify-content:center;gap:10px 14px;margin-bottom:14px}
+.dg-ex figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:6px}
+.dg-ex figcaption{font:700 9.5px Outfit,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#f3c95c}
+.dg-ex .dg-grp .sol-card{margin-left:-8px}.dg-ex .dg-grp .sol-card:first-child{margin-left:0}
+.dg-ex .sol-card .cr.br{display:none}
+.dg-steps3{list-style:none;margin:0 0 16px;padding:0;display:flex;flex-direction:column;gap:8px;text-align:start;counter-reset:st}
+.dg-steps3 li{counter-increment:st;position:relative;padding:10px 12px 10px 50px;border-radius:14px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.07)}
+.dg-steps3 li::before{content:"0" counter(st);position:absolute;left:12px;top:9px;font:700 20px/1 Outfit,system-ui,sans-serif;color:rgba(243,201,92,.7)}
+.dg-steps3 b{display:block;font:700 14px Outfit,system-ui,sans-serif;margin-bottom:2px}.dg-steps3 span{font-size:12.5px;line-height:1.45;opacity:.75}
+.dg-howto .btn{background:linear-gradient(180deg,#f6d77d,#d9a73c);color:#2b1d12;font-weight:700}
 .dg-show{--cw:34px;--ch:48px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:8px 0 12px}
 .dg-grp{display:flex}.dg-grp .sol-card{position:relative;margin-left:-14px}.dg-grp .sol-card:first-child{margin-left:0}
 .dg-tbl{width:100%;border-collapse:collapse;margin:4px 0 16px;font-size:14px}.dg-tbl th{font-size:11.5px;color:var(--mute);font-weight:600;text-align:right;padding:4px}.dg-tbl td{padding:5px 4px;text-align:right;border-top:1px solid var(--line)}.dg-tbl td:first-child{text-align:left}.dg-tbl tr.w td{color:var(--accent);font-weight:700}
