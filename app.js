@@ -801,17 +801,36 @@ document.addEventListener("click", async e => {
   await removeStory(s);
   toast(`“${s.title}” removed`); renderBooks(); sync();
 });
+// Discover's groups fold away; the ones left open stay open next time.
+const dsOpen = new Set(Array.isArray(pref("dsOpen", [])) ? pref("dsOpen", []) : []);
+const CHEV = '<svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>';
+const DS_ICONS = {
+  Grammar: '<path d="M4 20l5-14h2l5 14M6.5 14h7"/><path d="M18 9v11"/>',
+  Basthoora: '<path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/>',
+  Religious: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  Learning: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c2 2 10 2 12 0v-5"/>',
+  Dictionaries: '<path d="M4 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2z"/><circle cx="11" cy="11" r="3"/><path d="M13.2 13.2L16 16"/>',
+};
+const dsIcon = c => `<span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${DS_ICONS[c] || '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/>'}</svg></span>`;
+$("#v-discover").addEventListener("toggle", e => {
+  const d = e.target; if (!d.matches?.("details[data-ds]")) return;
+  d.open ? dsOpen.add(d.dataset.ds) : dsOpen.delete(d.dataset.ds);
+  setPref("dsOpen", [...dsOpen]);
+}, true);
+document.querySelectorAll("#v-discover details[data-ds]").forEach(d => { d.open = dsOpen.has(d.dataset.ds); });
 async function renderBooks(){
   renderVK(); renderES();
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean)), r = isReader();
   const cats = [...new Set(FREE_BOOKS.map(b => b.cat))];
   $("#booksList").innerHTML = cats.map(c => {
     const list = FREE_BOOKS.map((b, i) => [b, i]).filter(([b]) => b.cat === c).sort(([p], [q]) => byName(p.title, q.title)), left = list.filter(([b]) => !have.has(b.pdf)).length;
-    return `<div class="group-h"><h3 class="serif">${esc(c)}</h3><span class="pill">${list.length}</span>
-      ${!r && list.length > 1 && left ? `<button class="btn ghost" data-bookcat="${esc(c)}" style="margin-inline-start:auto">Add all ${left}</button>` : ""}</div>
-      <div class="list">` + list.map(([b, i]) => `<div class="item book"><div class="body">
+    const on = list.length - left;
+    return `<details class="grp ds" data-ds="b:${esc(c)}"${dsOpen.has("b:" + c) ? " open" : ""}><summary>${dsIcon(c)}
+      <span class="ttl"><b>${esc(c)}</b><small>${list.length} ${list.length === 1 ? "book" : "books"}${on ? ` · ${on} on your shelf` : ""}</small></span>${CHEV}</summary>
+      <div class="grp-body ds-body">${!r && list.length > 1 && left ? `<div class="ds-actions"><button class="btn ghost" data-bookcat="${esc(c)}">Add all ${left}</button></div>` : ""}
+      <div class="list dlist">` + list.map(([b, i]) => `<div class="item book"><div class="body">
       <b dir="auto" style="text-align:start">${esc(b.title)}</b><span>${esc(b.sub)}<br>${esc(b.lic)} · ${fmtSize(b.size)} · <a href="${esc(b.page)}" target="_blank" rel="noopener">About</a></span></div>
-      ${shelfBtn(have.has(b.pdf), b.pdf, r, `<button class="btn" data-book="${i}">Add</button>`)}</div>`).join("") + `</div>`;
+      ${shelfBtn(have.has(b.pdf), b.pdf, r, `<button class="btn" data-book="${i}">Add</button>`)}</div>`).join("") + `</div></div></details>`;
   }).join("") + (r ? `<p class="ds-small">${esc(onlyOwner())}</p>` : "");
 }
 // Vaahaka.com: its short stories and serials, made into PDFs (with permission) and kept on this app's website.
@@ -824,6 +843,8 @@ async function renderVK(){
   const r = isReader();
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean));
   const list = VK.filter(b => (vkKind === "" || String(b.s) === vkKind));
+  const vkOn = VK.filter(b => have.has(VK_BASE + b.f)).length;
+  $("#vkSum").textContent = `${VK.length.toLocaleString("en")} short stories and serials${vkOn ? ` · ${vkOn} on your shelf` : ""}`;
   $("#vkNote").textContent = `${list.length} ${list.length === 1 ? "story" : "stories"}${r ? " · " + onlyOwner() : ""}`;
   $("#vkList").innerHTML = list.slice(0, vkShow).map(b => `<div class="item book vk"><div class="body"><b>${esc(b.t)}</b>
       <span>${esc(b.a)} · ${b.s ? `Serial, ${b.n} parts` : "Short story"}${b.y ? " · " + esc(b.y) : ""} · ${fmtSize(b.z)}</span></div>
@@ -856,6 +877,8 @@ async function renderES(){
   }
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean));
   const list = esCat ? ES.filter(b => b.c === esCat) : ES;
+  const esOn = ES.filter(b => have.has(ES_BASE + b.f + ".gz")).length;
+  $("#esSum").textContent = `${ES.length.toLocaleString("en")} stories: love, horror, religious and more${esOn ? ` · ${esOn} on your shelf` : ""}`;
   $("#esNote").textContent = `${list.length} ${list.length === 1 ? "story" : "stories"}${r ? " · " + onlyOwner() : ""}`;
   $("#esList").innerHTML = list.slice(0, esShow).map(b => `<div class="item book vk"><div class="body"><b>${esc(b.t)}</b>
       <span>${b.a ? esc(b.a) + " · " : ""}${esc(b.c)} · ${b.s ? `Serial, ${b.n} parts` : "Story"}${b.y ? " · " + esc(b.y) : ""}</span></div>
@@ -2399,7 +2422,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.70";
+const APP_VER = "1.71";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
@@ -2415,7 +2438,7 @@ $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "And
 /* ================= Settings sections ================= */
 // Every section starts closed when the app opens, each showing a one-line summary; tap one to open it.
 // About is always open (it can't be closed).
-document.querySelectorAll("details.grp").forEach(d => { d.open = d.dataset.grp === "about"; });
+document.querySelectorAll("details.grp[data-grp]").forEach(d => { d.open = d.dataset.grp === "about"; }); // Settings groups (Discover remembers its own)
 $("#grp-about summary").addEventListener("click", e => e.preventDefault());
 try { localStorage.removeItem("ss-openGrps"); } catch {}
 let sumT;
