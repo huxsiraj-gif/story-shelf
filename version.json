@@ -1,15 +1,15 @@
 {
- "version": "1.72",
+ "version": "1.73",
  "apk": 20,
  "minApk": 20,
  "apkUrl": "https://huxsiraj-gif.github.io/story-shelf/dhivehi-vaahaka.apk",
  "files": {
   "index.html": {
-   "sha256": "df78f3732eb21ef1e9376ef6bfee54d849b5b52e7246c489dc29c12297d3363d",
-   "size": 73833
+   "sha256": "e85780af37eae5544327c2d438ef08f03e5e046eb2ad082117f48a3b3c2c59b3",
+   "size": 74167
   },
   "app.js": {
-   "sha256": "76bc933357a048e7bdb530f7e74344f3eae77e35733424394570903b09e96895",
+   "sha256": "ed90457cd280d0cebd296f90f5b902579bd5f2a5ff8fbcbd4d78610d777835d1",
    "size": 177138
   },
   "manifest.webmanifest": {
@@ -65,7 +65,7 @@
    "size": 1312452
   },
   "lib/solitaire.js": {
-   "sha256": "57d6ef55988e21859ba225e752d69ae62b06294e15ef6db729ebfb4926710f94",
+   "sha256": "d7d91c784532393bcaf78f44f53c3b61aa6dba03c1df22ebd7bcf18aaa11bbe5",
    "size": 20121
   },
   "fonts/NotoSansThaana-Bold.woff2": {
@@ -75,6 +75,14 @@
   "fonts/NotoSansThaana-Regular.woff2": {
    "sha256": "5da53896ee782b2721497bb5518a22de9306e151b9a229954cc34729104bf492",
    "size": 5384
+  },
+  "fonts/Outfit-600.woff2": {
+   "sha256": "8cfe15c2c6de6ef8efff3eedbd52a383ac9ef23d6c23f6cd9f9b838f5f37dc36",
+   "size": 14140
+  },
+  "fonts/Outfit-700.woff2": {
+   "sha256": "5d5e3734089a74707292ce8a3e186def34cd63e33879f9ac3689a8d8da9d0706",
+   "size": 14060
   },
   "fonts/es-A.ttf": {
    "sha256": "f10366a5847fef509deee931f60d615ae70d040dc4da3eb5852f0f4688ec5281",
