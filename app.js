@@ -1225,12 +1225,13 @@ async function setGameTurn(want){
   if (want && gameTurned()) toast("Turn your phone sideways to play");
 }
 // Which game is on the table: Solitaire or Digu. Both share the table, the sideways and full screen settings.
-const GAMES = { sol: { g: "Solitaire", src: "lib/solitaire.js", build: 4, root: "#solRoot" }, digu: { g: "Digu", src: "lib/digu.js", build: 1, root: "#diguRoot" } };
+const GAMES = { sol: { g: "Solitaire", src: "lib/solitaire.js", build: 4, root: "#solRoot" }, digu: { g: "Digu", src: "lib/digu.js", build: 2, root: "#diguRoot" } };
 let curGame = "sol";
 const curMod = () => window[GAMES[curGame].g];
 async function openSolitaire(){ return openGame("sol"); }
 async function openGame(kind){
   curGame = kind; const G = GAMES[kind];
+  game.classList.toggle("dg", kind === "digu");
   Object.entries(GAMES).forEach(([k, v]) => $(v.root).classList.toggle("hidden", k !== kind));
   if (pref("fs", "on") === "on" && canFullscreen()) setFullscreen(true);
   game.classList.remove("hidden"); document.body.style.overflow = "hidden";
@@ -2440,7 +2441,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.75";
+const APP_VER = "1.76";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
