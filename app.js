@@ -1221,44 +1221,52 @@ async function setGameTurn(want){
       if (!gameTurnLocked) try { screen.orientation.unlock(); } catch {}
     } catch { gameTurnLocked = false; }
   } else if (!want && gameTurnLocked) { try { screen.orientation.unlock(); } catch {} gameTurnLocked = false; }
-  applyGameTurn(); window.Solitaire?.render();
+  applyGameTurn(); curMod()?.render();
   if (want && gameTurned()) toast("Turn your phone sideways to play");
 }
-async function openSolitaire(){
+// Which game is on the table: Solitaire or Digu. Both share the table, the sideways and full screen settings.
+const GAMES = { sol: { g: "Solitaire", src: "lib/solitaire.js", build: 4, root: "#solRoot" }, digu: { g: "Digu", src: "lib/digu.js", build: 1, root: "#diguRoot" } };
+let curGame = "sol";
+const curMod = () => window[GAMES[curGame].g];
+async function openSolitaire(){ return openGame("sol"); }
+async function openGame(kind){
+  curGame = kind; const G = GAMES[kind];
+  Object.entries(GAMES).forEach(([k, v]) => $(v.root).classList.toggle("hidden", k !== kind));
   if (pref("fs", "on") === "on" && canFullscreen()) setFullscreen(true);
   game.classList.remove("hidden"); document.body.style.overflow = "hidden";
   history.pushState({ game: true }, "");
   if (gameWantTurn()) await setGameTurn(true); else applyGameTurn();
-  try { await loadSolitaire(); }
-  catch { $("#solRoot").innerHTML = `<p style="padding:24px">Couldn't load the game. Check your internet and try again.</p>`; return; }
-  Solitaire.show($("#solRoot"), {
+  try { await loadGame(kind); }
+  catch { $(G.root).innerHTML = `<p style="padding:24px">Couldn't load the game. Check your internet and try again.</p>`; return; }
+  curMod().show($(G.root), {
     toast, close: () => closeSolitaire(),
     turn: () => setGameTurn(!gameWantTurn()), wantTurn: gameWantTurn, turned: gameTurned,
     canFull: canFullscreen, isFull: () => fsOn, full: () => setFullscreen(!fsOn),
   });
-  if (!pref("solTip", "")) { setPref("solTip", "1"); setTimeout(() => toast("Tap a card to move it, or drag it. Tap the pack for more cards."), 600); }
+  if (kind === "sol" && !pref("solTip", "")) { setPref("solTip", "1"); setTimeout(() => toast("Tap a card to move it, or drag it. Tap the pack for more cards."), 600); }
 }
 // The game's code must be the version this app was made with. A stale copy kept by the phone's browser is
 // thrown away and fetched again straight from the server.
-const SOL_BUILD = 4;
-async function loadSolitaire(){
-  if (window.Solitaire?.build === SOL_BUILD) return;
-  window.Solitaire = undefined; await loadScript("lib/solitaire.js");
-  if (window.Solitaire?.build === SOL_BUILD) return;
-  window.Solitaire = undefined; await loadScript("lib/solitaire.js", true);
-  if (window.Solitaire?.build !== SOL_BUILD) throw new Error("old game code");
+async function loadGame(kind){
+  const { g, src, build } = GAMES[kind];
+  if (window[g]?.build === build) return;
+  window[g] = undefined; await loadScript(src);
+  if (window[g]?.build === build) return;
+  window[g] = undefined; await loadScript(src, true);
+  if (window[g]?.build !== build) throw new Error("old game code");
 }
 function closeSolitaire(fromPop){
   if (game.classList.contains("hidden")) return;
-  window.Solitaire?.hide();
+  curMod()?.hide();
   game.classList.add("hidden"); game.classList.remove("turned"); document.body.classList.remove("turned"); document.body.style.overflow = "";
   if (gameTurnLocked) { try { screen.orientation.unlock(); } catch {} gameTurnLocked = false; }
   setFullscreen(false);
   if (!fromPop) history.back();
 }
 $("#openSol").onclick = openSolitaire;
+$("#openDigu").onclick = () => openGame("digu");
 addEventListener("popstate", () => { if (!game.classList.contains("hidden")) closeSolitaire(true); });
-addEventListener("resize", () => { if (!game.classList.contains("hidden")) { applyGameTurn(); setTimeout(() => window.Solitaire?.render(), 80); } });
+addEventListener("resize", () => { if (!game.classList.contains("hidden")) { applyGameTurn(); setTimeout(() => curMod()?.render(), 80); } });
 
 document.addEventListener("visibilitychange", () => { if (document.hidden && R.session) saveSession().then(() => sync()); });
 addEventListener("pagehide", () => { if (R.session) saveSession(); });
@@ -2432,7 +2440,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.74";
+const APP_VER = "1.75";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
