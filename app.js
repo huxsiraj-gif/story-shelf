@@ -370,8 +370,11 @@ async function renderLibrary(){
   if (libCat && libCat !== OTHER_CAT && !cats.includes(libCat)) libCat = "";
   const hasOther = stories.some(s => !s.category);
   $("#libCats").classList.toggle("hidden", !cats.length);
-  $("#libCats").innerHTML = cats.length ? [["", "All"], ...(hasOther ? [[OTHER_CAT, "Vaahaka"]] : []), ...cats.map(c => [c, c])]
-    .map(([v, t]) => `<button data-libcat="${esc(v)}" class="${v === libCat ? "on" : ""}">${esc(t)}</button>`).join("") : "";
+  const order = c => { const i = STORY_CATS.indexOf(c); return i < 0 ? 99 : i; };
+  cats.sort((a, b) => order(a) - order(b) || a.localeCompare(b));
+  const nIn = v => stories.filter(s => !v || (v === OTHER_CAT ? !s.category : s.category === v)).length;
+  $("#libCats").innerHTML = cats.length ? [["", "All stories"], ...(hasOther ? [[OTHER_CAT, "Vaahaka"]] : []), ...cats.map(c => [c, c])]
+    .map(([v, t]) => `<button data-libcat="${esc(v)}" class="${v === libCat ? "on" : ""}" aria-pressed="${v === libCat}"><span class="ci">${catIcon(v)}</span><span class="ct"><b>${esc(t)}</b><small>${nIn(v)} ${nIn(v) === 1 ? "story" : "stories"}</small></span></button>`).join("") : "";
   const inCat = s => !libCat || (libCat === OTHER_CAT ? !s.category : s.category === libCat);
   $("#shelf").innerHTML = stories.filter(s => inCat(s) && (!q || s.title.toLowerCase().includes(q))).map(s => {
     const pct = s.lastOpened ? Math.round(s.lastPage / s.pages * 100) : 0;
@@ -383,6 +386,13 @@ async function renderLibrary(){
 $("#q").oninput = renderLibrary;
 const OTHER_CAT = "~vaahaka"; // the chip for stories without a category ("Vaahaka")
 const STORY_CATS = ["Kudakudhin Vaahaka", "Dheenee Foi"]; // categories the owner can give any story (besides Vaahaka)
+const CAT_ICONS = {
+  "": '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  [OTHER_CAT]: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
+  "Kudakudhin Vaahaka": '<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/>',
+  "Dheenee Foi": '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+};
+const catIcon = v => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${CAT_ICONS[v] || '<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>'}</svg>`;
 let libCat = pref("libCat", "");
 $("#libCats").onclick = e => { const b = e.target.closest("[data-libcat]"); if (!b) return; libCat = b.dataset.libcat; setPref("libCat", libCat); renderLibrary(); };
 document.addEventListener("click", e => { const b = e.target.closest("[data-open]"); if (b) openStory(b.dataset.open, b.dataset.page ? +b.dataset.page : null); });
@@ -2422,7 +2432,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.73";
+const APP_VER = "1.74";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
