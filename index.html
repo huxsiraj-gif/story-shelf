@@ -188,6 +188,18 @@ nav.tabs button.on svg{background:var(--chip)}
 .dlist .item{background:transparent;border:0;border-radius:0;border-bottom:1px solid var(--line);padding:12px 4px}
 .dlist .item:last-child{border-bottom:0}
 .dlist .item .btn{min-height:36px;padding:6px 14px;font-size:14px;flex:none}
+.cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 4px}
+.cat-grid button{display:flex;align-items:center;gap:10px;min-height:60px;padding:10px 12px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:16px;text-align:start;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.04);transition:background .15s,border-color .15s,transform .1s}
+.cat-grid button:active{transform:scale(.98)}
+.cat-grid .ci{width:36px;height:36px;border-radius:11px;background:var(--chip);color:var(--accent);display:grid;place-items:center;flex:none}
+.cat-grid .ci svg{width:20px;height:20px}
+.cat-grid .ct{display:flex;flex-direction:column;min-width:0;gap:2px}
+.cat-grid .ct b{font-size:14.5px;font-weight:600;line-height:1.2}
+.cat-grid .ct small{font-size:12px;color:var(--mute)}
+.cat-grid button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);box-shadow:var(--shadow)}
+.cat-grid button.on .ci{background:rgba(255,255,255,.2);color:inherit}
+.cat-grid button.on .ct small{color:inherit;opacity:.8}
+.cat-grid.hidden{display:none}
 .kids-lv{display:flex;gap:6px;overflow-x:auto;margin:10px 0 0;padding-bottom:2px}
 .kids-lv button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:999px;padding:6px 12px;font-size:13px}
 .kids-lv button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
@@ -527,7 +539,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
     <div id="continueBox"></div>
     <div class="section-title" id="shelfTitle">Your stories</div>
     <input type="search" id="q" class="search hidden" placeholder="Search stories…" aria-label="Search stories">
-    <div class="kids-lv hidden" id="libCats" aria-label="Categories"></div>
+    <div class="cat-grid hidden" id="libCats" aria-label="Categories"></div>
     <div style="height:14px"></div>
     <div class="shelf" id="shelf"></div>
     <div id="libEmpty" class="empty hidden">
