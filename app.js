@@ -1230,7 +1230,7 @@ async function openSolitaire(){
 }
 // The game's code must be the version this app was made with. A stale copy kept by the phone's browser is
 // thrown away and fetched again straight from the server.
-const SOL_BUILD = 2;
+const SOL_BUILD = 3;
 async function loadSolitaire(){
   if (window.Solitaire?.build === SOL_BUILD) return;
   window.Solitaire = undefined; await loadScript("lib/solitaire.js");
@@ -2422,7 +2422,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.71";
+const APP_VER = "1.72";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
