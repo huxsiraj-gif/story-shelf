@@ -365,12 +365,12 @@ async function renderLibrary(){
     <div class="bar"><i style="width:${Math.round(last.lastPage / last.pages * 100)}%"></i></div></div></button>` : "");
   const q = $("#q").value.trim().toLowerCase();
   // Categories (such as Basthoora): chips to show one at a time, once any story has one.
-  // Stories without a category are the Dhivehi Vaahaka (the library's own stories).
+  // Stories without a category are Vaahaka (the library's own stories).
   const cats = [...new Set(stories.map(s => s.category).filter(Boolean))].sort();
   if (libCat && libCat !== OTHER_CAT && !cats.includes(libCat)) libCat = "";
   const hasOther = stories.some(s => !s.category);
   $("#libCats").classList.toggle("hidden", !cats.length);
-  $("#libCats").innerHTML = cats.length ? [["", "All"], ...(hasOther ? [[OTHER_CAT, "Dhivehi Vaahaka"]] : []), ...cats.map(c => [c, c])]
+  $("#libCats").innerHTML = cats.length ? [["", "All"], ...(hasOther ? [[OTHER_CAT, "Vaahaka"]] : []), ...cats.map(c => [c, c])]
     .map(([v, t]) => `<button data-libcat="${esc(v)}" class="${v === libCat ? "on" : ""}">${esc(t)}</button>`).join("") : "";
   const inCat = s => !libCat || (libCat === OTHER_CAT ? !s.category : s.category === libCat);
   $("#shelf").innerHTML = stories.filter(s => inCat(s) && (!q || s.title.toLowerCase().includes(q))).map(s => {
@@ -381,7 +381,8 @@ async function renderLibrary(){
   }).join("");
 }
 $("#q").oninput = renderLibrary;
-const OTHER_CAT = "~vaahaka"; // the chip for stories without a category
+const OTHER_CAT = "~vaahaka"; // the chip for stories without a category ("Vaahaka")
+const STORY_CATS = ["Kudakudhin Vaahaka", "Dheenee Foi"]; // categories the owner can give any story (besides Vaahaka)
 let libCat = pref("libCat", "");
 $("#libCats").onclick = e => { const b = e.target.closest("[data-libcat]"); if (!b) return; libCat = b.dataset.libcat; setPref("libCat", libCat); renderLibrary(); };
 document.addEventListener("click", e => { const b = e.target.closest("[data-open]"); if (b) openStory(b.dataset.open, b.dataset.page ? +b.dataset.page : null); });
@@ -609,10 +610,11 @@ async function renderSettings(){
   const state = s => cached.has(s.id) ? "" : `<br><span style="color:#c0392b">The PDF is missing from this device. Delete this story and add it again.</span>`;
   const reader = isReader();
   const tools = s => reader ? "" : `    <button class="icon-btn" data-dir="${s.id}" aria-label="Switch page direction" title="Switch page direction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 7h13l-4-4M17 17H4l4 4"/></svg></button>
+    <button class="icon-btn" data-setcat="${s.id}" aria-label="Category" title="Category"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg></button>
     <button class="icon-btn" data-rename="${s.id}" aria-label="Rename"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
     <button class="icon-btn" data-remove="${s.id}" aria-label="Delete story"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button>`;
   $("#manageList").innerHTML = stories.length ? stories.map(s => `<div class="item">${coverHTML(s, "thumb")}
-    <div class="body"><b>${esc(s.title)}</b><span>${s.pages} pages · ${fmtSize(s.size)}${s.dir ? `<br>Pages turn ${dirLabel(s.dir)}` : ""}${state(s)}</span></div>${tools(s)}</div>`).join("")
+    <div class="body"><b>${esc(s.title)}</b><span>${esc(s.category || "Vaahaka")} · ${s.pages} pages · ${fmtSize(s.size)}${s.dir ? `<br>Pages turn ${dirLabel(s.dir)}` : ""}${state(s)}</span></div>${tools(s)}</div>`).join("")
     : `<p style="color:var(--mute);margin:0">${reader ? "No stories in the library yet." : "No stories yet. Add a PDF above."}</p>`;
   renderFontSetting();
   for (const [id, key, def] of [["#layoutSeg", "layout", "auto"], ["#animSeg", "anim", "on"], ["#fsSeg", "fs", "on"]])
@@ -986,8 +988,15 @@ document.addEventListener("click", async e => {
     const st = await get("stories", dv.dataset.dir); const dir = st.dir === "ltr" ? "rtl" : "ltr";
     await patch("stories", st.id, { dir }); enqueue("story:" + st.id); toast(`“${st.title}”: pages now turn ${dirLabel(dir)}`); renderSettings(); return;
   }
-  const rn = e.target.closest("[data-rename]"), rm = e.target.closest("[data-remove]");
-  if (rn) {
+  const rn = e.target.closest("[data-rename]"), rm = e.target.closest("[data-remove]"), sc = e.target.closest("[data-setcat]");
+  if (sc) {
+    // Category: Vaahaka (no category), Kudakudhin Vaahaka or Dheenee Foi; a story from Discover can keep its own.
+    const s = await get("stories", sc.dataset.setcat), cur = s.category || "";
+    const opts = [["", "Vaahaka"], ...STORY_CATS.map(c => [c, c]), ...(cur && !STORY_CATS.includes(cur) ? [[cur, cur + " (now)"]] : [])];
+    const ok = await ask("Category", `<p style="margin:0 0 10px">“${esc(s.title)}”</p><select id="catPick" class="sel" style="width:100%">${opts.map(([v, t]) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`, "Save");
+    const v = $("#catPick")?.value ?? cur;
+    if (ok && v !== cur) { await patch("stories", s.id, { category: v || null }); enqueue("story:" + s.id); toast(`Moved to ${v || "Vaahaka"}`); renderSettings(); sync(); }
+  } else if (rn) {
     const s = await get("stories", rn.dataset.rename);
     const v = await ask("Rename story", `<input type="text" maxlength="120" value="${esc(s.title)}">`, "Save");
     if (v && v.trim()) { await patch("stories", s.id, { title: v.trim() }); enqueue("story:" + s.id); renderSettings(); }
@@ -2390,7 +2399,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.69";
+const APP_VER = "1.70";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
