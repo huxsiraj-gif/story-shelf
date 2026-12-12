@@ -129,3 +129,14 @@ create policy "shared stories read" on public.stories for select to authenticate
 drop policy if exists "shared story files read" on storage.objects;
 create policy "shared story files read" on storage.objects for select to authenticated
   using (bucket_id = 'stories' and (storage.foldername(name))[1] in (select owner_id::text from public.library_readers where reader_id = (select auth.uid())));
+
+-- Digu online friend tables (used only by the "digu" edge function with the service key; no policies on purpose)
+create table if not exists public.digu_tables (
+  code text primary key check (code ~ '^[0-9]{6}$'),
+  v integer not null default 0,
+  state jsonb not null,
+  updated_at timestamptz not null default now()
+);
+create index if not exists digu_tables_updated_idx on public.digu_tables (updated_at);
+alter table public.digu_tables enable row level security;
+revoke all on public.digu_tables from anon, authenticated;
