@@ -218,6 +218,23 @@ nav.tabs button.on svg{background:var(--chip)}
 @keyframes dghand{0%,100%{filter:none}30%{filter:drop-shadow(0 0 14px rgba(243,201,92,.75))}}
 @media (prefers-reduced-motion:reduce){.dg-area.yt .dg-yt{animation-duration:2s}.dg-area.yt .dg-hand{animation:none}}
 .sb.dg-bell.off{opacity:.55}
+.dg-menu>div.dg-menubox{max-width:360px!important;display:flex;flex-direction:column;gap:10px}
+.dg-menubox h3{margin:0!important}
+.dg-vs{display:flex;align-items:center;justify-content:center;gap:14px;margin:4px 0 6px}
+.dg-vs>div{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;max-width:120px}
+.dg-vs>div small{flex-basis:100%;font:600 11.5px Outfit,system-ui,sans-serif;opacity:.7;margin-top:4px}
+.dg-vs .dg-av{width:44px;height:44px}.dg-vs>div:first-child .dg-av{box-shadow:0 0 0 2px rgba(243,201,92,.6),0 4px 10px rgba(0,0,0,.3)}
+.dg-vs>b{font:800 14px Outfit,system-ui,sans-serif;letter-spacing:.1em;color:#f3c95c}
+.sol-win .dg-mbtn{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;padding:12px 14px;border-radius:14px}
+.dg-mbtn b{font:800 16px/1.1 Outfit,system-ui,sans-serif;letter-spacing:.02em}.dg-mbtn small{font:600 11.5px Outfit,system-ui,sans-serif;opacity:.7}
+.sol-win .dg-mbtn.alt{background:rgba(255,255,255,.08);color:#f4f1e8;border:1px solid rgba(255,255,255,.14)}
+.dg-mrow{display:flex;gap:8px}.dg-mrow .dg-btn{flex:1 1 0;min-width:0;font-size:11.5px;padding:0 8px}
+.dg-menu .btn[data-dg=new]:not(.alt),.dg-menu .btn[data-dg=resume]{background:linear-gradient(180deg,#f6d77d,#d9a73c);color:#2b1d12}
+.dg-rlabel{font:700 10.5px Outfit,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;opacity:.6;margin-top:4px}
+.dg-rounds{display:flex;gap:6px;justify-content:center}
+.dg-rounds button{flex:1 1 0;min-width:0;min-height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.22);color:#f4f1e8;font:700 15px Outfit,system-ui,sans-serif;cursor:pointer}
+.dg-rounds button[aria-checked=true]{background:#f3c95c;color:#2b1d12;border-color:#f3c95c}
+.sol-win.dg-over .dg-kick{margin-bottom:2px}.dg-over .dg-mrow .btn{flex:1 1 0}
 .dg-tbl td small{display:block;font-size:11.5px;opacity:.6;font-weight:400}
 .sol-win.dg-over .dg-left{margin:-8px 0 14px;font-size:12.5px;color:rgba(244,241,232,.6)}
 .dg-seat>small{font:500 11px/1 Outfit,system-ui,sans-serif;opacity:.65}
@@ -277,14 +294,14 @@ nav.tabs button.on svg{background:var(--chip)}
 .dg-area:not(.wide) .dg-seat.me .dg-av{width:46px;height:46px}
 @media (max-width:520px){#diguRoot .sol-top .sb span{display:none}}
 #game.turned #diguRoot .sol-top .sb span{display:inline}
-.dg-over>div,.dg-help>div{max-width:360px!important;max-height:calc(100% - 32px);overflow:auto}
+.dg-over>div,.dg-help>div,.dg-menu>div{max-width:360px!important;max-height:calc(100% - 32px);overflow:auto}
 .dg-over>div{background:linear-gradient(180deg,#0f3d28,#0a2a1c)!important;color:#f4f1e8!important;border:1px solid rgba(243,201,92,.18)}
 .sol-win.dg-over h3{color:#f3c95c}
 .dg-over .dg-tbl th{color:rgba(244,241,232,.55)}.dg-over .dg-tbl td{border-top-color:rgba(255,255,255,.1)}.dg-over .dg-tbl tr.w td{color:#f3c95c}
 .dg-over .btn{background:linear-gradient(180deg,#f6d77d,#d9a73c);color:#2b1d12;font-weight:700}
 .dg-over .sol-trophy{font-size:34px;margin-bottom:2px}.dg-over h3{font-size:21px!important}.dg-over>div{padding:16px 20px!important}
 @media (max-height:500px){.dg-over>div{max-width:560px!important;display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-items:center}.dg-over .sol-trophy,.dg-over h3{grid-column:1/-1}.dg-over .sol-trophy{display:none}.dg-over .btn{grid-column:1/-1;justify-self:center}.dg-tbl{margin:0 0 10px;font-size:13px}.dg-tbl td{padding:3px 4px}}
-.dg-help>div.dg-howto{max-width:440px!important;background:linear-gradient(180deg,#0f3d28,#0a2a1c);color:#f4f1e8;border:1px solid rgba(243,201,92,.18);text-align:center;padding:20px 18px!important}
+.dg-help>div.dg-howto,.dg-menu>div.dg-howto{max-width:440px!important;background:linear-gradient(180deg,#0f3d28,#0a2a1c);color:#f4f1e8;border:1px solid rgba(243,201,92,.18);text-align:center;padding:20px 18px!important}
 .dg-kick{display:block;font:700 11px Outfit,system-ui,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#f3c95c;margin-bottom:6px}
 .sol-win .dg-howto h3{margin:0 0 6px;font:700 21px/1.2 Outfit,system-ui,sans-serif;color:#fff}
 .sol-win .dg-lead{margin:0 0 14px;font-size:13.5px;color:rgba(244,241,232,.75);line-height:1.45}

@@ -1,4 +1,4 @@
-const CACHE = "story-shelf-v86";
+const CACHE = "story-shelf-v87";
 const SHELL = ["./", "./index.html", "./app.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./install-qr.svg", "./brand/background.jpg", "./brand/card-back.jpg", "./fonts/NotoSansThaana-Regular.woff2", "./fonts/NotoSansThaana-Bold.woff2", "./fonts/Outfit-600.woff2", "./fonts/Outfit-700.woff2", "./fonts/Barlow-600.woff2", "./fonts/Barlow-700.woff2", "./lib/pdf.min.mjs", "./lib/pdf.worker.min.mjs"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("story-shelf") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
