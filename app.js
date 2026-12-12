@@ -1224,14 +1224,13 @@ async function setGameTurn(want){
   applyGameTurn(); curMod()?.render();
   if (want && gameTurned()) toast("Turn your phone sideways to play");
 }
-// Which game is on the table: Solitaire or Shai Digu. Both share the table, the sideways and full screen settings.
-const GAMES = { sol: { g: "Solitaire", src: "lib/solitaire.js", build: 4, root: "#solRoot" }, digu: { g: "Digu", src: "lib/digu.js", build: 18, root: "#diguRoot" } };
+// The game on the table (Shai Digu moved to its own app in 1.89).
+const GAMES = { sol: { g: "Solitaire", src: "lib/solitaire.js", build: 4, root: "#solRoot" } };
 let curGame = "sol";
 const curMod = () => window[GAMES[curGame].g];
 async function openSolitaire(){ return openGame("sol"); }
 async function openGame(kind){
   curGame = kind; const G = GAMES[kind];
-  game.classList.toggle("dg", kind === "digu");
   Object.entries(GAMES).forEach(([k, v]) => $(v.root).classList.toggle("hidden", k !== kind));
   if (pref("fs", "on") === "on" && canFullscreen()) setFullscreen(true);
   game.classList.remove("hidden"); document.body.style.overflow = "hidden";
@@ -1266,7 +1265,6 @@ function closeSolitaire(fromPop){
   if (!fromPop) history.back();
 }
 $("#openSol").onclick = openSolitaire;
-$("#openDigu").onclick = () => openGame("digu");
 addEventListener("popstate", () => { if (!game.classList.contains("hidden")) closeSolitaire(true); });
 addEventListener("resize", () => { if (!game.classList.contains("hidden")) { applyGameTurn(); setTimeout(() => curMod()?.render(), 80); } });
 
@@ -2442,7 +2440,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.88";
+const APP_VER = "1.89";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
