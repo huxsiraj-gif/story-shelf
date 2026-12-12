@@ -220,6 +220,7 @@ nav.tabs button.on svg{background:var(--chip)}
 .sb.dg-bell.off{opacity:.55}
 .dg-menu>div.dg-menubox{max-width:360px!important;display:flex;flex-direction:column;gap:10px}
 .dg-menubox h3{margin:0!important}
+.dg-four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:4px 0 6px;justify-items:center}.dg-four small{display:block;text-align:center;font:600 11.5px Outfit,system-ui,sans-serif;opacity:.7;margin-top:4px}.dg-four .dg-av{width:46px;height:46px}.dg-four>div:first-child .dg-av{box-shadow:0 0 0 2px rgba(243,201,92,.6),0 4px 10px rgba(0,0,0,.3)}
 .dg-vs{display:flex;align-items:center;justify-content:center;gap:14px;margin:4px 0 6px}
 .dg-vs>div{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;max-width:120px}
 .dg-vs>div small{flex-basis:100%;font:600 11.5px Outfit,system-ui,sans-serif;opacity:.7;margin-top:4px}
@@ -236,7 +237,7 @@ nav.tabs button.on svg{background:var(--chip)}
 .dg-rounds button[aria-checked=true]{background:#f3c95c;color:#2b1d12;border-color:#f3c95c}
 .sol-win.dg-over .dg-kick{margin-bottom:2px}.dg-over .dg-mrow .btn{flex:1 1 0}
 .dg-online>div.dg-obox{position:relative;display:flex;flex-direction:column;gap:12px;text-align:start;max-width:420px!important}
-.dg-obox>*{flex:none;min-width:0}
+.dg-obox>*{flex:none;min-width:0}.dg-online>div.dg-obox{width:calc(100% - 32px);box-sizing:border-box;justify-self:center}
 .dg-obox .dg-mrow .dg-mbtn{flex:1 1 auto;width:auto}.dg-obox .dg-mrow>.dg-btn{flex:0 0 auto;min-width:96px}
 .dg-obox>.dg-kick,.dg-obox>h3{text-align:center}.dg-obox h3{margin:0!important}
 .dg-x{position:absolute;left:10px;top:10px;width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.2);color:#f4f1e8;display:grid;place-items:center;cursor:pointer}
@@ -276,6 +277,25 @@ nav.tabs button.on svg{background:var(--chip)}
 .dg-seat.away .dg-av{filter:grayscale(.7);opacity:.7}
 .dg-friends{display:flex;flex-direction:column;gap:8px;padding-top:4px;border-top:1px solid rgba(255,255,255,.08)}
 .dg-fbtn{flex:1 1 0;min-width:0;font-size:11.5px;padding:0 8px}
+.dg-wide{width:100%;position:relative}.dg-badge{position:absolute;right:12px;top:50%;transform:translateY(-50%);min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#e2584d;color:#fff;font:800 12px/22px Outfit,system-ui,sans-serif;font-style:normal;letter-spacing:0}
+.dg-pchip{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:16px;border:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.2);color:#f4f1e8;text-align:start;cursor:pointer;font:inherit}
+.dg-pchip>span:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column}.dg-pchip b{font:700 14px Outfit,system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dg-pchip small{font-size:11.5px;opacity:.6;letter-spacing:.04em}.dg-pchip>svg{width:18px;height:18px;opacity:.5}
+.dg-pchip .dg-av,.dg-frow .dg-av{width:40px;height:40px;flex:none;position:relative}
+.dg-inv{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;background:rgba(243,201,92,.12);border:1px solid rgba(243,201,92,.35);font-size:13px}.dg-inv>svg{width:20px;height:20px;color:#f3c95c;flex:none}.dg-inv>span{flex:1;min-width:0}
+.dg-addf{display:flex;gap:8px}.dg-ftag{flex:1;min-width:0;height:48px;padding:0 14px;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.28);color:#fff;font:800 18px Outfit,system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase}.dg-ftag::placeholder{font-weight:500;font-size:14px;letter-spacing:.04em;text-transform:none;opacity:.5}
+.dg-addf .btn{flex:none;min-width:84px;height:48px;border-radius:14px}
+.dg-mycode{margin:-4px 0 0;text-align:center;font-size:12.5px;opacity:.75}.dg-mycode b{color:#f3c95c;letter-spacing:.1em}
+.dg-link{border:0;background:none;color:#f3c95c;font:700 12.5px Outfit,system-ui,sans-serif;text-decoration:underline;cursor:pointer;padding:4px}
+.dg-flist{display:flex;flex-direction:column;border-radius:16px;background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.08);overflow:hidden}
+.dg-frow{display:flex;align-items:center;gap:10px;padding:9px 10px}.dg-frow+.dg-frow{border-top:1px solid rgba(255,255,255,.07)}
+.dg-fwho{flex:1;min-width:0;display:flex;flex-direction:column;text-align:start}.dg-fwho b{font:700 14px Outfit,system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dg-fwho small{font-size:11.5px;opacity:.55}.dg-fwho small.on{color:#7fdc8f;opacity:1}
+.dg-on{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:#4cc864;border:2px solid #0f3b35}
+.dg-sbtn{flex:none;height:36px;padding:0 12px;border-radius:11px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#f4f1e8;font:700 12px Outfit,system-ui,sans-serif;cursor:pointer}
+.dg-sbtn.go{background:#f3c95c;border-color:#f3c95c;color:#2a1d05}.dg-sbtn.ic{width:36px;padding:0;display:grid;place-items:center;opacity:.7}.dg-sbtn.ic svg{width:17px;height:17px}
+.dg-pcard{display:flex;align-items:center;gap:14px;margin-top:6px}.dg-pinfo{flex:1;min-width:0}.dg-ini.big{width:64px;height:64px;flex:none}.dg-ini.big em{font-size:28px}
+.dg-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.dg-tiles.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dg-tile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;border-radius:14px;background:rgba(0,0,0,.24);border:1px solid rgba(255,255,255,.08)}.dg-tile b{font:800 22px/1.1 Outfit,system-ui,sans-serif}.dg-tile small{font-size:10.5px;opacity:.6;text-align:center;line-height:1.2}.dg-tile.g b{color:#f3c95c}
+@media (orientation:landscape) and (max-height:520px){.dg-online>div.dg-o-friends,.dg-online>div.dg-o-profile{max-width:560px!important}}
 .dg-menubox .dg-mbtn small{display:block}
 @media (orientation:landscape) and (max-height:560px){
   .dg-online>div.dg-o-join{max-width:640px!important;display:grid;grid-template-columns:minmax(0,1fr) 220px;column-gap:18px;align-items:center}
@@ -284,7 +304,7 @@ nav.tabs button.on svg{background:var(--chip)}
   .dg-o-create>.dg-kick,.dg-o-create>h3,.dg-o-create>.dg-note,.dg-o-create>.btn{grid-column:1/-1}
   .dg-online>div.dg-o-lobby{max-width:680px!important;gap:9px}.dg-lseats.n4{grid-template-columns:repeat(4,minmax(0,1fr))}.dg-o-lobby .dg-lseat{padding:8px 6px}.dg-o-lobby .dg-lseat .dg-av{width:38px;height:38px}.dg-o-lobby .dg-note.small{display:none}.dg-o-lobby .dg-lcode{padding:6px 12px}.dg-o-lobby .dg-lcode b{font-size:24px}
   .dg-menu>div.dg-menubox{max-width:600px!important;display:grid;grid-template-columns:1fr 1fr;column-gap:16px}
-  .dg-menubox>.dg-kick,.dg-menubox>h3,.dg-menubox>.dg-vs,.dg-menubox>.dg-lead{grid-column:1/-1}
+  .dg-menubox>.dg-kick,.dg-menubox>h3,.dg-menubox>.dg-vs,.dg-menubox>.dg-four,.dg-menubox>.dg-lead{grid-column:1/-1}
 }
 .dg-confirm>div.dg-cbox{max-width:380px!important;background:linear-gradient(180deg,#0f3d28,#0a2a1c);color:#f4f1e8;border:1px solid rgba(255,255,255,.12);text-align:start;padding:20px!important;display:flex;flex-direction:column;gap:10px}
 .dg-cbox h3{margin:0;font:700 19px Outfit,system-ui,sans-serif;color:#fff}.dg-cbox .dg-lead{margin:0 0 6px!important;text-align:start}
@@ -818,7 +838,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
       <svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></button></div>
     <div class="grp"><button class="grp-row" id="openDigu">
       <span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="9" height="13" rx="1.5" transform="rotate(-10 7 12.5)"/><rect x="12.5" y="5" width="9" height="13" rx="1.5" transform="rotate(10 17 11.5)"/></svg></span>
-      <span class="ttl"><b>Digu</b><small>The Maldivian card game, against three players</small></span>
+      <span class="ttl"><b>Shai Digu</b><small>The Maldivian card game: play the computer or friends</small></span>
       <svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></button></div>
     <div class="grp"><button class="grp-row" data-go="history">
       <span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>

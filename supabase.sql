@@ -140,3 +140,37 @@ create table if not exists public.digu_tables (
 create index if not exists digu_tables_updated_idx on public.digu_tables (updated_at);
 alter table public.digu_tables enable row level security;
 revoke all on public.digu_tables from anon, authenticated;
+
+-- Shai Digu friends: guest profiles (name + friend code; only a SHA-256 of the phone's key is stored),
+-- friend links and table invites. Locked like digu_tables: only the digu edge function reads or writes them.
+create table if not exists public.digu_players (
+  id uuid primary key,
+  h text not null,
+  name text not null,
+  tag text not null unique,
+  seen timestamptz not null default now(),
+  stats jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.digu_friends (
+  a uuid not null references public.digu_players(id) on delete cascade,
+  b uuid not null references public.digu_players(id) on delete cascade,
+  status text not null check (status in ('pending','accepted')),
+  by_id uuid not null,
+  created_at timestamptz not null default now(),
+  primary key (a, b),
+  check (a < b)
+);
+create index if not exists digu_friends_b_idx on public.digu_friends (b);
+create table if not exists public.digu_invites (
+  id uuid primary key,
+  to_id uuid not null references public.digu_players(id) on delete cascade,
+  from_id uuid not null references public.digu_players(id) on delete cascade,
+  code text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists digu_invites_to_idx on public.digu_invites (to_id);
+alter table public.digu_players enable row level security;
+alter table public.digu_friends enable row level security;
+alter table public.digu_invites enable row level security;
+revoke all on public.digu_players, public.digu_friends, public.digu_invites from anon, authenticated;

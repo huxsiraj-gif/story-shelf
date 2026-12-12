@@ -5,6 +5,9 @@
 //   POST { a: "create", name, n: 2|3|4, rounds: 3|5|7|10|0 }   → { code, seat, key, view }
 //   POST { a: "join", code, name }                              → { code, seat, key, view }
 //   POST { a: "state"|"ready"|"start"|"draw"|"throw"|"digu"|"next"|"again"|"leave", code, key, ... } → { view }
+// Friends (a guest profile: an id, a private key kept on the phone, a name and a short friend code):
+//   POST { a: "profile", name, pid?, pkey? } → { pid, pkey?, tag, name }
+//   POST { a: "me"|"add"|"answer"|"unfriend"|"invite"|"dismiss", pid, pkey, ... } → { me, friends, requests, sent, invites }
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "apikey, authorization, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -12,7 +15,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
 const BONUS = 50, BOT_MS = 900, AWAY_MS = 45000, ONLINE_MS = 12000;
-const BOT_NAMES = ["Ali", "Mariyam", "Ibrahim", "Aisha", "Hassan"];
+const BOT_NAMES = ["Maain", "Humaid", "Layaan", "Nanna", "Onbe", "Shai", "Sahaa"];
 const SUITS = ["♠", "♥", "♦", "♣"], RANKS = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
 
 // ---------- Cards and groups (the same rules as the phone game) ----------
@@ -74,17 +77,17 @@ function bestThrow(hand11: number[], keep: number | null, avoid: number[]) {
 }
 
 // ---------- Table state ----------
-type Seat = { name: string; h: string; bot: boolean; ready: boolean; seen: number; left?: boolean } | null;
+type Seat = { name: string; h: string; bot: boolean; ready: boolean; seen: number; left?: boolean; pid?: string } | null;
 type S = {
   n: number; rounds: number; round: number; status: "lobby" | "play" | "closed"; created: number;
   seats: Seat[]; score: number[]; hands: number[][]; disc: number[]; stock: number[];
   turn: number; phase: "draw" | "throw" | "over"; took: number | null; picked: number[][]; last: number;
   over: null | { w: number; rows: { p: number; left: number; groups: number[][]; rest: number[] }[]; delta: number[]; final: boolean };
-  msg: string; ev: number;
+  msg: string; ev: number; statsDone?: boolean;
 };
-const side = (s: S, p: number) => s.n === 4 ? p % 2 : p;   // 4 players: teams of two across the table
+const side = (_s: S, p: number) => p;   // every player plays for themselves
 const hostOf = (s: S) => Math.max(0, s.seats.findIndex(x => x && !x.bot && !x.left));
-const sides = (s: S) => s.n === 4 ? 2 : s.n;
+const sides = (s: S) => s.n;
 const clean = (v: unknown) => String(v ?? "").replace(/[\u0000-\u001f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 16);
 const rnd = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 async function sha(t: string) { const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join(""); }
@@ -114,7 +117,8 @@ function endRound(s: S, w: number, thrown?: number) {
     const ws = side(s, w); delta[ws] = BONUS;
     rows.forEach(r => { const sd = side(s, r.p); if (sd !== ws) delta[sd] -= r.left; });
   }
-  delta.forEach((d, i) => s.score[i] += d);
+  delta.forEach((d, i) => s.score[i] = (s.score[i] || 0) + d);
+  if (w >= 0) { const d = ((s as any).digus ||= Array(s.n).fill(0)); d[w]++; }
   s.over = { w, rows, delta, final: !!s.rounds && s.round >= s.rounds }; s.phase = "over"; s.last = Date.now(); s.ev++;
   s.msg = w >= 0 ? `${s.seats[w]!.name} called Digu!` : "No more cards — a draw";
 }
@@ -176,6 +180,104 @@ async function write(code: string, v: number, s: S) {
 }
 class Oops extends Error {}
 
+// ---------- Players and friends ----------
+const TAGC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I
+const newTag = () => Array.from({ length: 6 }, () => TAGC[rnd(TAGC.length)]).join("");
+const ONLINE_P = 70000;
+async function player(pid: unknown, pkey: unknown) {
+  const id = String(pid || ""); if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+  const { data } = await db.from("digu_players").select("id,h,name,tag,stats,seen").eq("id", id).maybeSingle();
+  if (!data || data.h !== await sha(String(pkey || ""))) return null;
+  return data as { id: string; h: string; name: string; tag: string; stats: Record<string, number>; seen: string };
+}
+async function needPlayer(b: Record<string, unknown>) { const p = await player(b.pid, b.pkey); if (!p) throw new Oops("Your profile wasn't found — set your name again"); return p; }
+const pair = (x: string, y: string) => x < y ? { a: x, b: y } : { a: y, b: x };
+async function friendsOf(me: { id: string; name: string; tag: string; stats: Record<string, number> }) {
+  const [{ data: fa }, { data: fb }] = await Promise.all([
+    db.from("digu_friends").select("a,b,status,by_id").eq("a", me.id),
+    db.from("digu_friends").select("a,b,status,by_id").eq("b", me.id)]);
+  const links = [...(fa || []), ...(fb || [])] as { a: string; b: string; status: string; by_id: string }[];
+  const ids = links.map(l => l.a === me.id ? l.b : l.a);
+  const people: Record<string, { id: string; name: string; tag: string; seen: string }> = {};
+  if (ids.length) { const { data } = await db.from("digu_players").select("id,name,tag,seen").in("id", ids); (data || []).forEach((x: any) => people[x.id] = x); }
+  const now = Date.now(), out = { friends: [] as unknown[], requests: [] as unknown[], sent: [] as unknown[] };
+  for (const l of links) {
+    const o = people[l.a === me.id ? l.b : l.a]; if (!o) continue;
+    const row = { id: o.id, name: o.name, tag: o.tag, online: now - Date.parse(o.seen) < ONLINE_P, seen: o.seen };
+    if (l.status === "accepted") out.friends.push(row); else if (l.by_id === me.id) out.sent.push(row); else out.requests.push(row);
+  }
+  (out.friends as { online: boolean; name: string }[]).sort((x, y) => Number(y.online) - Number(x.online) || x.name.localeCompare(y.name));
+  const { data: inv } = await db.from("digu_invites").select("id,from_id,code,created_at").eq("to_id", me.id);
+  const fresh = (inv || []).filter((x: any) => now - Date.parse(x.created_at) < 20 * 60000);
+  const invites = [];
+  for (const x of fresh as any[]) {
+    const t = await read(x.code);
+    if (!t || t.state.status !== "lobby" || !t.state.seats.some(z => !z)) { await db.from("digu_invites").delete().eq("id", x.id); continue; }
+    invites.push({ id: x.id, code: x.code, from: people[x.from_id]?.name || "A friend", n: t.state.n, rounds: t.state.rounds, at: x.created_at });
+  }
+  return { me: { pid: me.id, name: me.name, tag: me.tag, stats: me.stats || {} }, ...out, invites };
+}
+async function friendAction(a: string, b: Record<string, unknown>) {
+  if (a === "profile") {
+    const name = clean(b.name); if (!name) throw new Oops("Type your name first");
+    const p = b.pid ? await player(b.pid, b.pkey) : null;
+    if (p) { await db.from("digu_players").update({ name, seen: new Date().toISOString() }).eq("id", p.id); return { pid: p.id, tag: p.tag, name }; }
+    const key = newKey(), id = crypto.randomUUID();
+    for (let i = 0; i < 8; i++) {
+      const tag = newTag();
+      const { error } = await db.from("digu_players").insert({ id, h: await sha(key), name, tag, stats: {} });
+      if (!error) return { pid: id, pkey: key, tag, name };
+    }
+    throw new Error("Couldn't make your profile, try again");
+  }
+  const me = await needPlayer(b);
+  await db.from("digu_players").update({ seen: new Date().toISOString() }).eq("id", me.id);
+  if (a === "add") {
+    const tag = String(b.tag || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const { data: o } = await db.from("digu_players").select("id,name").eq("tag", tag).maybeSingle();
+    if (!o) throw new Oops("No player with that friend code");
+    if (o.id === me.id) throw new Oops("That's your own friend code");
+    const k = pair(me.id, o.id);
+    const { data: ex } = await db.from("digu_friends").select("status,by_id").eq("a", k.a).eq("b", k.b).maybeSingle();
+    if (ex?.status === "accepted") throw new Oops(`${o.name} is already your friend`);
+    if (ex && ex.by_id === me.id) throw new Oops(`You already asked ${o.name}`);
+    if (ex) await db.from("digu_friends").update({ status: "accepted" }).eq("a", k.a).eq("b", k.b); // they asked you first
+    else await db.from("digu_friends").insert({ ...k, status: "pending", by_id: me.id });
+  }
+  else if (a === "answer") {
+    const k = pair(me.id, String(b.id || ""));
+    if (b.ok) await db.from("digu_friends").update({ status: "accepted" }).eq("a", k.a).eq("b", k.b).eq("status", "pending").neq("by_id", me.id);
+    else await db.from("digu_friends").delete().eq("a", k.a).eq("b", k.b);
+  }
+  else if (a === "unfriend") { const k = pair(me.id, String(b.id || "")); await db.from("digu_friends").delete().eq("a", k.a).eq("b", k.b); }
+  else if (a === "invite") {
+    const fid = String(b.id || ""), code = String(b.code || "");
+    const k = pair(me.id, fid);
+    const { data: ex } = await db.from("digu_friends").select("status").eq("a", k.a).eq("b", k.b).maybeSingle();
+    if (ex?.status !== "accepted") throw new Oops("You can only invite friends");
+    const t = await read(code);
+    if (!t || t.state.status !== "lobby" || !t.state.seats.some(x => x?.pid === me.id)) throw new Oops("Invite from your table's lobby");
+    await db.from("digu_invites").delete().eq("to_id", fid).eq("from_id", me.id);
+    await db.from("digu_invites").insert({ id: crypto.randomUUID(), to_id: fid, from_id: me.id, code });
+  }
+  else if (a === "dismiss") await db.from("digu_invites").delete().eq("id", String(b.id || "")).eq("to_id", me.id);
+  else if (a !== "me") throw new Oops("Unknown request");
+  return friendsOf(me);
+}
+// When a match ends: matches, wins and Digu calls for each person at the table who has a profile
+async function recordMatch(s: S) {
+  const lead = Math.max(...s.score);
+  const winners = s.score.map((v, i) => v === lead ? i : -1).filter(i => i >= 0);
+  for (let p = 0; p < s.n; p++) {
+    const seat = s.seats[p]; if (!seat?.pid) continue;
+    const { data } = await db.from("digu_players").select("stats").eq("id", seat.pid).maybeSingle();
+    const st = { matches: 0, wins: 0, rounds: 0, digus: 0, ...(data?.stats || {}) } as Record<string, number>;
+    st.matches++; if (winners.length === 1 && winners[0] === side(s, p)) st.wins++;
+    st.rounds += s.round; st.digus += (s as any).digus?.[p] || 0;
+    await db.from("digu_players").update({ stats: st }).eq("id", seat.pid);
+  }
+}
+
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
@@ -183,13 +285,15 @@ Deno.serve(async req => {
   try { b = await req.json(); } catch { return json({ error: "Bad request" }, 400); }
   const a = String(b.a || "");
   try {
+    if (["profile", "me", "add", "answer", "unfriend", "invite", "dismiss"].includes(a)) return json(await friendAction(a, b));
     if (a === "create") {
       const name = clean(b.name); if (!name) throw new Oops("Type your name first");
       const n = [2, 3, 4].includes(Number(b.n)) ? Number(b.n) : 4, rounds = [3, 5, 7, 10, 0].includes(Number(b.rounds)) ? Number(b.rounds) : 5;
       await db.from("digu_tables").delete().lt("updated_at", new Date(Date.now() - 86400000).toISOString()); // tidy up old tables
       const key = newKey(), h = await sha(key), now = Date.now();
-      const s: S = { n, rounds, round: 0, status: "lobby", created: now, seats: Array(n).fill(null), score: Array(n === 4 ? 2 : n).fill(0), hands: [], disc: [], stock: [], turn: 0, phase: "draw", took: null, picked: [], last: now, over: null, msg: "", ev: 0 };
-      s.seats[0] = { name, h, bot: false, ready: true, seen: now };
+      const s: S = { n, rounds, round: 0, status: "lobby", created: now, seats: Array(n).fill(null), score: Array(n).fill(0), hands: [], disc: [], stock: [], turn: 0, phase: "draw", took: null, picked: [], last: now, over: null, msg: "", ev: 0 };
+      const pr = await player(b.pid, b.pkey);
+      s.seats[0] = { name, h, bot: false, ready: true, seen: now, ...(pr ? { pid: pr.id } : {}) };
       for (let i = 0; i < 8; i++) {
         const code = String(100000 + rnd(900000));
         const { error } = await db.from("digu_tables").insert({ code, v: 0, state: s });
@@ -208,7 +312,9 @@ Deno.serve(async req => {
         if (s.status !== "lobby") throw new Oops("That game has already started");
         const free = s.seats.findIndex(x => !x); if (free < 0) throw new Oops("That table is full");
         const key = newKey();
-        s.seats[free] = { name, h: await sha(key), bot: false, ready: false, seen: now };
+        const pr = await player(b.pid, b.pkey);
+        if (pr && s.seats.some(x => x?.pid === pr.id)) throw new Oops("You're already at this table");
+        s.seats[free] = { name, h: await sha(key), bot: false, ready: false, seen: now, ...(pr ? { pid: pr.id } : {}) };
         const nv = await write(code, row.v, s); if (nv == null) continue;
         return json({ code, seat: free, key, view: view(s, code, nv, free) });
       }
@@ -222,8 +328,8 @@ Deno.serve(async req => {
         if (!host) throw new Oops("Only the table's host can start");
         if (s.status !== "lobby") throw new Oops("Already started");
         if (s.seats.some((x, i) => x && !x.bot && i && !x.ready)) throw new Oops("Wait until everyone is ready");
-        const used = new Set(s.seats.filter(Boolean).map(x => x!.name)); let k = 0;
-        s.seats = s.seats.map(x => { if (x) return x; while (used.has(BOT_NAMES[k])) k++; const nm = BOT_NAMES[k++] || "Bot"; used.add(nm); return { name: nm, h: "", bot: true, ready: true, seen: now }; });
+        const used = new Set(s.seats.filter(Boolean).map(x => x!.name)); let k = 0; const pool = BOT_NAMES.slice().sort(() => Math.random() - .5);
+        s.seats = s.seats.map(x => { if (x) return x; while (used.has(pool[k])) k++; const nm = pool[k++] || "Bot"; used.add(nm); return { name: nm, h: "", bot: true, ready: true, seen: now }; });
         s.status = "play"; deal(s); changed = true;
       }
       else if (a === "draw") {
@@ -247,7 +353,7 @@ Deno.serve(async req => {
       else if (a === "again") {
         if (!host) throw new Oops("Waiting for the host");
         if (!s.over?.final) throw new Oops("Not now");
-        s.round = 0; s.score = s.score.map(() => 0); deal(s); changed = true;
+        s.round = 0; s.score = s.score.map(() => 0); (s as any).digus = Array(s.n).fill(0); s.statsDone = false; deal(s); changed = true;
       }
       else if (a === "leave") {
         if (s.status === "lobby") { if (host) s.status = "closed"; else s.seats[me] = null; }
@@ -258,8 +364,10 @@ Deno.serve(async req => {
         return json({ ok: true });
       }
       else throw new Oops("Unknown request");
-      let v = row.v;
+      let v = row.v, record = false;
+      if (s.over?.final && !s.statsDone) { s.statsDone = true; record = changed = true; }
       if (changed) { const nv = await write(code, row.v, s); if (nv == null) continue; v = nv; }
+      if (record) await recordMatch(s).catch(() => {});
       return json({ view: view(s, code, v, me) });
     }
     throw new Error("Busy table, try again");
