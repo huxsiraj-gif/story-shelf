@@ -1225,7 +1225,7 @@ async function setGameTurn(want){
   if (want && gameTurned()) toast("Turn your phone sideways to play");
 }
 // Which game is on the table: Solitaire or Digu. Both share the table, the sideways and full screen settings.
-const GAMES = { sol: { g: "Solitaire", src: "lib/solitaire.js", build: 4, root: "#solRoot" }, digu: { g: "Digu", src: "lib/digu.js", build: 12, root: "#diguRoot" } };
+const GAMES = { sol: { g: "Solitaire", src: "lib/solitaire.js", build: 4, root: "#solRoot" }, digu: { g: "Digu", src: "lib/digu.js", build: 14, root: "#diguRoot" } };
 let curGame = "sol";
 const curMod = () => window[GAMES[curGame].g];
 async function openSolitaire(){ return openGame("sol"); }
@@ -1243,6 +1243,7 @@ async function openGame(kind){
     toast, close: () => closeSolitaire(),
     turn: () => setGameTurn(!gameWantTurn()), wantTurn: gameWantTurn, turned: gameTurned,
     canFull: canFullscreen, isFull: () => fsOn, full: () => setFullscreen(!fsOn),
+    sb: { url: SB_URL, key: SB_KEY },
   });
   if (kind === "sol" && !pref("solTip", "")) { setPref("solTip", "1"); setTimeout(() => toast("Tap a card to move it, or drag it. Tap the pack for more cards."), 600); }
 }
@@ -2441,7 +2442,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.84";
+const APP_VER = "1.85";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
