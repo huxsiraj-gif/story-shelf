@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Vibrator;
 import android.util.Base64;
 import android.view.View;
 import android.webkit.JavascriptInterface;
@@ -58,6 +59,17 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() {
                 public void run() { fullscreen = on; applySystemBars(); }
             });
+        }
+
+        /** A short buzz, e.g. when it is the player's turn in a game. */
+        @JavascriptInterface
+        public void vibrate(long ms) {
+            try {
+                Vibrator v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+                if (v == null || !v.hasVibrator()) return;
+                long t = Math.max(10, Math.min(ms, 600));
+                v.vibrate(t);
+            } catch (Exception ignored) { }
         }
 
         /** Backups: ask where to save, then the page sends the file in base64 pieces. */
