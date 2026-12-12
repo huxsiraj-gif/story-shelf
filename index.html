@@ -208,6 +208,16 @@ nav.tabs button.on svg{background:var(--chip)}
 .dg-seat.t0.on .dg-av,.dg-seat.t1.on .dg-av{box-shadow:0 0 0 3px #f3c95c,0 0 18px rgba(243,201,92,.6)}
 .sol-title .dg-score b{font:inherit;font-weight:700;letter-spacing:0}
 @media (max-width:480px){#diguRoot .dg-round{display:none}}
+#diguRoot .sol-card.down{background:#5a2a12 url(brand/card-back.jpg) center/cover;border:0;border-radius:calc(var(--cw)*.1);box-shadow:0 0 0 1px rgba(0,0,0,.25),0 2px 2px rgba(0,0,0,.18),0 6px 14px rgba(0,0,0,.32)}
+#diguRoot .sol-card.down::before{content:"";position:absolute;inset:0;border-radius:inherit;border:calc(var(--cw)*.055) solid #fbf6ea;box-shadow:inset 0 0 0 1px rgba(201,150,60,.9),inset 0 0 0 calc(var(--cw)*.03) rgba(251,246,234,.0);pointer-events:none}
+#diguRoot .sol-card.down::after{content:"";position:absolute;inset:calc(var(--cw)*.055);border-radius:calc(var(--cw)*.06);border:1.5px solid rgba(232,190,100,.95);background:linear-gradient(155deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,0) 38%),radial-gradient(120% 90% at 50% 45%,rgba(0,0,0,0) 55%,rgba(0,0,0,.38) 100%);box-shadow:inset 0 0 0 2px rgba(0,0,0,.18);pointer-events:none}
+.dg-yt{position:absolute!important;left:50%;top:46%;z-index:5;transform:translate(-50%,-50%) scale(.8);opacity:0;pointer-events:none;padding:10px 22px;border-radius:999px;background:linear-gradient(180deg,#f6d77d,#d9a73c);color:#2b1d12;font:800 16px/1 Outfit,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;box-shadow:0 10px 30px rgba(0,0,0,.45);white-space:nowrap}
+.dg-area.yt .dg-yt{animation:dgyt 1.6s ease forwards}
+@keyframes dgyt{0%{opacity:0;transform:translate(-50%,-50%) scale(.7)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}25%{transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%) scale(1)}}
+.dg-area.yt .dg-hand{animation:dghand 1.2s ease}
+@keyframes dghand{0%,100%{filter:none}30%{filter:drop-shadow(0 0 14px rgba(243,201,92,.75))}}
+@media (prefers-reduced-motion:reduce){.dg-area.yt .dg-yt{animation-duration:2s}.dg-area.yt .dg-hand{animation:none}}
+.sb.dg-bell.off{opacity:.55}
 .dg-tbl td small{display:block;font-size:11.5px;opacity:.6;font-weight:400}
 .sol-win.dg-over .dg-left{margin:-8px 0 14px;font-size:12.5px;color:rgba(244,241,232,.6)}
 .dg-seat>small{font:500 11px/1 Outfit,system-ui,sans-serif;opacity:.65}
