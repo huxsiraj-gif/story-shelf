@@ -5,6 +5,7 @@
 //   POST { a: "create", name, n: 2|3|4, rounds: 3|5|7|10|0 }   → { code, seat, key, view }
 //   POST { a: "join", code, name }                              → { code, seat, key, view }
 //   POST { a: "state"|"ready"|"start"|"draw"|"throw"|"digu"|"next"|"again"|"leave", code, key, ... } → { view }
+//   POST { a: "chat", code, key, text } → { view }   (table chat: the last 40 messages travel in the view)
 // Friends (a guest profile: an id, a private key kept on the phone, a name and a short friend code):
 //   POST { a: "profile", name, pid?, pkey? } → { pid, pkey?, tag, name }
 //   POST { a: "me"|"add"|"answer"|"unfriend"|"invite"|"dismiss", pid, pkey, ... } → { me, friends, requests, sent, invites }
@@ -84,6 +85,7 @@ type S = {
   turn: number; phase: "draw" | "throw" | "over"; took: number | null; picked: number[][]; last: number;
   over: null | { w: number; rows: { p: number; left: number; groups: number[][]; rest: number[] }[]; delta: number[]; final: boolean };
   msg: string; ev: number; statsDone?: boolean;
+  chat?: { i: number; p: number; name: string; t: string; at: number }[]; chatN?: number;
 };
 const side = (_s: S, p: number) => p;   // every player plays for themselves
 const hostOf = (s: S) => Math.max(0, s.seats.findIndex(x => x && !x.bot && !x.left));
@@ -91,6 +93,8 @@ const sides = (s: S) => s.n;
 const clean = (v: unknown) => String(v ?? "").replace(/[\u0000-\u001f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 16);
 const rnd = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 async function sha(t: string) { const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join(""); }
+const CHAT_MAX = 40, CHAT_LEN = 120;
+const chatText = (v: unknown) => String(v ?? "").replace(/[\u0000-\u001f\u007f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, CHAT_LEN);
 const newKey = () => [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, "0")).join("");
 
 function deal(s: S) {
@@ -164,6 +168,7 @@ function view(s: S, code: string, v: number, me: number) {
     seats: s.seats.map((x, i) => x ? { name: x.name, bot: x.bot, ready: x.bot || x.ready || i === hostOf(s), online: x.bot || now - x.seen < ONLINE_MS, left: !!x.left, count: s.hands[i]?.length ?? 0, side: side(s, i) } : null),
     score: s.score, hand: s.hands[me] ?? [], top: s.disc.length ? s.disc[s.disc.length - 1] : null, stock: s.stock.length,
     turn: s.turn, phase: s.phase, took: s.turn === me ? s.took : null, msg: s.msg, ev: s.ev, over: s.over,
+    chat: (s.chat || []).map(m => ({ i: m.i, p: m.p, name: m.name, t: m.t })),
     nextPicked: s.status === "play" ? s.picked[(me + 1) % s.n] ?? [] : [], awayIn: s.status === "play" && s.phase !== "over" && !s.seats[s.turn]?.bot ? Math.max(0, AWAY_MS - (now - s.last)) : null,
   };
 }
@@ -331,6 +336,16 @@ Deno.serve(async req => {
         const used = new Set(s.seats.filter(Boolean).map(x => x!.name)); let k = 0; const pool = BOT_NAMES.slice().sort(() => Math.random() - .5);
         s.seats = s.seats.map(x => { if (x) return x; while (used.has(pool[k])) k++; const nm = pool[k++] || "Bot"; used.add(nm); return { name: nm, h: "", bot: true, ready: true, seen: now }; });
         s.status = "play"; deal(s); changed = true;
+      }
+      else if (a === "chat") {
+        const t = chatText(b.text); if (!t) throw new Oops("Type a message first");
+        const chat = s.chat ||= [], mine = chat.filter(m => m.p === me);
+        if (mine.length && now - mine[mine.length - 1].at < 700) throw new Oops("Slow down a little");
+        if (mine.filter(m => now - m.at < 15000).length >= 8) throw new Oops("Too many messages — wait a moment");
+        s.chatN = (s.chatN || 0) + 1;
+        chat.push({ i: s.chatN, p: me, name: seat.name.replace(" (left)", ""), t, at: now });
+        if (chat.length > CHAT_MAX) chat.splice(0, chat.length - CHAT_MAX);
+        changed = true;
       }
       else if (a === "draw") {
         if (s.status !== "play" || s.turn !== me || s.phase !== "draw") throw new Oops("Not your turn to take a card");

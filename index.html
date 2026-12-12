@@ -277,6 +277,32 @@ nav.tabs button.on svg{background:var(--chip)}
 .dg-seat.away .dg-av{filter:grayscale(.7);opacity:.7}
 .dg-friends{display:flex;flex-direction:column;gap:8px;padding-top:4px;border-top:1px solid rgba(255,255,255,.08)}
 .dg-fbtn{flex:1 1 0;min-width:0;font-size:11.5px;padding:0 8px}
+/* Table chat */
+.dg-chatb{position:relative;margin-left:auto;align-self:center;display:flex;align-items:center;gap:6px;height:42px;padding:0 14px;border-radius:21px;border:1px solid rgba(243,201,92,.35);background:rgba(0,0,0,.28);color:#f6d77d;font:700 12px Outfit,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.dg-chatb svg{width:19px;height:19px}.dg-chatb .dg-badge,.dg-lchat .dg-badge{position:absolute;right:-6px;top:-6px;transform:none}
+.dg-lchat{position:relative}.dg-obox .dg-mrow>.dg-lchat{min-width:0;flex:0 0 auto;padding:0 12px}
+.dg-seat{position:relative}
+.dg-bub{position:absolute;left:50%;top:calc(100% + 6px);transform:translateX(-50%);z-index:6;max-width:160px;width:max-content;padding:7px 11px;border-radius:14px;background:#fff8e6;color:#2b1d12;font:600 13px/1.3 Outfit,system-ui,sans-serif;text-align:center;white-space:normal;overflow-wrap:anywhere;box-shadow:0 8px 20px rgba(0,0,0,.35);animation:dgBub .25s ease-out;pointer-events:none}
+.dg-bub::before{content:"";position:absolute;left:50%;top:-6px;margin-left:-6px;border:6px solid transparent;border-top:0;border-bottom-color:#fff8e6}
+.dg-me .dg-bub{top:auto;bottom:calc(100% + 8px);left:24px;transform:none}.dg-me .dg-bub::before{top:auto;bottom:-6px;left:14px;border:6px solid transparent;border-bottom:0;border-top-color:#fff8e6}
+@keyframes dgBub{from{opacity:0;transform:translateX(-50%) translateY(-4px) scale(.9)}}
+.dg-me .dg-bub{animation-name:dgBubMe}@keyframes dgBubMe{from{opacity:0;transform:translateY(4px) scale(.9)}}
+.dg-chat{position:absolute;inset:0;z-index:2050;display:flex;align-items:flex-end;justify-content:center;background:rgba(3,14,12,.55);backdrop-filter:blur(2px)}
+.dg-chat.hidden{display:none}
+#diguRoot .dg-confirm{z-index:2100}
+.dg-cpanel{width:min(460px,100%);max-height:min(560px,88%);display:flex;flex-direction:column;gap:10px;padding:14px 14px calc(14px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;background:linear-gradient(180deg,#0f3d28,#0a2a1c);border:1px solid rgba(243,201,92,.18);border-bottom:0;color:#f4f1e8;box-shadow:0 -10px 30px rgba(0,0,0,.35)}
+.dg-chead{display:flex;align-items:center;gap:10px}.dg-chead b{font:800 17px Outfit,system-ui,sans-serif}.dg-chead small{flex:1;opacity:.55;font-size:12px}.dg-chead .dg-x{position:static}
+.dg-clist{flex:1 1 auto;min-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:16px;background:rgba(0,0,0,.24)}
+.dg-cm{display:flex;flex-direction:column;align-items:flex-start;max-width:80%}.dg-cm.same{margin-top:-3px}
+.dg-cm small{font:700 11px Outfit,system-ui,sans-serif;color:#f6d77d;opacity:.85;margin:2px 0 2px 8px}
+.dg-cm span{padding:7px 12px;border-radius:15px 15px 15px 5px;background:rgba(255,255,255,.1);font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.dg-cm.me{align-self:flex-end;align-items:flex-end}.dg-cm.me span{background:#f3c95c;color:#2a1d05;border-radius:15px 15px 5px 15px}
+.dg-cempty{margin:auto;text-align:center;opacity:.75;font-size:14px;line-height:1.5}.dg-cempty small{opacity:.7;font-size:12px}
+.dg-quick{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:none;padding-bottom:2px}.dg-quick::-webkit-scrollbar{display:none}
+.dg-quick button{flex:none;height:34px;padding:0 12px;border-radius:17px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#f4f1e8;font:600 13px Outfit,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.dg-cform{display:flex;gap:8px;flex:none}.dg-cin{flex:1;min-width:0;height:46px;padding:0 14px;border-radius:23px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.3);color:#fff;font:500 15px Outfit,system-ui,sans-serif}
+.dg-cform .btn{flex:none;width:46px;height:46px;padding:0;border-radius:50%;display:grid;place-items:center}.dg-cform .btn svg{width:20px;height:20px}
+@media (orientation:landscape) and (max-height:520px){.dg-chat{justify-content:flex-end;align-items:stretch}.dg-cpanel{width:min(380px,60%);max-height:none;border-radius:22px 0 0 22px;border-bottom:1px solid rgba(243,201,92,.18);border-right:0;padding-bottom:12px}.dg-clist{min-height:60px}}
 .dg-wide{width:100%;position:relative}.dg-badge{position:absolute;right:12px;top:50%;transform:translateY(-50%);min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#e2584d;color:#fff;font:800 12px/22px Outfit,system-ui,sans-serif;font-style:normal;letter-spacing:0}
 .dg-pchip{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:16px;border:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.2);color:#f4f1e8;text-align:start;cursor:pointer;font:inherit}
 .dg-pchip>span:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column}.dg-pchip b{font:700 14px Outfit,system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dg-pchip small{font-size:11.5px;opacity:.6;letter-spacing:.04em}.dg-pchip>svg{width:18px;height:18px;opacity:.5}
