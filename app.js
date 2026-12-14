@@ -291,14 +291,23 @@ async function pull(){
   fetchCovers();
 }
 let coversBusy = false;
+// Downloads missing covers six at a time, in shelf order (the ones at the top first), redrawing the shelf
+// every few covers instead of after each one.
 async function fetchCovers(){
   if (coversBusy || !SB && !isReader()) return; coversBusy = true;
   try {
-    for (const s of await all("stories")) {
-      if (s.cover || !s.uploaded || s.noCover) continue;
-      try { const blob = await download(storyPath(s, "jpg")); await patch("stories", s.id, { cover: blob }); rerender(); }
-      catch (e) { if (retryLater(e)) break; await patch("stories", s.id, { noCover: true }); }
-    }
+    const todo = (await all("stories")).filter(s => !s.cover && s.uploaded && !s.noCover)
+      .sort((a, b) => (b.lastOpened || b.addedAt) - (a.lastOpened || a.addedAt));
+    let stop = false, got = 0;
+    const worker = async () => {
+      while (!stop && todo.length) {
+        const s = todo.shift();
+        try { const blob = await download(storyPath(s, "jpg")); await patch("stories", s.id, { cover: blob }); if (++got % 6 === 0) rerender(); }
+        catch (e) { if (retryLater(e)) stop = true; else await patch("stories", s.id, { noCover: true }); }
+      }
+    };
+    await Promise.all(Array.from({ length: 6 }, worker));
+    if (got) rerender();
   } finally { coversBusy = false; }
 }
 
@@ -2498,7 +2507,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.96";
+const APP_VER = "1.97";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
