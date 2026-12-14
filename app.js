@@ -1195,7 +1195,7 @@ async function openStory(id, page, opt = {}){
   if (opt.sideways && pref("turn", "") !== "1") { R.turnBefore = ""; await setTurn(true); }
   else if (pref("turn", "") === "1" && window.VaahakaApp?.setLandscape) await setTurn(true); // the app can turn the screen itself
   else applyTurn();
-  $("#rTitle").textContent = s.title; $("#rLoading").textContent = "Opening book…"; $("#rLoading").classList.remove("hidden"); spread.classList.add("hidden");
+  $("#rTitle").textContent = s.title; $("#rTitle").classList.toggle("dv-title", isDv(s.title)); $("#rLoading").textContent = "Opening book…"; $("#rLoading").classList.remove("hidden"); spread.classList.add("hidden");
   $("#rSlider").max = s.pages;
   history.pushState({ reader: true }, "");
   let f = await get("files", id);
@@ -2656,7 +2656,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.08";
+const APP_VER = "2.09";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */

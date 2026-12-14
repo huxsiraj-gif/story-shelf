@@ -371,7 +371,9 @@ nav.tabs button.on svg{background:var(--chip)}
 #reader .bar-bot{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px) + var(--badge,0px))}
 #reader.immersive .bar-top{opacity:0;transform:translateY(-100%);pointer-events:none}
 #reader.immersive .bar-bot{opacity:0;transform:translateY(100%);pointer-events:none}
-#reader .title{flex:1;min-width:0;font-family:var(--serif);font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#reader .title{flex:1;min-width:0;font-family:"Thaana Noor",var(--serif);font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* A Dhivehi title: Thaana Noor (only Thaana letters use it), a little bigger, read right to left. */
+#reader .title.dv-title{font-size:20px;line-height:1.5;direction:rtl;text-align:right}
 #reader .icon-btn:hover{background:rgba(255,255,255,.12)}
 #reader .icon-btn.on{color:#ff8a7a}
 #reader .icon-btn.on .plus{display:none}
