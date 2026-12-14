@@ -29,7 +29,9 @@
 @font-face{font-family:"Barlow";src:url(fonts/Barlow-600.woff2) format("woff2");font-weight:600;font-display:swap}
 @font-face{font-family:"Barlow";src:url(fonts/Barlow-700.woff2) format("woff2");font-weight:700;font-display:swap}
 @font-face{font-family:"Outfit";src:url(fonts/Outfit-700.woff2) format("woff2");font-weight:700;font-display:swap}
-:root{--dv:"Thaana"}
+/* MV Faseyha: the app's Dhivehi lettering (Thaana letters only; numbers and Latin come from the next font). See fonts/LICENSE-MVFaseyha.txt. */
+@font-face{font-family:"Faseyha";src:url(fonts/MVFaseyha.woff2) format("woff2");font-display:swap;unicode-range:U+0780-07BF,U+FDF2,U+060C,U+061B,U+061F}
+:root{--dv:"Faseyha","Thaana"}
 :root{
   --brand:#0b4652;--heart:#d94a3a;
   --bg:#f5efe5;--paper:#fffaf2;--card:#fffcf7;--ink:#2a1f17;--mute:#7f6e5e;--line:rgba(42,31,23,.10);
@@ -238,7 +240,7 @@ nav.tabs button.on svg{background:var(--chip)}
 .book h3{font-size:15px;margin:8px 0 2px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .book p{margin:0 0 6px;font-size:12px;color:var(--mute)}
 /* Dhivehi titles: the Thaana font, right to left, a little larger so the marks are clear */
-.dvt{font-family:var(--dv),sans-serif;direction:rtl;text-align:right;font-weight:700;letter-spacing:0;line-height:1.6}
+.dvt{font-family:var(--dv),sans-serif;direction:rtl;text-align:right;font-weight:400;letter-spacing:0;line-height:1.6}
 .book h3.dvt{font-size:22px;line-height:1.5;margin:10px 2px 4px;-webkit-line-clamp:3}.continue h3.dvt{font-size:26px;line-height:1.45;white-space:normal}
 .item .body b.dvt{font-family:var(--dv),sans-serif;direction:rtl;text-align:right}
 .search{margin:4px 0 0}
@@ -633,7 +635,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
       <div class="setrow" style="justify-content:flex-start">
         <label class="btn ghost" style="cursor:pointer">Add a font file<input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2" hidden></label>
         <button class="btn danger hidden" id="fontRemove">Remove this font</button></div>
-      <p style="margin:2px 0 0;font-size:13px;color:var(--mute)">Add a Unicode Thaana font such as Faruma, MV Faseyha or DM Nala (.ttf or .otf) from this device. It is used for the app&#39;s Dhivehi text; story pages keep their own fonts. The font stays on this device.</p>
+      <p style="margin:2px 0 0;font-size:13px;color:var(--mute)">Add another Unicode Thaana font such as Faruma or DM Nala (.ttf or .otf) from this device. It is used for the app&#39;s Dhivehi text; story pages keep their own fonts. The font stays on this device.</p>
       </div>
     </details>
     <details class="grp" data-grp="reading" id="grp-reading">

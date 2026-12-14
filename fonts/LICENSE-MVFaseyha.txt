@@ -1,0 +1,9 @@
+MV Faseyha (fonts/MVFaseyha.woff2)
+
+Calligraphy: Abdulla Waheed, Office of the President; managed by Hassan Shujau; edited by Hassan Hameed;
+November 1995. Based on the 1968 Viyafaari Miadhu Aharee Number. Re-mapped to Unicode Thaana by Ahmed Niyaz.
+All rights reserved by the copyright holders.
+
+Downloaded from https://dhivehi.mv/fonts/ . Included in Dhivehi Vaahaka with permission held by the app's
+owner (Hussain Siraj) for the fonts on that website. This permission is for this app only; it does not grant
+anyone else a licence to copy or reuse the font.
