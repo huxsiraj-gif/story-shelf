@@ -426,7 +426,7 @@ async function renderBookmarks(){
   if (!ids.length) { $("#bmList").innerHTML = `<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><h2>No bookmarks yet</h2><p>While reading, tap the ribbon at the top to mark a page for later.</p></div>`; return; }
   $("#bmList").innerHTML = ids.map(id => {
     const s = byId[id];
-    return `<div class="group-h"><h3 class="serif">${esc(s.title)}</h3><span class="pill">${groups[id].length}</span></div><div class="list">` +
+    return `<div class="group-h"><h3 class="serif${isDv(s.title) ? " dvt" : ""}">${esc(s.title)}</h3><span class="pill">${groups[id].length}</span></div><div class="list">` +
       groups[id].sort((a, b) => a.page - b.page).map(m => bmItem(s, m)).join("") + `</div>`;
   }).join("");
 }
@@ -439,7 +439,7 @@ function renderRecordings(stories){
   $("#recBox").classList.toggle("hidden", !withRec.length);
   $("#recList").innerHTML = withRec.map(s => {
     const pages = Object.keys(audList(s)).map(Number).sort((a, b) => a - b);
-    return `<div class="group-h"><h3 class="serif">${esc(s.title)}</h3><button class="rec-all" data-recplay="${s.id}" data-page="${pages[0]}" aria-label="Play “${esc(s.title)}” from the first recorded page">${PLAY_ICON}Play all</button></div><div class="list">` +
+    return `<div class="group-h"><h3 class="serif${isDv(s.title) ? " dvt" : ""}">${esc(s.title)}</h3><button class="rec-all" data-recplay="${s.id}" data-page="${pages[0]}" aria-label="Play “${esc(s.title)}” from the first recorded page">${PLAY_ICON}Play all</button></div><div class="list">` +
       pages.map(n => { const a = audList(s)[n];
         return `<div class="item">${coverHTML(s, "thumb")}
         <div class="body"><b>Page ${n}</b><span>${a.dur ? `${Math.round(a.dur)}s · ` : ""}recorded ${ago(a.at).toLowerCase()}</span></div>
@@ -2656,7 +2656,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.11";
+const APP_VER = "2.12";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
