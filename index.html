@@ -203,6 +203,20 @@ nav.tabs button.on svg{background:var(--chip)}
 .dlist .item{background:transparent;border:0;border-radius:0;border-bottom:1px solid var(--line);padding:12px 4px}
 .dlist .item:last-child{border-bottom:0}
 .dlist .item .btn{min-height:36px;padding:6px 14px;font-size:14px;flex:none}
+/* Discover story lists: a search box, every category in view with its count, and right-to-left rows */
+.ds-body input.ds-search{width:100%;box-sizing:border-box;border-radius:999px !important;padding:10px 16px 10px 40px !important;margin:0;
+  background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a7766' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") no-repeat 14px 50%/18px}
+.cat-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 2px}
+.cat-chips button{display:inline-flex;align-items:center;gap:6px;min-height:36px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 13px;font-size:14px;line-height:1.2}
+.cat-chips button small{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.cat-chips button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);box-shadow:var(--shadow-sm)}
+.cat-chips button.on small{color:inherit;opacity:.85}
+.dlist .item{box-shadow:none}
+.dlist .item.vk{flex-direction:row-reverse;gap:14px}
+.item.vk .body{text-align:right}
+.item.vk .body span{display:block;direction:ltr;text-align:right;margin-top:2px}
+.item.vk .tag{font-style:normal;font-size:12px;font-weight:600;color:var(--accent);background:var(--chip);border-radius:999px;padding:2px 8px;margin-left:6px;white-space:nowrap}
+.dlist .item.vk .btn{border-radius:999px;padding:6px 14px 6px 11px}
 .cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 4px}
 .cat-grid button{display:flex;align-items:center;gap:10px;min-height:60px;padding:10px 12px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:18px;text-align:start;cursor:pointer;box-shadow:var(--shadow-sm);transition:background .15s,border-color .15s,transform .1s}
 .cat-grid button:active{transform:scale(.98)}
@@ -638,7 +652,8 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
       <summary><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2z"/><path d="M22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z"/></svg></span>
         <span class="ttl"><b>Vaahaka.com</b><small id="vkSum">Short stories and serials</small></span><svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></summary>
       <div class="grp-body ds-body">
-        <div class="kids-lv" id="vkKind"><button data-v="" class="on">All</button><button data-v="0">Short stories</button><button data-v="1">Serials</button></div>
+        <input type="search" class="ds-search" id="vkQ" placeholder="Search a title or writer" aria-label="Search Vaahaka.com stories" autocomplete="off">
+        <div class="cat-chips" id="vkKind" role="group" aria-label="Kinds"><button data-v="" class="on">All</button><button data-v="0">Short stories</button><button data-v="1">Serials</button></div>
         <p class="ds-small" id="vkNote"></p>
         <div class="list dlist" id="vkList"></div>
         <button class="btn ghost hidden" id="vkMore" style="width:100%;margin-top:10px">Show more</button>
@@ -648,7 +663,8 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
       <summary><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4c-6 0-11 4-12 11l-3 5"/><path d="M8 15c4 0 7-2 9-6"/></svg></span>
         <span class="ttl"><b>Esfiya.com</b><small id="esSum">Love, horror, religious and more</small></span><svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></summary>
       <div class="grp-body ds-body">
-        <div class="kids-lv" id="esCats"></div>
+        <input type="search" class="ds-search" id="esQ" placeholder="Search a title or writer" aria-label="Search Esfiya.com stories" autocomplete="off">
+        <div class="cat-chips" id="esCats" role="group" aria-label="Categories"></div>
         <p class="ds-small" id="esNote"></p>
         <div class="list dlist" id="esList"></div>
         <button class="btn ghost hidden" id="esMore" style="width:100%;margin-top:10px">Show more</button>

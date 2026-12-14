@@ -890,23 +890,31 @@ async function renderBooks(){
 // Vaahaka.com: its short stories and serials, made into PDFs (with permission) and kept on this app's website.
 // The list is in dict/vaahaka.json (f: file, t: title, a: writers, s: 1 for a serial, n: parts, y: year, z: bytes).
 const VK_BASE = "https://huxsiraj-gif.github.io/story-shelf/books/vaahaka/", VK_CAT = "Vaahaka.com";
-let VK = null, vkShow = 20, vkKind = "";
+let VK = null, vkShow = 20, vkKind = "", vkQ = "";
+// Search by title (Thaana, or typed on the phonetic keyboard in English letters) or by writer.
+function storyMatch(b, q){ if (!q) return true; const t = fold(b.t), w = (b.a || "").toLowerCase(); return t.includes(fold(q)) || t.includes(fold(toThaana(q))) || w.includes(q.toLowerCase()); }
+const ADD_BTN = (attr, v) => `<button class="btn" ${attr}="${esc(v)}">+ Add</button>`;
 async function renderVK(){
   if (!VK) try { const r = await fetch("dict/vaahaka.json"); if (!r.ok) throw 0; VK = (await r.json()).sort((p, q) => byName(p.t, q.t)); }
     catch { $("#vkNote").textContent = "Couldn't load the Vaahaka.com list. Check your internet and try again."; return; }
   const r = isReader();
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean));
-  const list = VK.filter(b => (vkKind === "" || String(b.s) === vkKind));
+  if (!$("#vkKind").dataset.n) {
+    const n = [VK.length, VK.filter(b => !b.s).length, VK.filter(b => b.s).length];
+    $("#vkKind").querySelectorAll("button").forEach((x, i) => x.insertAdjacentHTML("beforeend", ` <small>${n[i].toLocaleString("en")}</small>`)); $("#vkKind").dataset.n = 1;
+  }
+  const list = VK.filter(b => (vkKind === "" || String(b.s) === vkKind) && storyMatch(b, vkQ));
   const vkOn = VK.filter(b => have.has(VK_BASE + b.f)).length;
   $("#vkSum").textContent = `${VK.length.toLocaleString("en")} short stories and serials${vkOn ? ` · ${vkOn} on your shelf` : ""}`;
   $("#vkNote").textContent = `${list.length} ${list.length === 1 ? "story" : "stories"}${r ? " · " + onlyOwner() : ""}`;
   $("#vkList").innerHTML = list.slice(0, vkShow).map(b => `<div class="item book vk"><div class="body"><b>${esc(b.t)}</b>
-      <span>${esc(b.a)} · ${b.s ? `Serial, ${b.n} parts` : "Short story"}${b.y ? " · " + esc(b.y) : ""} · ${fmtSize(b.z)}</span></div>
-      ${shelfBtn(have.has(VK_BASE + b.f), VK_BASE + b.f, r, `<button class="btn" data-vk="${esc(b.f)}">Add</button>`)}</div>`).join("");
+      <span><em class="tag">${b.s ? `Serial · ${b.n} parts` : "Short story"}</em>${esc(b.a)}${b.y ? " · " + esc(b.y) : ""} · ${fmtSize(b.z)}</span></div>
+      ${shelfBtn(have.has(VK_BASE + b.f), VK_BASE + b.f, r, ADD_BTN("data-vk", b.f))}</div>`).join("");
   $("#vkMore").classList.toggle("hidden", list.length <= vkShow);
 }
 $("#vkKind").onclick = e => { const b = e.target.closest("button"); if (!b) return; vkKind = b.dataset.v; $("#vkKind").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); vkShow = 20; renderVK(); };
 $("#vkMore").onclick = () => { vkShow += 20; renderVK(); };
+let vkT; $("#vkQ").oninput = e => { clearTimeout(vkT); vkT = setTimeout(() => { vkQ = e.target.value.trim(); vkShow = 20; renderVK(); }, 200); };
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-vk]"); if (!b || b.disabled) return;
   const book = VK?.find(x => x.f === b.dataset.vk); if (!book) return;
@@ -920,27 +928,29 @@ document.addEventListener("click", async e => {
    would be 1.4 GB) and each one is made into a PDF on this phone when it's added (lib/esbook.js). */
 const ES_BASE = "https://huxsiraj-gif.github.io/story-shelf/books/esfiya/", ES_CAT = "Esfiya.com";
 const ES_CATS = ["Love", "Sorrow", "Funny", "Horror", "Religious", "True story", "Kids", "Poems", "Articles", "Creative writing", "Short story", "Other"];
-let ES = null, esShow = 20, esCat = "";
+let ES = null, esShow = 20, esCat = "", esQ = "";
 async function renderES(){
   if (!ES) try { const r = await fetch("dict/esfiya.json"); if (!r.ok) throw 0; ES = (await r.json()).sort((p, q) => byName(p.t, q.t)); }
     catch { $("#esNote").textContent = "Couldn't load the Esfiya.com list. Check your internet and try again."; return; }
   const r = isReader();
   if (!$("#esCats").children.length) {
     const n = {}; for (const b of ES) n[b.c] = (n[b.c] || 0) + 1;
-    $("#esCats").innerHTML = `<button data-v="" class="on">All</button>` + ES_CATS.filter(c => n[c]).map(c => `<button data-v="${esc(c)}">${esc(c)}</button>`).join("");
+    const cats = ES_CATS.filter(c => n[c]).sort((a, b) => n[b] - n[a]);
+    $("#esCats").innerHTML = `<button data-v="" class="on">All <small>${ES.length.toLocaleString("en")}</small></button>` + cats.map(c => `<button data-v="${esc(c)}">${esc(c)} <small>${n[c].toLocaleString("en")}</small></button>`).join("");
   }
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean));
-  const list = esCat ? ES.filter(b => b.c === esCat) : ES;
+  const list = ES.filter(b => (!esCat || b.c === esCat) && storyMatch(b, esQ));
   const esOn = ES.filter(b => have.has(ES_BASE + b.f + ".gz")).length;
   $("#esSum").textContent = `${ES.length.toLocaleString("en")} stories: love, horror, religious and more${esOn ? ` · ${esOn} on your shelf` : ""}`;
   $("#esNote").textContent = `${list.length} ${list.length === 1 ? "story" : "stories"}${r ? " · " + onlyOwner() : ""}`;
   $("#esList").innerHTML = list.slice(0, esShow).map(b => `<div class="item book vk"><div class="body"><b>${esc(b.t)}</b>
-      <span>${b.a ? esc(b.a) + " · " : ""}${esc(b.c)} · ${b.s ? `Serial, ${b.n} parts` : "Story"}${b.y ? " · " + esc(b.y) : ""}</span></div>
-      ${shelfBtn(have.has(ES_BASE + b.f + ".gz"), ES_BASE + b.f + ".gz", r, `<button class="btn" data-es="${esc(b.f)}">Add</button>`)}</div>`).join("");
+      <span><em class="tag">${esc(b.c)}</em>${b.a ? esc(b.a) + " · " : ""}${b.s ? `Serial, ${b.n} parts` : "Story"}${b.y ? " · " + esc(b.y) : ""}</span></div>
+      ${shelfBtn(have.has(ES_BASE + b.f + ".gz"), ES_BASE + b.f + ".gz", r, ADD_BTN("data-es", b.f))}</div>`).join("");
   $("#esMore").classList.toggle("hidden", list.length <= esShow);
 }
 $("#esCats").onclick = e => { const b = e.target.closest("button"); if (!b) return; esCat = b.dataset.v; $("#esCats").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); esShow = 20; renderES(); };
 $("#esMore").onclick = () => { esShow += 20; renderES(); };
+let esT; $("#esQ").oninput = e => { clearTimeout(esT); esT = setTimeout(() => { esQ = e.target.value.trim(); esShow = 20; renderES(); }, 200); };
 // The PDF maker (pdf-lib, fontkit and the fonts) is loaded the first time a story is added.
 let esKit = null;
 // The app version goes on the address, so a browser never mixes a new page with an old cached script.
@@ -2658,7 +2668,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.19";
+const APP_VER = "2.20";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
