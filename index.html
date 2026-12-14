@@ -395,7 +395,8 @@ nav.tabs button.on svg{background:var(--chip)}
 @media (max-width:370px){#reader .icon-btn.lbl{min-width:42px;padding:4px 3px}#reader .icon-btn.lbl span{font-size:9.5px}}
 /* While reading with the bars hidden: a small bookmark button and a Tools button stay in the corner */
 .textview{position:absolute;inset:0;z-index:2;overflow-y:auto;overscroll-behavior:contain;background:var(--tv-bg,#fbf5ea);color:#2a1f17;padding:calc(64px + env(safe-area-inset-top,0px)) calc(20px + env(safe-area-inset-right,0px)) calc(96px + env(safe-area-inset-bottom,0px)) calc(20px + env(safe-area-inset-left,0px));-webkit-user-select:text;user-select:text}
-.tv-body{max-width:640px;margin:0 auto;font-family:var(--dv),"Thaana",sans-serif;font-size:var(--tv-size,21px);line-height:1.9;text-align:right;word-spacing:.05em}
+/* The Text view always reads in Thaana Noor, whatever Dhivehi font is chosen in Settings. */
+.tv-body{max-width:640px;margin:0 auto;font-family:"Thaana Noor","Thaana",sans-serif;font-size:var(--tv-size,21px);line-height:1.9;text-align:right;word-spacing:.05em}
 @media (min-width:600px){.tv-body{text-align:justify;text-align-last:right}}
 .tv-body p{margin:0 0 .8em}
 .tv-body h3{font:inherit;font-family:"Thaana Noor","Thaana",sans-serif;font-weight:700;font-size:1.25em;text-align:center;color:#7a3d14;margin:.4em 0 .8em;line-height:1.6}
@@ -794,7 +795,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
     <div class="spread hidden" id="spread"></div>
     <div class="tapzone l" id="tapL"></div><div class="tapzone m" id="tapM"></div><div class="tapzone r" id="tapR"></div>
   </div>
-  <!-- Text view: the page's own words, rebuilt from the PDF, shown in the app's Dhivehi font (Faseyha) -->
+  <!-- Text view: the page's own words, rebuilt from the PDF, shown in Thaana Noor -->
   <div class="textview hidden" id="textView" dir="rtl" lang="dv">
     <div class="tv-size" dir="ltr"><button class="icon-btn" id="tvSmaller" aria-label="Smaller text">A−</button><output id="tvSizeNum"></output><button class="icon-btn" id="tvBigger" aria-label="Bigger text">A+</button></div>
     <div class="tv-body" id="tvBody"></div>
