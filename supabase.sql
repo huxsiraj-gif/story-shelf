@@ -183,3 +183,6 @@ grant select on public.stories to anon;
 drop policy if exists "public library files read" on storage.objects;
 create policy "public library files read" on storage.objects for select to anon, authenticated
   using (bucket_id = 'stories' and (storage.foldername(name))[1] = '1710f1ec-9b66-461b-9ad5-efc45b4aab1c');
+
+-- Dhivehi titles (1.98): titles are shown in Thaana; the earlier English-letter title is kept for searching.
+alter table public.stories add column if not exists title_en text;

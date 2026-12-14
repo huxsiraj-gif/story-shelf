@@ -177,6 +177,7 @@ function applyRole(){
 // Files live in the owner's folder; a reader downloads from there.
 // IDs come from this app (uuid-like). Anything else from the server or a backup file is ignored,
 // so it can never reach a file path or the page's HTML.
+const isDv = t => /[\u0780-\u07BF]/.test(t || ""); // a title written in Thaana
 const okId = id => typeof id === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(id);
 const num = (v, d = 0) => Number.isFinite(+v) ? +v : d;
 const storyPath = (s, ext) => `${s.ownerId || SB.uid}/${s.id}.${ext}`;
@@ -189,7 +190,7 @@ const toRow = {
   log: l => ({ id: l.id, story_id: l.storyId, title: l.title, started_at: iso(l.start), ended_at: iso(l.end), from_page: l.fromPage, to_page: l.toPage, pages_viewed: l.pagesViewed || 1 }),
 };
 const fromRow = {
-  story: r => ({ id: r.id, title: String(r.title ?? ""), pages: num(r.pages, 1), size: num(r.size), addedAt: msOf(r.added_at), ...(r.dir === "rtl" || r.dir === "ltr" ? { dir: r.dir } : {}), category: typeof r.category === "string" ? r.category.slice(0, 40) : "", uploaded: true, ownerId: r.user_id,
+  story: r => ({ id: r.id, title: String(r.title ?? ""), pages: num(r.pages, 1), size: num(r.size), addedAt: msOf(r.added_at), ...(r.dir === "rtl" || r.dir === "ltr" ? { dir: r.dir } : {}), category: typeof r.category === "string" ? r.category.slice(0, 40) : "", titleEn: typeof r.title_en === "string" ? r.title_en.slice(0, 200) : "", uploaded: true, ownerId: r.user_id,
     ...(personalOnDevice() ? {} : { lastPage: r.last_page, lastOpened: msOf(r.last_opened) }) }),
   bm: r => ({ id: r.id, storyId: r.story_id, page: num(r.page, 1), note: String(r.note ?? ""), createdAt: msOf(r.created_at) }),
   log: r => ({ id: r.id, storyId: r.story_id, title: r.title, start: msOf(r.started_at), end: msOf(r.ended_at), fromPage: num(r.from_page, 1), toPage: num(r.to_page, 1), pagesViewed: num(r.pages_viewed, 1) }),
@@ -378,7 +379,7 @@ async function renderLibrary(){
   $("#q").classList.toggle("hidden", stories.length < 6);
   const last = stories.find(s => s.lastOpened && s.lastPage < s.pages);
   $("#continueBox").innerHTML = (last ?`<div class="section-title" style="margin-top:4px">Continue reading</div>
-    <button class="continue" data-open="${last.id}">${coverHTML(last)}<div class="meta"><small>Page ${last.lastPage} of ${last.pages}</small><h3 class="serif">${esc(last.title)}</h3>
+    <button class="continue" data-open="${last.id}">${coverHTML(last)}<div class="meta"><small>Page ${last.lastPage} of ${last.pages}</small><h3 class="serif${isDv(last.title) ? " dvt" : ""}">${esc(last.title)}</h3>
     <div class="bar"><i style="width:${Math.round(last.lastPage / last.pages * 100)}%"></i></div></div></button>` : "");
   const q = $("#q").value.trim().toLowerCase();
   // Categories (such as Basthoora): chips to show one at a time, once any story has one.
@@ -393,10 +394,10 @@ async function renderLibrary(){
   $("#libCats").innerHTML = cats.length ? [["", "All stories"], ...(hasOther ? [[OTHER_CAT, "Vaahaka"]] : []), ...cats.map(c => [c, c])]
     .map(([v, t]) => `<button data-libcat="${esc(v)}" class="${v === libCat ? "on" : ""}" aria-pressed="${v === libCat}"><span class="ci">${catIcon(v)}</span><span class="ct"><b>${esc(t)}</b><small>${nIn(v)} ${nIn(v) === 1 ? "story" : "stories"}</small></span></button>`).join("") : "";
   const inCat = s => !libCat || (libCat === OTHER_CAT ? !s.category : s.category === libCat);
-  $("#shelf").innerHTML = stories.filter(s => inCat(s) && (!q || s.title.toLowerCase().includes(q))).map(s => {
+  $("#shelf").innerHTML = stories.filter(s => inCat(s) && (!q || s.title.toLowerCase().includes(q) || (s.titleEn || "").toLowerCase().includes(q) || s.title.includes(toThaana(q)))).map(s => {
     const pct = s.lastOpened ? Math.round(s.lastPage / s.pages * 100) : 0;
     return `<button class="book" data-open="${s.id}"><div class="cover">${coverHTML(s)}${marked.has(s.id) ? '<span class="mark"></span>' : ""}</div>
-      <h3 class="serif">${esc(s.title)}</h3><p>${s.pages} ${s.pages === 1 ? "page" : "pages"} · ${pct >= 100 ? "Finished" : pct ? pct + "% read" : "New"}</p>
+      <h3 class="serif${isDv(s.title) ? " dvt" : ""}">${esc(s.title)}</h3><p>${s.pages} ${s.pages === 1 ? "page" : "pages"} · ${pct >= 100 ? "Finished" : pct ? pct + "% read" : "New"}</p>
       <div class="bar"><i style="width:${pct}%"></i></div></button>`;
   }).join("");
 }
@@ -2507,7 +2508,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.97";
+const APP_VER = "1.98";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
