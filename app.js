@@ -164,7 +164,7 @@ function applyRole(){
   // Only the owner changes settings: a reader's Settings keeps just Account & sync, Install and About.
   $("#ownerSettings").classList.toggle("hidden", r);
   $("#grp-stories").classList.toggle("hidden", r);
-  $("#libEmpty p").textContent = r ? `No stories yet. ${SB.reader.ownerEmail} hasn't added any.` : "Add PDF stories from the Settings page.";
+  $("#libEmpty p").textContent = r ? `No stories yet. ${SB.reader.ownerEmail} hasn't added any.` : "Find Dhivehi stories and books in Discover, or add your own PDFs in Settings.";
 }
 // Files live in the owner's folder; a reader downloads from there.
 // IDs come from this app (uuid-like). Anything else from the server or a backup file is ignored,
@@ -2440,7 +2440,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.90";
+const APP_VER = "1.91";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
