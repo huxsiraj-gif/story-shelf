@@ -228,7 +228,7 @@ nav.tabs button.on svg{background:var(--chip)}
 .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
 .shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:22px 16px}
-.book{border:0;background:transparent;padding:0;text-align:left;color:inherit}
+.book{border:0;background:transparent;padding:0;text-align:left;color:inherit;align-self:start;display:flex;flex-direction:column}
 .cover{position:relative;aspect-ratio:3/4;border-radius:3px 9px 9px 3px;overflow:hidden;background:var(--paper);box-shadow:1px 2px 3px rgba(40,20,5,.18),4px 10px 22px rgba(40,20,5,.22);transition:transform .2s}
 .book:hover .cover,.book:focus-visible .cover{transform:translateY(-4px) rotate(-1deg)}
 .cover img{width:100%;height:100%;object-fit:cover;display:block}
@@ -239,7 +239,7 @@ nav.tabs button.on svg{background:var(--chip)}
 .book p{margin:0 0 6px;font-size:12px;color:var(--mute)}
 /* Dhivehi titles: the Thaana font, right to left, a little larger so the marks are clear */
 .dvt{font-family:var(--dv),sans-serif;direction:rtl;text-align:right;font-weight:700;letter-spacing:0;line-height:1.6}
-.book h3.dvt{font-size:18px}.continue h3.dvt{font-size:22px}
+.book h3.dvt{font-size:22px;line-height:1.5;margin:10px 2px 4px;-webkit-line-clamp:3}.continue h3.dvt{font-size:26px;line-height:1.45;white-space:normal}
 .item .body b.dvt{font-family:var(--dv),sans-serif;direction:rtl;text-align:right}
 .search{margin:4px 0 0}
 
