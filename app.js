@@ -2656,7 +2656,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.14";
+const APP_VER = "2.15";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
@@ -2728,7 +2728,13 @@ dropBgPhoto();
 
 /* ================= Opening screen ================= */
 {
-  const sp = $("#splash"), hide = () => { sp.classList.add("out"); setTimeout(() => sp.remove(), 600); };
+  // The status bar is teal while it shows (the Android app from 1.23, and browsers that colour their bar), then goes back to normal.
+  const sp = $("#splash"), hide = () => {
+    if (sp.classList.contains("out")) return;
+    sp.classList.add("out"); setTimeout(() => sp.remove(), 600);
+    $("#themeSplash")?.remove();
+    try { window.VaahakaApp?.openingDone?.(); } catch {}
+  };
   sp.addEventListener("click", hide);
   setTimeout(hide, 1800);
 }

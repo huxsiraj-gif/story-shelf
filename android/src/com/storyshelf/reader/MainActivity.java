@@ -10,6 +10,7 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.Vibrator;
 import android.util.Base64;
 import android.view.View;
@@ -65,6 +66,12 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() {
                 public void run() { fullscreen = on; applySystemBars(); }
             });
+        }
+
+        /** The page's opening screen has faded: the status bar goes back from teal to the app's cream. */
+        @JavascriptInterface
+        public void openingDone() {
+            runOnUiThread(new Runnable() { public void run() { endOpening(); } });
         }
 
         @JavascriptInterface
@@ -129,6 +136,15 @@ public class MainActivity extends Activity {
         });
     }
 
+    // While the opening screen shows, the status bar is teal to match it.
+    private boolean opening = true;
+    private void endOpening() {
+        if (!opening) return;
+        opening = false;
+        getWindow().setStatusBarColor(0xFFF4EDE1);
+        applySystemBars();
+    }
+
     private void applySystemBars() {
         View decor = getWindow().getDecorView();
         if (fullscreen) {
@@ -140,8 +156,8 @@ public class MainActivity extends Activity {
                     | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                     | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         } else {
-            // dark status-bar icons on the light header
-            decor.setSystemUiVisibility(Build.VERSION.SDK_INT >= 23 ? 0x00002000 : 0);
+            // dark status-bar icons on the light header (white ones on the teal opening screen)
+            decor.setSystemUiVisibility(Build.VERSION.SDK_INT >= 23 && !opening ? 0x00002000 : 0);
         }
     }
 
@@ -154,8 +170,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        getWindow().setStatusBarColor(0xFFF4EDE1);
+        getWindow().setStatusBarColor(0xFF0F5C6B);
         applySystemBars();
+        // If the page never says its opening screen is done, go back to cream anyway.
+        new Handler(getMainLooper()).postDelayed(new Runnable() { public void run() { endOpening(); } }, 6000);
 
         int apkVersion = 0;
         try { apkVersion = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception ignored) { }
