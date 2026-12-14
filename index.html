@@ -244,6 +244,8 @@ nav.tabs button.on svg{background:var(--chip)}
 .book p{margin:0 0 6px;font-size:12px;color:var(--mute)}
 /* Dhivehi titles: the Thaana font, right to left, a little larger so the marks are clear */
 .dvt{font-family:var(--dv),sans-serif;direction:rtl;text-align:right;font-weight:400;letter-spacing:0;line-height:1.6}
+/* Shelf titles always use Thaana Noor, whatever Dhivehi font is chosen in Settings. */
+.book h3.dvt,.continue h3.dvt{font-family:"Thaana Noor","Thaana",sans-serif}
 .book h3.dvt{font-size:22px;line-height:1.5;margin:10px 2px 4px;-webkit-line-clamp:3}.continue h3.dvt{font-size:26px;line-height:1.45;white-space:normal}
 .item .body b.dvt{font-family:var(--dv),sans-serif;direction:rtl;text-align:right}
 .search{margin:4px 0 0}
