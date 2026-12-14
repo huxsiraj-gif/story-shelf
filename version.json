@@ -1,16 +1,16 @@
 {
- "version": "2.04",
+ "version": "2.05",
  "apk": 22,
  "minApk": 20,
  "apkUrl": "https://huxsiraj-gif.github.io/story-shelf/dhivehi-vaahaka.apk",
  "files": {
   "index.html": {
-   "sha256": "0cffdd104e45972865262537ea65a3cead5453454e7c707f1a658cb40475ce34",
-   "size": 82282
+   "sha256": "4656ba7387d9c2d87d83f55d351288e89656d83f2cedf7103e5c17ceeefa3c0f",
+   "size": 82299
   },
   "app.js": {
-   "sha256": "bd113b4f905bcb2c701cdef61263bd95d838ca8c1f49f07e59364db174a78245",
-   "size": 191961
+   "sha256": "09fcb9b7a5ab663f2dc169d0e068dc0af8577d7d38451e01cbe178a7eda383d6",
+   "size": 194861
   },
   "manifest.webmanifest": {
    "sha256": "db85e131d39099b351b943295285893e1da80e3caa8f3d8cb337585c3989b737",
@@ -119,6 +119,194 @@
   "fonts/es-TB.ttf": {
    "sha256": "ddca0fa8f83991cf7b54323234d40b8628ea2e424dc0c8d5bff9a180b2be982a",
    "size": 12748
+  },
+  "fonts/dv/bolhu-regular.woff2": {
+   "sha256": "5e0f91d5687060b4501f46ee14557f9a6df903782015063ddde79cae5d688111",
+   "size": 6932
+  },
+  "fonts/dv/dam-hiyani.woff2": {
+   "sha256": "57f6223ca18e73ccd521baee51fa61743f9bb428210f0cf303883bf6e3a62965",
+   "size": 17176
+  },
+  "fonts/dv/dam-kalhi.woff2": {
+   "sha256": "7916e6514a74a792032a1f759bdbe522394a664d7232c16029fcdbaaeece4810",
+   "size": 12816
+  },
+  "fonts/dv/dam-kathivalhi.woff2": {
+   "sha256": "00aaa5d7ee130985a5b9aaf2059765893f1005c928be91eee2a063a65373493d",
+   "size": 8024
+  },
+  "fonts/dv/dam-madheeh.woff2": {
+   "sha256": "c23096e61a71a9ae1ea4234a004902e8f3224133b654d495801b65d5098a2c47",
+   "size": 9688
+  },
+  "fonts/dv/dhivehi.woff2": {
+   "sha256": "2f996f0c8d32a7948dbf64f9b824abd9da50e2a341607dbca75b8e25b163d143",
+   "size": 7020
+  },
+  "fonts/dv/faagathidheli-regular.woff2": {
+   "sha256": "f1467af15fbdb5a98d9a344250d848bdacd44e3ac790f5566f4dc8f71d2ff6e8",
+   "size": 5072
+  },
+  "fonts/dv/faagathineon-regular.woff2": {
+   "sha256": "cc50a8456d864c0eb3eb740586a513042aebfab59ba2e21626d2796de9ba67b0",
+   "size": 4848
+  },
+  "fonts/dv/faarupunk-regular.woff2": {
+   "sha256": "14ff7f1e644a3e0a4f0d5f61cec789ff60b90f71f0c716769b8ff2f19a0167ea",
+   "size": 3744
+  },
+  "fonts/dv/fanara-regular.woff2": {
+   "sha256": "3cf78dc44edbe09be79dc1fd1d30233109ed507a441777e01b30c81b13208dd2",
+   "size": 7816
+  },
+  "fonts/dv/fanaragolhi-regular.woff2": {
+   "sha256": "a6281b1edf49ccd2724be3a3a7a34b3657cc4f6e3691ef6965eb0305d5cf65ee",
+   "size": 3080
+  },
+  "fonts/dv/faruma.woff2": {
+   "sha256": "8eb862ae3a9585b5dbb3ad8b66d12dcbd891739b04c3be02e1ff05deab9dab45",
+   "size": 9292
+  },
+  "fonts/dv/fiyuzu-regular.woff2": {
+   "sha256": "87f8f9d2772045960fbcb81969f006571c2b8554dbacfa6d03275290d7c77d05",
+   "size": 6492
+  },
+  "fonts/dv/gurafiku-regular.woff2": {
+   "sha256": "34f7fead7f2c97135d1b29ca7f80a9291e6aa06ad5c53c5f8c89c109d5e4906d",
+   "size": 3280
+  },
+  "fonts/dv/haluvidhaa-regular.woff2": {
+   "sha256": "1fc3ade33f65b9cdbc0055961978057d49764d0e73fcacb0062c6a3c5113d28f",
+   "size": 6012
+  },
+  "fonts/dv/hawwa-regular.woff2": {
+   "sha256": "8e123e29fdc64136976b131c89c0cdf07880d344bc954c2d6cefe00a66591bbe",
+   "size": 5732
+  },
+  "fonts/dv/kanafala.woff2": {
+   "sha256": "4bc85b8016836d09468eaa78006fc25bfca9af04e890a6251316450e05a8ab94",
+   "size": 1820
+  },
+  "fonts/dv/kolhu-regular.woff2": {
+   "sha256": "dd820e3e85b9bd25469196010b527c24f9c4a784a598054735d630e1487ae226",
+   "size": 6308
+  },
+  "fonts/dv/lcdthaana-regular.woff2": {
+   "sha256": "dc1dc9741edf20d7bc8c9ca38179a75f2cd25fe2f19482203b293332d3261f69",
+   "size": 5212
+  },
+  "fonts/dv/masnooeemono-regular.woff2": {
+   "sha256": "ac72626730e7b09f85cff2bffeef5761b1b13c672cbbb80c1c56ff75a98abf52",
+   "size": 6068
+  },
+  "fonts/dv/midhilibold.woff2": {
+   "sha256": "641be7513de613a00b8609a05e6329bf6e3570f080acec0ba1975ffdffe168d6",
+   "size": 5448
+  },
+  "fonts/dv/motarudhigu-regular.woff2": {
+   "sha256": "d868d49b4815960621436543d32cd93965ad0b77c1e3c199dc8872d040fac8bf",
+   "size": 10232
+  },
+  "fonts/dv/motarusquare-regular.woff2": {
+   "sha256": "862e5348ce50ad522f775374a74a9cab77e2287710d4abdc574b1acdeb0c35c2",
+   "size": 2688
+  },
+  "fonts/dv/mv-amaan-xp.woff2": {
+   "sha256": "edc67bc5d6b6f8cb22eaf74d1638e00eedb37d8f2ce523ed57f0f0a9ba94b7a1",
+   "size": 12508
+  },
+  "fonts/dv/mv-boli.woff2": {
+   "sha256": "c023aadf9604b4dcc006eb4b780ef8efc2800dddae963a4fa1a32b483d189de4",
+   "size": 7828
+  },
+  "fonts/dv/mv-eamaan-xp.woff2": {
+   "sha256": "28806eedadd1ecfe819319053e63ac0b3fcc4a5b23a717f2bb59af2822633eb4",
+   "size": 11124
+  },
+  "fonts/dv/mv-elaaf-lite.woff2": {
+   "sha256": "4cfb9c659bbd9a2625e3376694ce1eb06f4a06becb70abb6c20b93117b03d3c1",
+   "size": 7964
+  },
+  "fonts/dv/mv-elaaf-normal.woff2": {
+   "sha256": "011ac59fc0312132e99ffff71d0bc2a899fef7663579f27e4d0c95daa67b72f9",
+   "size": 7676
+  },
+  "fonts/dv/mv-galan-normal.woff2": {
+   "sha256": "42812d7116b68ede5e6445a2e52c37ceff936b89b573ecffc21cece35c7df3cb",
+   "size": 10048
+  },
+  "fonts/dv/mv-groupx-avas-akuru.woff2": {
+   "sha256": "e78244761f67c42696aa477a42ead96120534bda30bd136639f01daeaae7647a",
+   "size": 9096
+  },
+  "fonts/dv/mv-iyyu-formal.woff2": {
+   "sha256": "980297c3456e6a938b68df6f01d8ab61f5cc14fd7475ae90523725c3c2172692",
+   "size": 7468
+  },
+  "fonts/dv/mv-iyyu-nala.woff2": {
+   "sha256": "0c126f3285caf6dd943ca15651381281fd475eae7366630ed2c07d0e5621788e",
+   "size": 8180
+  },
+  "fonts/dv/mv-iyyu-normal.woff2": {
+   "sha256": "450809e71b0fbafb12f3f8134a0e6e67f0ec93cc955122f74eb4c85f00c31f4f",
+   "size": 7740
+  },
+  "fonts/dv/mv-lady-luck.woff2": {
+   "sha256": "7121e656f28de29c64cdc9ea89eea42132c783a9e58d25fd7be0c3449ea460f5",
+   "size": 9000
+  },
+  "fonts/dv/mv-mag-round-bold.woff2": {
+   "sha256": "6284999c378a451ba1f62ab12f6b38bc4a72b14c27e5497acb4244d68feb6907",
+   "size": 8828
+  },
+  "fonts/dv/mv-mag-round-hbold.woff2": {
+   "sha256": "2db342a150ab06076620628c5bd1e029bb39083a79d29ea1b1be20b21eafec26",
+   "size": 14528
+  },
+  "fonts/dv/mv-mag-round-xbold.woff2": {
+   "sha256": "22c6085be5052cb9d5b2d9247d827cb90022c61bfc8448b6490063743c3f4c26",
+   "size": 8308
+  },
+  "fonts/dv/mv-prathama-dva.woff2": {
+   "sha256": "8013bfcbf8d5a90850bb3b0366bd6c35922bd3a7dc9cb891a0f04f93339622cd",
+   "size": 2508
+  },
+  "fonts/dv/mv-prathama-ek.woff2": {
+   "sha256": "00c3238ae12b714b5ad7cb99730d098b3f7aa6dcd484e311cdb1ee8f11aa7ad3",
+   "size": 2384
+  },
+  "fonts/dv/mv-prathama-tin.woff2": {
+   "sha256": "d99a418e3f2348d03d8705aaa4f7ad964034709790a3ef84b117c3e48bdd3743",
+   "size": 2504
+  },
+  "fonts/dv/mv-sehga-fubaru-fancy.woff2": {
+   "sha256": "6dc8ab89e57d17474f007bada98ecbac29fcff6ce6dd48ae9a30228a1c72d62a",
+   "size": 7828
+  },
+  "fonts/dv/mv-sehga-old.woff2": {
+   "sha256": "36bd1b84074585c27d1cb921e6e4845d578a9dedd2ffdace0b28caf2743a09a4",
+   "size": 8848
+  },
+  "fonts/dv/mv-waheed.woff2": {
+   "sha256": "883fa8a2f5deace9cb08c9f2430096e92d29a5cc66695ea979f69cbad231469c",
+   "size": 10028
+  },
+  "fonts/dv/mvtyper.woff2": {
+   "sha256": "6206a84233bc59d6a2eeccf3d9a8ed7c0fcdfe0f54b8d78e2af93fe67e113a76",
+   "size": 7892
+  },
+  "fonts/dv/sangusuruhee-2-0.woff2": {
+   "sha256": "89f740ae54afda0e3e55828b87a1103b58d8ba3b6e75bdb8e049591c4932b518",
+   "size": 8152
+  },
+  "fonts/dv/theras-regular.woff2": {
+   "sha256": "84c1332cdcba6e6905a3be1dd774964625e4ef3759dde804aab61849add117fd",
+   "size": 6932
+  },
+  "fonts/dv/zaanathedhu-regular.woff2": {
+   "sha256": "5a507b72e54e3bb118648784b6fc572ff54484c36191572f743ee49741a567a6",
+   "size": 6228
   },
   "dict/esfiya.json": {
    "sha256": "8431a3e374fa112fd5c21bc8bf24db183ba94ad90e7bfaceb12131458e393a02",

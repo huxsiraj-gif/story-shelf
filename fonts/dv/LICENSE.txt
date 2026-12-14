@@ -1,0 +1,58 @@
+Dhivehi fonts in this folder (fonts/dv/*.woff2)
+
+Downloaded from https://dhivehi.mv/fonts/ (the "all fonts" pack). Each font is cut down to the Thaana
+letters and Dhivehi punctuation and converted to WOFF2; the letter shapes are unchanged. All rights stay
+with each font's makers.
+
+Included in Dhivehi Vaahaka with permission held by the app's owner (Hussain Siraj) for the fonts on that
+website. This permission is for this app only; it does not grant anyone else a licence to copy or reuse
+these fonts.
+
+Fonts:
+  Bolhu  (bolhu-regular.woff2)
+  DAM Hiyani  (dam-hiyani.woff2)
+  DAM Kalhi  (dam-kalhi.woff2)
+  DAM Kathivalhi  (dam-kathivalhi.woff2)
+  DAM Madheeh  (dam-madheeh.woff2)
+  Dhivehi  (dhivehi.woff2)
+  Faagathi Dheli  (faagathidheli-regular.woff2)
+  Faagathi Neon  (faagathineon-regular.woff2)
+  Faaru Punk  (faarupunk-regular.woff2)
+  Fanara  (fanara-regular.woff2)
+  Fanara Golhi  (fanaragolhi-regular.woff2)
+  Faruma  (faruma.woff2)
+  Fiyuzu  (fiyuzu-regular.woff2)
+  Gurafiku  (gurafiku-regular.woff2)
+  Haluvidhaa  (haluvidhaa-regular.woff2)
+  Hawwa  (hawwa-regular.woff2)
+  Kanafala  (kanafala.woff2)
+  Kolhu  (kolhu-regular.woff2)
+  LCD Thaana  (lcdthaana-regular.woff2)
+  Masnooee Mono  (masnooeemono-regular.woff2)
+  Motaru Dhigu  (motarudhigu-regular.woff2)
+  Motaru Square  (motarusquare-regular.woff2)
+  Mv Amaan XP  (mv-amaan-xp.woff2)
+  MV Boli  (mv-boli.woff2)
+  Mv Eamaan XP  (mv-eamaan-xp.woff2)
+  Mv Elaaf Lite  (mv-elaaf-lite.woff2)
+  Mv Elaaf Normal  (mv-elaaf-normal.woff2)
+  Mv Galan Normal  (mv-galan-normal.woff2)
+  Mv GroupX Avas  (mv-groupx-avas-akuru.woff2)
+  Mv Iyyu Formal  (mv-iyyu-formal.woff2)
+  Mv Iyyu Nala  (mv-iyyu-nala.woff2)
+  Mv Iyyu Normal  (mv-iyyu-normal.woff2)
+  Mv Lady Luck  (mv-lady-luck.woff2)
+  Mv MAG Round  (mv-mag-round-bold.woff2)
+  Mv MAG Round Hollow  (mv-mag-round-hbold.woff2)
+  Mv MAG Round XBold  (mv-mag-round-xbold.woff2)
+  MV Midhili  (midhilibold.woff2)
+  MV Prathama Dva  (mv-prathama-dva.woff2)
+  MV Prathama Ek  (mv-prathama-ek.woff2)
+  MV Prathama Tin  (mv-prathama-tin.woff2)
+  Mv Sehga FB  (mv-sehga-fubaru-fancy.woff2)
+  Mv Sehga Old  (mv-sehga-old.woff2)
+  MV Typewriter  (mvtyper.woff2)
+  MV Waheed  (mv-waheed.woff2)
+  Sangu Suruhee  (sangusuruhee-2-0.woff2)
+  Theras  (theras-regular.woff2)
+  Zaana Thedhu  (zaanathedhu-regular.woff2)

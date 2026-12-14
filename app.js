@@ -2398,6 +2398,9 @@ $("#restoreFile").onchange = async e => {
 // (unicodeRange), so English text and numbers keep the normal font.
 const DV_RANGE = "U+0780-07BF, U+060C, U+061B, U+061F, U+FDF2, U+200C-200F";
 const fontsLoaded = new Set();
+// More Dhivehi fonts from dhivehi.mv, cut down to the Thaana letters; each loads only when chosen.
+const DV_LIB = [["bolhu-regular", "Bolhu"], ["dam-hiyani", "DAM Hiyani"], ["dam-kalhi", "DAM Kalhi"], ["dam-kathivalhi", "DAM Kathivalhi"], ["dam-madheeh", "DAM Madheeh"], ["dhivehi", "Dhivehi"], ["faagathidheli-regular", "Faagathi Dheli"], ["faagathineon-regular", "Faagathi Neon"], ["faarupunk-regular", "Faaru Punk"], ["fanara-regular", "Fanara"], ["fanaragolhi-regular", "Fanara Golhi"], ["faruma", "Faruma"], ["fiyuzu-regular", "Fiyuzu"], ["gurafiku-regular", "Gurafiku"], ["haluvidhaa-regular", "Haluvidhaa"], ["hawwa-regular", "Hawwa"], ["kanafala", "Kanafala"], ["kolhu-regular", "Kolhu"], ["lcdthaana-regular", "LCD Thaana"], ["masnooeemono-regular", "Masnooee Mono"], ["motarudhigu-regular", "Motaru Dhigu"], ["motarusquare-regular", "Motaru Square"], ["mv-amaan-xp", "Mv Amaan XP"], ["mv-boli", "MV Boli"], ["mv-eamaan-xp", "Mv Eamaan XP"], ["mv-elaaf-lite", "Mv Elaaf Lite"], ["mv-elaaf-normal", "Mv Elaaf Normal"], ["mv-galan-normal", "Mv Galan Normal"], ["mv-groupx-avas-akuru", "Mv GroupX Avas"], ["mv-iyyu-formal", "Mv Iyyu Formal"], ["mv-iyyu-nala", "Mv Iyyu Nala"], ["mv-iyyu-normal", "Mv Iyyu Normal"], ["mv-lady-luck", "Mv Lady Luck"], ["mv-mag-round-bold", "Mv MAG Round"], ["mv-mag-round-hbold", "Mv MAG Round Hollow"], ["mv-mag-round-xbold", "Mv MAG Round XBold"], ["midhilibold", "MV Midhili"], ["mv-prathama-dva", "MV Prathama Dva"], ["mv-prathama-ek", "MV Prathama Ek"], ["mv-prathama-tin", "MV Prathama Tin"], ["mv-sehga-fubaru-fancy", "Mv Sehga FB"], ["mv-sehga-old", "Mv Sehga Old"], ["mvtyper", "MV Typewriter"], ["mv-waheed", "MV Waheed"], ["sangusuruhee-2-0", "Sangu Suruhee"], ["theras-regular", "Theras"], ["zaanathedhu-regular", "Zaana Thedhu"]]; // fonts/dv/<id>.woff2 (see fonts/dv/LICENSE.txt)
+const LIB = "@lib:";
 const NOTO = "@noto", FASEYHA = "@faseyha", BUILTIN = { [NOTO]: `"Thaana"`, [FASEYHA]: `"Faseyha", "Thaana"` };
 async function applyDvFont(){
   const name = pref("dvFont", "");
@@ -2405,6 +2408,16 @@ async function applyDvFont(){
   // "@faseyha" = MV Faseyha. "@noor" was the Thaana Noor choice before it became the default.
   if (name === "@noor") { setPref("dvFont", ""); document.documentElement.style.removeProperty("--dv"); return; }
   if (BUILTIN[name]) { document.documentElement.style.setProperty("--dv", BUILTIN[name]); return; }
+  if (name.startsWith(LIB)) {
+    const f = DV_LIB.find(x => x[0] === name.slice(LIB.length));
+    if (!f) { setPref("dvFont", ""); document.documentElement.style.removeProperty("--dv"); return; }
+    const fam = "DVL " + f[0];
+    try {
+      if (!fontsLoaded.has(fam)) { const ff = new FontFace(fam, `url(fonts/dv/${f[0]}.woff2)`, { unicodeRange: DV_RANGE }); await ff.load(); document.fonts.add(ff); fontsLoaded.add(fam); }
+      document.documentElement.style.setProperty("--dv", `"${fam}", "Thaana Noor", "Thaana"`);
+    } catch { document.documentElement.style.removeProperty("--dv"); toast(`${f[1]} could not be loaded; using the built-in font`); }
+    return;
+  }
   const rec = name && await get("files", "font:" + name).catch(() => null);
   if (!rec) { if (name) setPref("dvFont", ""); document.documentElement.style.removeProperty("--dv"); return; }
   const fam = "DV " + name;
@@ -2416,9 +2429,11 @@ async function applyDvFont(){
 async function renderFontSetting(){
   const fonts = (await all("files")).filter(f => String(f.id).startsWith("font:"));
   const cur = pref("dvFont", "");
-  $("#dvFont").innerHTML = `<option value="">Thaana Noor (built in)</option><option value="${FASEYHA}">MV Faseyha (built in)</option><option value="${NOTO}">Noto Sans Thaana (built in)</option>` + fonts.map(f => `<option value="${esc(f.name)}">${esc(f.name)}</option>`).join("");
-  $("#dvFont").value = BUILTIN[cur] || fonts.some(f => f.name === cur) ? cur : "";
-  $("#fontRemove").classList.toggle("hidden", !$("#dvFont").value || !!BUILTIN[$("#dvFont").value]);
+  $("#dvFont").innerHTML = `<optgroup label="Main"><option value="">Thaana Noor (default)</option><option value="${FASEYHA}">MV Faseyha</option><option value="${NOTO}">Noto Sans Thaana</option></optgroup>`
+    + `<optgroup label="More Dhivehi fonts">${DV_LIB.map(f => `<option value="${LIB}${f[0]}">${esc(f[1])}</option>`).join("")}</optgroup>`
+    + (fonts.length ? `<optgroup label="Added on this device">${fonts.map(f => `<option value="${esc(f.name)}">${esc(f.name)}</option>`).join("")}</optgroup>` : "");
+  $("#dvFont").value = BUILTIN[cur] || DV_LIB.some(f => LIB + f[0] === cur) || fonts.some(f => f.name === cur) ? cur : "";
+  $("#fontRemove").classList.toggle("hidden", !$("#dvFont").value || !!BUILTIN[$("#dvFont").value] || $("#dvFont").value.startsWith(LIB));
 }
 $("#dvFont").onchange = async e => { setPref("dvFont", e.target.value); await applyDvFont(); renderFontSetting(); };
 $("#fontFile").onchange = async e => {
@@ -2616,7 +2631,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.04";
+const APP_VER = "2.05";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
@@ -2644,7 +2659,7 @@ async function writeSummaries(){
   set("install", isStandalone() ? "Installed" : "Add to your home screen");
   const stories = await all("stories").catch(() => []), files = new Set(await keys("files").catch(() => []));
   set("stories", `${stories.length} ${stories.length === 1 ? "story" : "stories"}`);
-  set("look", `${({ "": "Thaana Noor font", [FASEYHA]: "Faseyha font", [NOTO]: "Noto font" })[pref("dvFont", "")] || pref("dvFont", "")} · ${{ auto: "auto", light: "light", dark: "dark" }[pref("theme", "auto")] || "auto"} theme`);
+  set("look", `${({ "": "Thaana Noor font", [FASEYHA]: "Faseyha font", [NOTO]: "Noto font" })[pref("dvFont", "")] || (DV_LIB.find(f => LIB + f[0] === pref("dvFont", "")) || [])[1] || pref("dvFont", "")} · ${{ auto: "auto", light: "light", dark: "dark" }[pref("theme", "auto")] || "auto"} theme`);
   set("reading", `${{ auto: "Auto layout", single: "One page", double: "Two pages" }[pref("layout", "auto")]}${appBridge ? ` · full screen ${pref("fs", "on")}` : ""}`);
   const kept = stories.filter(st => files.has(st.id)).reduce((t, st) => t + (st.size || 0), 0);
   set("storage", `${fmtSize(kept)} on this phone · backups`);

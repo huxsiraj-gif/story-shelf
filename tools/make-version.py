@@ -16,9 +16,9 @@ MIN_APK = 20  # Android app 1.19, the first that updates itself
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = ["index.html", "app.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "install-qr.svg", "brand/background.jpg"]
-for d in ("lib", "fonts", "dict"):
+for d in ("lib", "fonts", "fonts/dv", "dict"):
     for name in sorted(os.listdir(os.path.join(ROOT, d))):
-        if not name.startswith("LICENSE"):
+        if not name.startswith("LICENSE") and os.path.isfile(os.path.join(ROOT, d, name)):
             FILES.append(f"{d}/{name}")
 
 html = open(os.path.join(ROOT, "app.js"), encoding="utf-8").read()
