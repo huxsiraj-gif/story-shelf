@@ -1,16 +1,16 @@
 {
- "version": "2.01",
+ "version": "2.02",
  "apk": 22,
  "minApk": 20,
  "apkUrl": "https://huxsiraj-gif.github.io/story-shelf/dhivehi-vaahaka.apk",
  "files": {
   "index.html": {
-   "sha256": "5eb557cfde6f46490666c2ddd7513695f9418b278675314e26b2766792b88b4a",
-   "size": 81727
+   "sha256": "d45f08d9c09ffd54fe296b2fb62983ff171a95284bc7f275fa1b1ffcd2fb0410",
+   "size": 82195
   },
   "app.js": {
-   "sha256": "043d29de4fb854c2c7baf0fdcb3878d823168ffb35b38f1fee91860cc8c0fad5",
-   "size": 191563
+   "sha256": "8440b06425d0e27e30753b59e14c3724392963747c3d5b44f91440221c141b52",
+   "size": 191764
   },
   "manifest.webmanifest": {
    "sha256": "db85e131d39099b351b943295285893e1da80e3caa8f3d8cb337585c3989b737",
@@ -91,6 +91,14 @@
   "fonts/Outfit-700.woff2": {
    "sha256": "5d5e3734089a74707292ce8a3e186def34cd63e33879f9ac3689a8d8da9d0706",
    "size": 14060
+  },
+  "fonts/ThaanaNoor-Bold.woff2": {
+   "sha256": "c05fa599485ab1b211073adb77580b7ebda54dd572d1fb6a45ef1b9f97e6f1f5",
+   "size": 22376
+  },
+  "fonts/ThaanaNoor-Regular.woff2": {
+   "sha256": "015bce40a4864c446130d6c7cca15427544824fa296fbf688fd4e8ed68c277dc",
+   "size": 25972
   },
   "fonts/es-A.ttf": {
    "sha256": "f10366a5847fef509deee931f60d615ae70d040dc4da3eb5852f0f4688ec5281",

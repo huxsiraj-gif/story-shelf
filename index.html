@@ -31,6 +31,9 @@
 @font-face{font-family:"Outfit";src:url(fonts/Outfit-700.woff2) format("woff2");font-weight:700;font-display:swap}
 /* MV Faseyha: the app's Dhivehi lettering (Thaana letters only; numbers and Latin come from the next font). See fonts/LICENSE-MVFaseyha.txt. */
 @font-face{font-family:"Faseyha";src:url(fonts/MVFaseyha.woff2) format("woff2");font-display:swap;unicode-range:U+0780-07BF,U+FDF2,U+060C,U+061B,U+061F}
+/* Thaana Noor by Areesh (SIL Open Font License, see fonts/LICENSE-ThaanaNoor.txt): a choice in Settings. */
+@font-face{font-family:"Thaana Noor";src:url(fonts/ThaanaNoor-Regular.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0780-07BF,U+FDF2,U+060C,U+061B,U+061F}
+@font-face{font-family:"Thaana Noor";src:url(fonts/ThaanaNoor-Bold.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0780-07BF,U+FDF2,U+060C,U+061B,U+061F}
 :root{--dv:"Faseyha","Thaana"}
 :root{
   --brand:#0b4652;--heart:#d94a3a;
@@ -758,7 +761,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
     <button class="icon-btn lbl" id="rFull" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Full screen</span></button>
     <button class="icon-btn lbl" id="rTurn" aria-label="Rotate: read sideways"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="9" height="15" rx="2"/><path d="M7 15h1"/><path d="M15.5 5.5a7 7 0 0 1 5 6.8"/><path d="M22 10.5l-1.5 2.3-2.3-1.6"/><rect x="9" y="15" width="12" height="6" rx="1.5" stroke-dasharray="2 2"/></svg><span>Rotate</span></button>
     <button class="icon-btn lbl hidden" id="rAud" aria-label="Listen to this story"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><span>Listen</span></button>
-    <button class="icon-btn lbl" id="rText" aria-label="Read as text in Faseyha" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h11v2M9.5 5v14M7 19h5M14 13v-1.5h6V13M17 11.5V19M15.5 19h3"/></svg><span>Text</span></button>
+    <button class="icon-btn lbl" id="rText" aria-label="Read the page as text" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h11v2M9.5 5v14M7 19h5M14 13v-1.5h6V13M17 11.5V19M15.5 19h3"/></svg><span>Text</span></button>
     <button class="icon-btn lbl" id="rMarks" aria-label="Bookmarks in this story"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Marks</span></button>
   </div>
   <div class="stage" id="stage">

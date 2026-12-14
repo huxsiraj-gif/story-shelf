@@ -2398,11 +2398,12 @@ $("#restoreFile").onchange = async e => {
 // (unicodeRange), so English text and numbers keep the normal font.
 const DV_RANGE = "U+0780-07BF, U+060C, U+061B, U+061F, U+FDF2, U+200C-200F";
 const fontsLoaded = new Set();
-const NOTO = "@noto";
+const NOTO = "@noto", NOOR = "@noor", BUILTIN = { [NOTO]: `"Thaana"`, [NOOR]: `"Thaana Noor", "Thaana"` };
 async function applyDvFont(){
   const name = pref("dvFont", "");
   // "" = MV Faseyha (the app's own Dhivehi font, set in the page's CSS); "@noto" = Noto Sans Thaana; else a font added on this device.
-  if (name === NOTO) { document.documentElement.style.setProperty("--dv", `"Thaana"`); return; }
+  // "@noor" = Thaana Noor.
+  if (BUILTIN[name]) { document.documentElement.style.setProperty("--dv", BUILTIN[name]); return; }
   const rec = name && await get("files", "font:" + name).catch(() => null);
   if (!rec) { if (name) setPref("dvFont", ""); document.documentElement.style.removeProperty("--dv"); return; }
   const fam = "DV " + name;
@@ -2414,9 +2415,9 @@ async function applyDvFont(){
 async function renderFontSetting(){
   const fonts = (await all("files")).filter(f => String(f.id).startsWith("font:"));
   const cur = pref("dvFont", "");
-  $("#dvFont").innerHTML = `<option value="">MV Faseyha (built in)</option><option value="${NOTO}">Noto Sans Thaana (built in)</option>` + fonts.map(f => `<option value="${esc(f.name)}">${esc(f.name)}</option>`).join("");
-  $("#dvFont").value = cur === NOTO || fonts.some(f => f.name === cur) ? cur : "";
-  $("#fontRemove").classList.toggle("hidden", !$("#dvFont").value || $("#dvFont").value === NOTO);
+  $("#dvFont").innerHTML = `<option value="">MV Faseyha (built in)</option><option value="${NOOR}">Thaana Noor (built in)</option><option value="${NOTO}">Noto Sans Thaana (built in)</option>` + fonts.map(f => `<option value="${esc(f.name)}">${esc(f.name)}</option>`).join("");
+  $("#dvFont").value = BUILTIN[cur] || fonts.some(f => f.name === cur) ? cur : "";
+  $("#fontRemove").classList.toggle("hidden", !$("#dvFont").value || !!BUILTIN[$("#dvFont").value]);
 }
 $("#dvFont").onchange = async e => { setPref("dvFont", e.target.value); await applyDvFont(); renderFontSetting(); };
 $("#fontFile").onchange = async e => {
@@ -2614,7 +2615,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.01";
+const APP_VER = "2.02";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
@@ -2642,7 +2643,7 @@ async function writeSummaries(){
   set("install", isStandalone() ? "Installed" : "Add to your home screen");
   const stories = await all("stories").catch(() => []), files = new Set(await keys("files").catch(() => []));
   set("stories", `${stories.length} ${stories.length === 1 ? "story" : "stories"}`);
-  set("look", `${({ "": "Faseyha font", [NOTO]: "Noto font" })[pref("dvFont", "")] || pref("dvFont", "")} · ${{ auto: "auto", light: "light", dark: "dark" }[pref("theme", "auto")] || "auto"} theme`);
+  set("look", `${({ "": "Faseyha font", [NOTO]: "Noto font", [NOOR]: "Thaana Noor font" })[pref("dvFont", "")] || pref("dvFont", "")} · ${{ auto: "auto", light: "light", dark: "dark" }[pref("theme", "auto")] || "auto"} theme`);
   set("reading", `${{ auto: "Auto layout", single: "One page", double: "Two pages" }[pref("layout", "auto")]}${appBridge ? ` · full screen ${pref("fs", "on")}` : ""}`);
   const kept = stories.filter(st => files.has(st.id)).reduce((t, st) => t + (st.size || 0), 0);
   set("storage", `${fmtSize(kept)} on this phone · backups`);
