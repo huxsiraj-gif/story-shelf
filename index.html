@@ -250,13 +250,13 @@ nav.tabs button.on svg{background:var(--chip)}
 .cover .mark{position:absolute;top:-2px;right:10px;width:14px;height:26px;background:var(--ribbon);clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%);z-index:2}
 .ph{display:grid;place-items:center;background:linear-gradient(135deg,#a3501f,#5b2a10);color:#fff3e4;font-family:var(--serif);font-size:14px;padding:10px;text-align:center}
 /* Shelf titles: one line; a long one ends in "…" */
-.book h3{font-size:15px;margin:8px 0 2px;line-height:1.25;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.book h3{font-size:15px;margin:10px 2px 4px;height:33px;line-height:33px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .book p{margin:0 0 6px;font-size:12px;color:var(--mute)}
 /* Dhivehi titles: the Thaana font, right to left, a little larger so the marks are clear */
 .dvt{font-family:var(--dv),sans-serif;direction:rtl;text-align:right;font-weight:400;letter-spacing:0;line-height:1.6}
 /* Shelf titles always use Thaana Noor, whatever Dhivehi font is chosen in Settings. */
 .book h3.dvt,.continue h3.dvt{font-family:"Thaana Noor","Thaana",sans-serif}
-.book h3.dvt{font-size:22px;line-height:1.5;margin:10px 2px 4px}.continue h3.dvt{font-size:26px;line-height:1.45;white-space:normal}
+.book h3.dvt{font-size:22px} /* same 33px line as English titles, so every row lines up */.continue h3.dvt{font-size:26px;line-height:1.45;white-space:normal}
 .item .body b.dvt{font-family:"Thaana Noor","Thaana",sans-serif;font-size:19px;line-height:1.55;direction:rtl;text-align:right}
 .search{margin:4px 0 0}
 
