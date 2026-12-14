@@ -1128,16 +1128,29 @@ function applyTurn(){
   // Already sideways by itself and not asked to turn: nothing to rotate.
   b.classList.toggle("hidden", !want && innerWidth > innerHeight);
 }
+// Turns the screen to landscape: the Android app (1.21 and later) does it itself; browsers can only when in full screen.
+async function lockLandscape(){
+  if (window.VaahakaApp?.setLandscape) {
+    VaahakaApp.setLandscape(true);
+    for (let i = 0; i < 20 && innerWidth <= innerHeight; i++) await new Promise(r => setTimeout(r, 75));
+    return;
+  }
+  await Promise.race([screen.orientation.lock("landscape"), new Promise((_, no) => setTimeout(no, 900))]);
+}
+function unlockScreen(){
+  try { window.VaahakaApp?.setLandscape?.(false); } catch {}
+  try { screen.orientation.unlock(); } catch {}
+}
 async function setTurn(want){
   setPref("turn", want ? "1" : "");
-  if (want && screen.orientation?.lock) {
+  if (want && (window.VaahakaApp?.setLandscape || screen.orientation?.lock)) {
     try {
-      await Promise.race([screen.orientation.lock("landscape"), new Promise((_, no) => setTimeout(no, 900))]);
+      await lockLandscape();
       await new Promise(r => setTimeout(r, 500));
       turnLocked = innerWidth > innerHeight; // only if the screen really turned
-      if (!turnLocked) try { screen.orientation.unlock(); } catch {}
+      if (!turnLocked) unlockScreen();
     } catch { turnLocked = false; }
-  } else if (!want && turnLocked) { try { screen.orientation.unlock(); } catch {} turnLocked = false; }
+  } else if (!want && turnLocked) { unlockScreen(); turnLocked = false; }
   applyTurn(); closeWordPop();
   if (R.doc) { if (R.fitW) onScroll(true); await draw(); }
   showBars(true);
@@ -1161,7 +1174,9 @@ async function openStory(id, page, opt = {}){
   reader.classList.remove("hidden", "immersive"); document.body.style.overflow = "hidden";
   // Playing a recording from the Bookmarks page reads sideways (landscape); the reader's own Rotate choice comes back after.
   R.turnBefore = null;
-  if (opt.sideways && pref("turn", "") !== "1") { R.turnBefore = ""; await setTurn(true); } else applyTurn();
+  if (opt.sideways && pref("turn", "") !== "1") { R.turnBefore = ""; await setTurn(true); }
+  else if (pref("turn", "") === "1" && window.VaahakaApp?.setLandscape) await setTurn(true); // the app can turn the screen itself
+  else applyTurn();
   $("#rTitle").textContent = s.title; $("#rLoading").textContent = "Opening book…"; $("#rLoading").classList.remove("hidden"); spread.classList.add("hidden");
   $("#rSlider").max = s.pages;
   history.pushState({ reader: true }, "");
@@ -1212,7 +1227,7 @@ async function closeReader(fromPop){
   R.task?.destroy(); R.task = null; R.doc = null; R.story = null;
   clearTimeout(barsT); setFullscreen(false);
   reader.classList.add("hidden"); $("#drawer").classList.remove("open"); document.body.style.overflow = "";
-  document.body.classList.remove("turned"); if (turnLocked) { try { screen.orientation.unlock(); } catch {} turnLocked = false; }
+  document.body.classList.remove("turned"); if (turnLocked) { unlockScreen(); turnLocked = false; }
   if (R.turnBefore != null) { setPref("turn", R.turnBefore); R.turnBefore = null; applyTurn(); }
   closeWordPop(); stopScroll(); spread.innerHTML = "";
   if (!fromPop) history.back();
@@ -1243,14 +1258,14 @@ function applyGameTurn(){
 }
 async function setGameTurn(want){
   setPref("solTurn", want ? "1" : "");
-  if (want && screen.orientation?.lock) {
+  if (want && (window.VaahakaApp?.setLandscape || screen.orientation?.lock)) {
     try {
-      await Promise.race([screen.orientation.lock("landscape"), new Promise((_, no) => setTimeout(no, 900))]);
+      await lockLandscape();
       await new Promise(r => setTimeout(r, 500));
       gameTurnLocked = innerWidth > innerHeight;
-      if (!gameTurnLocked) try { screen.orientation.unlock(); } catch {}
+      if (!gameTurnLocked) unlockScreen();
     } catch { gameTurnLocked = false; }
-  } else if (!want && gameTurnLocked) { try { screen.orientation.unlock(); } catch {} gameTurnLocked = false; }
+  } else if (!want && gameTurnLocked) { unlockScreen(); gameTurnLocked = false; }
   applyGameTurn(); curMod()?.render();
   if (want && gameTurned()) toast("Turn your phone sideways to play");
 }
@@ -1290,7 +1305,7 @@ function closeSolitaire(fromPop){
   if (game.classList.contains("hidden")) return;
   curMod()?.hide();
   game.classList.add("hidden"); game.classList.remove("turned"); document.body.classList.remove("turned"); document.body.style.overflow = "";
-  if (gameTurnLocked) { try { screen.orientation.unlock(); } catch {} gameTurnLocked = false; }
+  if (gameTurnLocked) { unlockScreen(); gameTurnLocked = false; }
   setFullscreen(false);
   if (!fromPop) history.back();
 }
@@ -2475,7 +2490,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.93";
+const APP_VER = "1.94";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */

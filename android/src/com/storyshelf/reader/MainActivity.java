@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -66,9 +67,20 @@ public class MainActivity extends Activity {
             });
         }
 
-        /** A short buzz, e.g. when it is the player's turn in a game. */
         @JavascriptInterface
         public boolean canRecord() { return true; }   // this app version lets the page use the microphone
+
+        /** Reading sideways (Rotate, or playing a recording): turn the screen to landscape, or let it follow the phone again. */
+        @JavascriptInterface
+        public void setLandscape(final boolean on) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                }
+            });
+        }
+
+        /** A short buzz, e.g. when it is the player's turn in a game. */
 
         @JavascriptInterface
         public void vibrate(long ms) {
