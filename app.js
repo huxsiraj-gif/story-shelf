@@ -155,8 +155,12 @@ async function refreshRole(){
   saveSB();
   if (was !== JSON.stringify(SB.reader)) applyRole();
 }
+// Owner admin (adding PDF stories, storage and backups) is only for the library owner's own account.
+const OWNER_UID = "1710f1ec-9b66-461b-9ad5-efc45b4aab1c";
+const isOwnerAdmin = () => !!(SB && SB.uid === OWNER_UID);
 function applyRole(){
   const r = isReader();
+  $("#adminBox").classList.toggle("hidden", !isOwnerAdmin());
   $("#addSection").classList.toggle("hidden", r);
   $("#restoreLabel").classList.toggle("hidden", r);
   $("#dirBtn").parentElement.classList.toggle("hidden", r);
@@ -164,7 +168,7 @@ function applyRole(){
   // Only the owner changes settings: a reader's Settings keeps just Account & sync, Install and About.
   $("#ownerSettings").classList.toggle("hidden", r);
   $("#grp-stories").classList.toggle("hidden", r);
-  $("#libEmpty p").textContent = r ? `No stories yet. ${SB.reader.ownerEmail} hasn't added any.` : "Find Dhivehi stories and books in Discover, or add your own PDFs in Settings.";
+  $("#libEmpty p").textContent = r ? `No stories yet. ${SB.reader.ownerEmail} hasn't added any.` : isOwnerAdmin() ? "Find Dhivehi stories and books in Discover, or add your own PDFs in Owner admin (Settings)." : "Find Dhivehi stories and books in Discover.";
 }
 // Files live in the owner's folder; a reader downloads from there.
 // IDs come from this app (uuid-like). Anything else from the server or a backup file is ignored,
@@ -573,7 +577,7 @@ async function handleAuthLink(){
     if (!r.ok) throw authErr(j, r, "Saving the password");
     const ses = await signIn(j.email, pw);
     if (SB?.uid && SB.uid !== ses.uid) await wipeLocal();
-    SB = ses; saveSB(); setPref("lastEmail", j.email);
+    SB = ses; saveSB(); setPref("lastEmail", j.email); applyRole();
     toast("New password saved. You are logged in.");
     go("settings");
     try { await uploadMissing(); } catch {}
@@ -606,7 +610,7 @@ async function login(create){
     setPref("lastEmail", email);
     if (!ses) { err.textContent = "Account created. Open the confirmation email we sent you, then come back and log in."; return; }
     if (SB?.uid && SB.uid !== ses.uid) await wipeLocal(); // a different person: don't mix their stories
-    SB = ses; saveSB(); lastErr = "";
+    SB = ses; saveSB(); lastErr = ""; applyRole();
     try { await refreshRole(); } catch {}
     toast("Logged in. Syncing your stories…");
     renderAccount();
@@ -2490,7 +2494,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.94";
+const APP_VER = "1.95";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */

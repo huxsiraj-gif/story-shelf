@@ -212,6 +212,7 @@ nav.tabs button.on svg{background:var(--chip)}
 .book .body span{white-space:normal}
 .book .btn{min-height:38px;padding:6px 14px;flex:none}
 .section-title{display:flex;align-items:center;gap:12px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:22px 2px 12px;font-family:system-ui,sans-serif;font-weight:650}
+.admin-title{margin-top:26px;color:var(--accent)}
 .section-title::after{content:"";flex:1;height:1px;background:var(--line)}
 .empty{text-align:center;color:var(--mute);padding:44px 20px;max-width:420px;margin:0 auto}
 .empty svg{width:38px;height:38px;padding:22px;box-sizing:content-box;border-radius:50%;background:var(--chip);color:var(--accent)}
@@ -555,7 +556,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
     <div id="libEmpty" class="empty hidden">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>
       <h2>Your shelf is empty</h2>
-      <p>Find Dhivehi stories and books in Discover, or add your own PDFs in Settings.</p>
+      <p>Find Dhivehi stories and books in Discover.</p>
       <button class="btn" data-go="discover" id="libEmptyAdd">Find stories</button>
     </div>
     <p class="dedication">Dedicated to my loving wife, <b>Saudhiyya Ali ♥</b></p>
@@ -616,24 +617,6 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
         <div id="acct"></div>
       </div>
     </details>
-    <details class="grp" data-grp="stories" id="grp-stories">
-      <summary><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M12 7v6M9 10h6"/></svg></span>
-        <span class="ttl"><b>Stories</b><small id="sum-stories"></small></span>
-        <svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></summary>
-      <div class="grp-body">
-        <div id="addSection">
-    <label class="drop" id="drop">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3-3 3 3"/></svg>
-          <p>Drop PDF files here, or choose them from your device.<br>You can pick several at once.</p>
-          <span class="btn" style="display:inline-block">Choose PDF files</span>
-          <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
-        </label>
-        <div class="progress" id="upProgress"></div>
-        </div>
-        <h4 class="sub">Your stories</h4>
-        <div class="list" id="manageList"></div>
-      </div>
-    </details>
     <div id="ownerSettings">
     <details class="grp" data-grp="look" id="grp-look">
       <summary><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg></span>
@@ -663,6 +646,43 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
         <div class="seg" id="fsSeg"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
       </div>
     </details>
+    </div>
+    <div class="grp"><button class="grp-row" data-go="history">
+      <span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+      <span class="ttl"><b>Reading log</b><small>When each story was read, and for how long</small></span>
+      <svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></button></div>
+    <details class="grp" data-grp="install" id="grp-install">
+      <summary><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 7v7M9 11l3 3 3-3"/></svg></span>
+        <span class="ttl"><b>Install the app</b><small id="sum-install"></small></span>
+        <svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></summary>
+      <div class="grp-body">
+        <div id="installCard"></div>
+      </div>
+    </details>
+    <div class="grp"><button class="grp-row" id="openSol">
+      <span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="11" height="15" rx="2"/><path d="M17 4.5l3 .8a2 2 0 0 1 1.4 2.4L18.6 18"/><path d="M8.5 10.5c-1-1.2-2.8-.4-2.5 1 .3 1.3 2.5 2.7 2.5 2.7s2.2-1.4 2.5-2.7c.3-1.4-1.5-2.2-2.5-1z"/></svg></span>
+      <span class="ttl"><b>Solitaire</b><small>A card game for a break between stories</small></span>
+      <svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></button></div>
+    <div id="adminBox" class="hidden">
+    <div class="section-title admin-title">Owner admin</div>
+    <details class="grp" data-grp="stories" id="grp-stories">
+      <summary><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M12 7v6M9 10h6"/></svg></span>
+        <span class="ttl"><b>Stories</b><small id="sum-stories"></small></span>
+        <svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></summary>
+      <div class="grp-body">
+        <div id="addSection">
+    <label class="drop" id="drop">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3-3 3 3"/></svg>
+          <p>Drop PDF files here, or choose them from your device.<br>You can pick several at once.</p>
+          <span class="btn" style="display:inline-block">Choose PDF files</span>
+          <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
+        </label>
+        <div class="progress" id="upProgress"></div>
+        </div>
+        <h4 class="sub">Your stories</h4>
+        <div class="list" id="manageList"></div>
+      </div>
+    </details>
     <details class="grp" data-grp="storage" id="grp-storage">
       <summary><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span>
         <span class="ttl"><b>Storage &amp; backup</b><small id="sum-storage"></small></span>
@@ -682,22 +702,6 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
       </div>
     </details>
     </div>
-    <div class="grp"><button class="grp-row" data-go="history">
-      <span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
-      <span class="ttl"><b>Reading log</b><small>When each story was read, and for how long</small></span>
-      <svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></button></div>
-    <details class="grp" data-grp="install" id="grp-install">
-      <summary><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 7v7M9 11l3 3 3-3"/></svg></span>
-        <span class="ttl"><b>Install the app</b><small id="sum-install"></small></span>
-        <svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></summary>
-      <div class="grp-body">
-        <div id="installCard"></div>
-      </div>
-    </details>
-    <div class="grp"><button class="grp-row" id="openSol">
-      <span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="11" height="15" rx="2"/><path d="M17 4.5l3 .8a2 2 0 0 1 1.4 2.4L18.6 18"/><path d="M8.5 10.5c-1-1.2-2.8-.4-2.5 1 .3 1.3 2.5 2.7 2.5 2.7s2.2-1.4 2.5-2.7c.3-1.4-1.5-2.2-2.5-1z"/></svg></span>
-      <span class="ttl"><b>Solitaire</b><small>A card game for a break between stories</small></span>
-      <svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></button></div>
     <details class="grp" data-grp="about" id="grp-about">
       <summary><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5M12 8h.01"/></svg></span>
         <span class="ttl"><b>About</b><small id="sum-about"></small></span>
