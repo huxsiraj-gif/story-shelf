@@ -15,7 +15,7 @@ import hashlib, json, os, re
 MIN_APK = 20  # Android app 1.19, the first that updates itself
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FILES = ["index.html", "app.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "install-qr.svg", "brand/background.jpg"]
+FILES = ["index.html", "app.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "install-qr.svg", "brand/background.jpg", "brand/splash-art.svg"]
 for d in ("lib", "fonts", "fonts/dv", "dict"):
     for name in sorted(os.listdir(os.path.join(ROOT, d))):
         if not name.startswith("LICENSE") and os.path.isfile(os.path.join(ROOT, d, name)):

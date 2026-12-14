@@ -92,7 +92,7 @@ input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .steps svg{width:18px;height:18px;vertical-align:-3px}
 
 /* ---------- App shell ---------- */
-#splash .portrait{width:92px;height:92px;border-radius:50%;object-fit:cover;object-position:35% 20%;border:3px solid #fff;box-shadow:0 8px 20px rgba(8,47,58,.3);margin:18px auto 0;display:block;animation:rise .8s ease-out}
+#splash .portrait{width:84px;height:84px;border-radius:50%;object-fit:cover;object-position:35% 20%;border:3px solid #fbf3e4;box-shadow:0 8px 22px rgba(0,0,0,.35);margin:22px auto 0;display:block;animation:rise .9s .25s ease-out both}
 header.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px}
 header.top .row{max-width:1000px;margin:0 auto;display:flex;align-items:center;gap:12px}
 header.top .brand{flex:1;min-width:0;display:flex;align-items:center;gap:10px}
@@ -105,8 +105,7 @@ header.top .brand small{display:block;font-size:12px;line-height:1.3;color:var(-
 .app-foot{text-align:center;color:var(--mute);font-size:12.5px;line-height:1.7;margin:28px auto 0;padding-top:16px;border-top:1px solid var(--line);max-width:420px}
 .app-foot div:first-child{color:var(--ink);font-weight:600}
 .dedication{text-align:center;margin:40px 0 4px;color:var(--mute);font:italic 14px/1.5 var(--serif)}
-.dedication b,.about p b,#splash p b{white-space:nowrap}
-.dedication b{font-style:normal;color:var(--heart)}
+.dedication b,.about p b,.dedication b{font-style:normal;color:var(--heart)}
 .about{display:flex;gap:16px;align-items:center}
 .about img{width:72px;height:72px;border-radius:18px;flex:none;box-shadow:0 4px 12px rgba(8,47,58,.3)}
 .about h3{margin:0;font-size:20px;color:var(--brand)}
@@ -114,13 +113,17 @@ header.top .brand small{display:block;font-size:12px;line-height:1.3;color:var(-
 .about .dv{font-size:18px;color:var(--accent);font-weight:700;text-align:left;margin:2px 0 6px}
 .about p{margin:0;font:italic 14px/1.45 var(--serif);color:var(--mute)}
 .about p b{font-style:normal;color:var(--heart)}
-#splash{position:fixed;inset:0;z-index:100;display:grid;place-items:center;text-align:center;padding:24px;background:linear-gradient(160deg,#fbf6ec,#efe2cc);transition:opacity .5s}
+/* Opening screen: the same deep teal as Android's launch screen, so one flows into the other. */
+#splash{position:fixed;inset:0;z-index:100;display:grid;place-items:center;text-align:center;padding:24px;color:#fbf3e4;transition:opacity .5s;
+  background:radial-gradient(1.5px 1.5px at 18% 22%,rgba(246,199,104,.8),transparent 60%),radial-gradient(1.5px 1.5px at 82% 14%,rgba(246,199,104,.7),transparent 60%),radial-gradient(1px 1px at 70% 34%,rgba(251,243,228,.6),transparent 60%),radial-gradient(1px 1px at 28% 62%,rgba(251,243,228,.5),transparent 60%),radial-gradient(1.5px 1.5px at 88% 72%,rgba(246,199,104,.6),transparent 60%),radial-gradient(120% 75% at 50% 32%,#14707f 0%,#0f5c6b 42%,#082f3a 100%)}
+#splash .sp-in{display:flex;flex-direction:column;align-items:center;max-width:340px}
+#splash .sp-art{width:min(210px,52vw);height:auto;display:block;filter:drop-shadow(0 12px 22px rgba(0,0,0,.28));animation:rise .7s ease-out}
+#splash .sp-dv{font:700 50px/1.35 "Thaana Noor","Thaana",sans-serif;color:#fbf3e4;margin:6px 0 0;text-shadow:0 3px 14px rgba(0,0,0,.25);animation:rise .8s .1s ease-out both}
+#splash h2{font:600 14px/1 var(--serif);letter-spacing:.32em;text-transform:uppercase;color:#f6c768;margin:8px 0 0;padding-left:.32em;animation:rise .8s .15s ease-out both}
+#splash .sp-rule{display:block;width:44px;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#f6c768,transparent);margin:20px 0 0}
+#splash p{font:italic 15px/1.55 var(--serif);color:rgba(251,243,228,.82);margin:14px 0 0;animation:rise .9s .3s ease-out both}
+#splash p b{font-style:normal;color:#ff8f7a}
 #splash.out{opacity:0;pointer-events:none}
-#splash img{width:132px;height:132px;border-radius:30px;box-shadow:0 14px 34px rgba(8,47,58,.35);animation:rise .7s ease-out}
-#splash h2{font:700 30px/1.1 var(--serif);color:#0b4652;margin:22px 0 4px}
-#splash .dv{font-size:24px;font-weight:700;color:#c2452f;text-align:center}
-#splash p{font:italic 16px/1.5 var(--serif);color:#7b6656;margin:22px 0 0}
-#splash p b{font-style:normal;color:#c2452f}
 @keyframes rise{from{transform:translateY(14px) scale(.94);opacity:0}to{transform:none;opacity:1}}
 main{max-width:1000px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom,0px) + var(--badge,0px))}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:color-mix(in srgb,var(--card) 90%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(40,20,5,.05);display:flex;justify-content:center;padding-bottom:calc(env(safe-area-inset-bottom,0px) + var(--badge,0px))}
@@ -582,12 +585,18 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 @media (max-width:480px){.shelf{grid-template-columns:repeat(2,1fr)}.stats b{font-size:19px}}
 @media (prefers-reduced-motion:reduce){.flip{display:none}.book .cover{transition:none}}
 </style>
+<link rel="preload" href="fonts/ThaanaNoor-Bold.woff2" as="font" type="font/woff2" crossorigin>
 </head>
 <body>
 <div id="splash" role="dialog" aria-label="Dhivehi Vaahaka">
-  <div><img src="icon.svg" alt=""><h2>Dhivehi Vaahaka</h2><div class="dv">ދިވެހި ވާހަކަ</div>
-  <img class="portrait" id="splashPhoto" src="brand/background.jpg" alt="">
-  <p>Dedicated to my loving wife,<br><b>Saudhiyya Ali ♥</b></p></div>
+  <div class="sp-in">
+    <img class="sp-art" src="brand/splash-art.svg" alt="">
+    <div class="sp-dv" lang="dv" dir="rtl">ދިވެހި ވާހަކަ</div>
+    <h2>Dhivehi Vaahaka</h2>
+    <i class="sp-rule"></i>
+    <img class="portrait" id="splashPhoto" src="brand/background.jpg" alt="">
+    <p>Dedicated to my loving wife,<br><b>Saudhiyya Ali ♥</b></p>
+  </div>
 </div>
 
 <header class="top"><div class="row">

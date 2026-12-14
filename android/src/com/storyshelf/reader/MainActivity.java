@@ -163,6 +163,7 @@ public class MainActivity extends Activity {
         updater.tidy();
 
         web = new WebView(this);
+        web.setBackgroundColor(0xFF0F5C6B); // the launch screen's teal until the page paints its own opening screen
         setContentView(web);
 
         WebSettings s = web.getSettings();

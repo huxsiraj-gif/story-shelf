@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launch screen for Android 5-11 (Android 12+ uses the splash settings in values-v31): deep teal, the book artwork, and the name in Dhivehi. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><color android:color="@color/splash_teal" /></item>
+    <item><bitmap android:gravity="center" android:src="@drawable/splash_icon" /></item>
+    <item android:bottom="56dp"><bitmap android:gravity="bottom|center_horizontal" android:src="@drawable/splash_brand" /></item>
+</layer-list>
