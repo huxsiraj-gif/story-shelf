@@ -401,6 +401,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-open
 async function renderBookmarks(){
   const [marks, stories] = await Promise.all([all("marks"), all("stories")]);
   const byId = Object.fromEntries(stories.map(s => [s.id, s]));
+  renderRecordings(stories);
   const groups = {};
   for (const m of marks) if (byId[m.storyId]) (groups[m.storyId] ||= []).push(m);
   const ids = Object.keys(groups).sort((a, b) => Math.max(...groups[b].map(m => m.createdAt)) - Math.max(...groups[a].map(m => m.createdAt)));
@@ -411,6 +412,31 @@ async function renderBookmarks(){
       groups[id].sort((a, b) => a.page - b.page).map(m => bmItem(s, m)).join("") + `</div>`;
   }).join("");
 }
+// Recorded readings, by story: play one (the story opens sideways at that page and reads on) or delete it.
+const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>';
+function renderRecordings(stories){
+  const owner = !isReader();
+  const withRec = stories.filter(s => Object.keys(audList(s)).length)
+    .sort((a, b) => Math.max(...Object.values(audList(b)).map(x => x.at || 0)) - Math.max(...Object.values(audList(a)).map(x => x.at || 0)));
+  $("#recBox").classList.toggle("hidden", !withRec.length);
+  $("#recList").innerHTML = withRec.map(s => {
+    const pages = Object.keys(audList(s)).map(Number).sort((a, b) => a - b);
+    return `<div class="group-h"><h3 class="serif">${esc(s.title)}</h3><button class="rec-all" data-recplay="${s.id}" data-page="${pages[0]}" aria-label="Play “${esc(s.title)}” from the first recorded page">${PLAY_ICON}Play all</button></div><div class="list">` +
+      pages.map(n => { const a = audList(s)[n];
+        return `<div class="item">${coverHTML(s, "thumb")}
+        <div class="body"><b>Page ${n}</b><span>${a.dur ? `${Math.round(a.dur)}s · ` : ""}recorded ${ago(a.at).toLowerCase()}</span></div>
+        <button class="rec-play" data-recplay="${s.id}" data-page="${n}" aria-label="Play page ${n}">${PLAY_ICON}</button>
+        ${owner ? `<button class="icon-btn" data-recdel="${s.id}" data-page="${n}" aria-label="Delete the recording of page ${n}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button>` : ""}</div>`; }).join("") + `</div>`;
+  }).join("");
+}
+document.addEventListener("click", async e => {
+  const p = e.target.closest("[data-recplay]"), d = e.target.closest("[data-recdel]");
+  if (p) { openStory(p.dataset.recplay, +p.dataset.page, { listen: true, sideways: true }); return; }
+  if (!d) return;
+  const st = await get("stories", d.dataset.recdel), n = +d.dataset.page; if (!st) return;
+  if (!await ask("Delete recording?", `<p style="margin:0">Your reading of page ${n} of “${esc(st.title)}” will be deleted.</p>`, "Delete")) return;
+  await deleteRecording(st, n); renderBookmarks();
+});
 function bmItem(s, m, compact){
   return `<div class="item click" ${compact ? `data-jump="${m.page}"` : `data-open="${s.id}" data-page="${m.page}"`}>${compact ? "" : coverHTML(s, "thumb")}
     <div class="body"><b>Page ${m.page}</b><span>Saved ${ago(m.createdAt).toLowerCase()}</span>${m.note ? `<q>${esc(m.note)}</q>` : ""}</div>
@@ -1125,7 +1151,7 @@ function showBars(autoHide){
   if (autoHide) barsT = setTimeout(() => { if (!$("#drawer").classList.contains("open")) reader.classList.add("immersive"); }, 4000);
 }
 
-async function openStory(id, page){
+async function openStory(id, page, opt = {}){
   // Ask for full screen straight away, while the tap that opened the book still counts as the reader's own action.
   if (pref("fs", "on") === "on" && canFullscreen()) setFullscreen(true);
   $("#rFull").classList.toggle("hidden", !canFullscreen());
@@ -1133,7 +1159,9 @@ async function openStory(id, page){
   if (!s) { setFullscreen(false); toast("Story not found"); return; }
   R.story = s; R.page = page || s.lastPage || 1; R.zoomKey = null; R.frac = 0; R.fitW = false; stopScroll();
   reader.classList.remove("hidden", "immersive"); document.body.style.overflow = "hidden";
-  applyTurn();
+  // Playing a recording from the Bookmarks page reads sideways (landscape); the reader's own Rotate choice comes back after.
+  R.turnBefore = null;
+  if (opt.sideways && pref("turn", "") !== "1") { R.turnBefore = ""; await setTurn(true); } else applyTurn();
   $("#rTitle").textContent = s.title; $("#rLoading").textContent = "Opening book…"; $("#rLoading").classList.remove("hidden"); spread.classList.add("hidden");
   $("#rSlider").max = s.pages;
   history.pushState({ reader: true }, "");
@@ -1159,6 +1187,7 @@ async function openStory(id, page){
   s.lastOpened = Date.now(); await patch("stories", id, { lastOpened: s.lastOpened });
   await loadMarks(); audioOpen(); await draw(); $("#rLoading").classList.add("hidden");
   showBars(true);
+  if (opt.listen) { listen(true); return; }
   const hints = pref("wordHints", 0);
   if (hints < 3) { setPref("wordHints", hints + 1); setTimeout(() => R.story && toast(R.rtl ? "Press and hold a word to see its meaning from Radheef" : R.fitW ? "Scroll down to read. Bookmark and Tools are at the right edge" : "Bookmark and Tools stay in the corner while you read"), 4300); }
 }
@@ -1184,6 +1213,7 @@ async function closeReader(fromPop){
   clearTimeout(barsT); setFullscreen(false);
   reader.classList.add("hidden"); $("#drawer").classList.remove("open"); document.body.style.overflow = "";
   document.body.classList.remove("turned"); if (turnLocked) { try { screen.orientation.unlock(); } catch {} turnLocked = false; }
+  if (R.turnBefore != null) { setPref("turn", R.turnBefore); R.turnBefore = null; applyTurn(); }
   closeWordPop(); stopScroll(); spread.innerHTML = "";
   if (!fromPop) history.back();
   go(view);
@@ -2059,10 +2089,14 @@ $("#abPlay").onclick = async () => { if (!R.story) return; AU.on = false; stopPl
 $("#abDel").onclick = async () => {
   const st = R.story, n = AU.page; if (!st || !audList(st)[n]) return;
   if (!await ask("Delete recording?", `<p style="margin:0">Your reading of page ${n} will be deleted.</p>`, "Delete")) return;
-  stopPlayback(); await del("audio", audKey(st.id, n));
-  const list = { ...audList(st) }; delete list[n]; st.audio = list; await patch("stories", st.id, { audio: list });
-  enqueue(`aud:${st.id}:${n}`); toast(`Recording of page ${n} deleted`); audioUI();
+  stopPlayback(); await deleteRecording(st, n); audioUI();
 };
+async function deleteRecording(st, n){
+  await del("audio", audKey(st.id, n));
+  const list = { ...audList(st) }; delete list[n]; st.audio = list; await patch("stories", st.id, { audio: list });
+  if (R.story?.id === st.id) R.story.audio = list;
+  enqueue(`aud:${st.id}:${n}`); toast(`Recording of page ${n} deleted`);
+}
 $("#abRec").onclick = () => (AU.rec ? stopRecording() : startRecording());
 async function startRecording(){
   if (!R.story || AU.rec) return;
@@ -2441,7 +2475,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.92";
+const APP_VER = "1.93";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */

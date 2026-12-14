@@ -247,6 +247,10 @@ nav.tabs button.on svg{background:var(--chip)}
 .item .body span{font-size:13px;color:var(--mute)}
 .item .body q{display:block;font-size:13px;font-style:italic;margin-top:2px;quotes:"“" "”"}
 .item.click{cursor:pointer}
+.rec-play{width:44px;height:44px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;flex:none;box-shadow:0 3px 10px color-mix(in srgb,var(--accent) 28%,transparent)}
+.rec-play svg{width:20px;height:20px;margin-left:2px}
+.rec-all{border:0;background:var(--chip);color:var(--accent);border-radius:999px;padding:6px 12px;min-height:34px;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.rec-all svg{width:14px;height:14px}
 .item.click:hover{border-color:var(--accent)}
 #rdlg{width:min(560px,calc(100vw - 20px));height:min(720px,calc(100dvh - 20px));max-height:calc(100dvh - 20px);padding:14px 16px}
 /* On phones Radheef is a full-screen page that always fits above the keyboard */
@@ -588,6 +592,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 
   <!-- Bookmarks -->
   <section id="v-bookmarks" class="hidden">
+    <div id="recBox" class="hidden"><div class="section-title">Recordings</div><div id="recList"></div></div>
     <div class="section-title">Bookmarks</div>
     <div id="bmList"></div>
   </section>
