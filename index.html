@@ -376,6 +376,20 @@ nav.tabs button.on svg{background:var(--chip)}
 #reader .icon-btn.lbl span{font-size:10.5px;line-height:1;opacity:.85;white-space:nowrap}
 @media (max-width:370px){#reader .icon-btn.lbl{min-width:42px;padding:4px 3px}#reader .icon-btn.lbl span{font-size:9.5px}}
 /* While reading with the bars hidden: a small bookmark button and a Tools button stay in the corner */
+.textview{position:absolute;inset:0;z-index:2;overflow-y:auto;overscroll-behavior:contain;background:var(--tv-bg,#fbf5ea);color:#2a1f17;padding:calc(64px + env(safe-area-inset-top,0px)) calc(20px + env(safe-area-inset-right,0px)) calc(96px + env(safe-area-inset-bottom,0px)) calc(20px + env(safe-area-inset-left,0px));-webkit-user-select:text;user-select:text}
+.tv-body{max-width:640px;margin:0 auto;font-family:var(--dv),"Thaana",sans-serif;font-size:var(--tv-size,21px);line-height:1.9;text-align:right;word-spacing:.05em}
+@media (min-width:600px){.tv-body{text-align:justify;text-align-last:right}}
+.tv-body p{margin:0 0 .8em}
+.tv-body h3{font:inherit;font-size:1.25em;text-align:center;color:#7a3d14;margin:.4em 0 .8em;line-height:1.6}
+.tv-page{border-top:1px dashed rgba(42,31,23,.2);margin:1.2em 0 .8em;padding-top:.4em;font:12px system-ui,sans-serif;color:#8a7766;text-align:center;direction:ltr}
+.tv-none{font:15px/1.5 system-ui,sans-serif;color:#7f6e5e;text-align:center;direction:ltr;padding:40px 10px}
+.tv-size{max-width:640px;margin:-6px auto 14px;display:flex;align-items:center;justify-content:flex-start;gap:6px}
+.tv-size output{font:600 13px system-ui,sans-serif;opacity:.6;min-width:34px;text-align:center}
+.tv-size .icon-btn{width:auto;min-width:44px;padding:0 10px;height:38px;border-radius:999px;background:rgba(42,31,23,.08);color:#2a1f17;font:700 15px system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .textview{--tv-bg:#1c1713;color:#efe5d8}:root:not([data-theme=light]) .tv-size .icon-btn{background:rgba(239,229,216,.1);color:#efe5d8}:root:not([data-theme=light]) .tv-body h3{color:#e39259}}
+:root[data-theme=dark] .textview{--tv-bg:#1c1713;color:#efe5d8}:root[data-theme=dark] .tv-size .icon-btn{background:rgba(239,229,216,.1);color:#efe5d8}:root[data-theme=dark] .tv-body h3{color:#e39259}
+#rText.on{color:#ffd58a}
+#reader.text-mode #zoomBar{display:none}
 .quick{position:absolute;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px) + var(--badge,0px));z-index:3;display:flex;align-items:center;gap:10px;opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .25s,transform .25s}
 #reader.immersive .quick{opacity:1;transform:none;pointer-events:auto}
 /* Modern floating buttons: solid teal circles with a soft shadow; the bookmark turns red when the page is marked */
@@ -744,12 +758,18 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
     <button class="icon-btn lbl" id="rFull" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Full screen</span></button>
     <button class="icon-btn lbl" id="rTurn" aria-label="Rotate: read sideways"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="9" height="15" rx="2"/><path d="M7 15h1"/><path d="M15.5 5.5a7 7 0 0 1 5 6.8"/><path d="M22 10.5l-1.5 2.3-2.3-1.6"/><rect x="9" y="15" width="12" height="6" rx="1.5" stroke-dasharray="2 2"/></svg><span>Rotate</span></button>
     <button class="icon-btn lbl hidden" id="rAud" aria-label="Listen to this story"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><span>Listen</span></button>
+    <button class="icon-btn lbl" id="rText" aria-label="Read as text in Faseyha" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h11v2M9.5 5v14M7 19h5M14 13v-1.5h6V13M17 11.5V19M15.5 19h3"/></svg><span>Text</span></button>
     <button class="icon-btn lbl" id="rMarks" aria-label="Bookmarks in this story"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Marks</span></button>
   </div>
   <div class="stage" id="stage">
     <div class="loading" id="rLoading">Opening book…</div>
     <div class="spread hidden" id="spread"></div>
     <div class="tapzone l" id="tapL"></div><div class="tapzone m" id="tapM"></div><div class="tapzone r" id="tapR"></div>
+  </div>
+  <!-- Text view: the page's own words, rebuilt from the PDF, shown in the app's Dhivehi font (Faseyha) -->
+  <div class="textview hidden" id="textView" dir="rtl" lang="dv">
+    <div class="tv-size" dir="ltr"><button class="icon-btn" id="tvSmaller" aria-label="Smaller text">A−</button><output id="tvSizeNum"></output><button class="icon-btn" id="tvBigger" aria-label="Bigger text">A+</button></div>
+    <div class="tv-body" id="tvBody"></div>
   </div>
   <div class="zoombar" id="zoomBar" role="group" aria-label="Zoom and page colour">
     <button class="icon-btn" id="zOut" aria-label="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6"/></svg></button>

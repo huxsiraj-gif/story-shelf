@@ -1219,6 +1219,7 @@ async function openStory(id, page, opt = {}){
   R.session = { id: uuid(), storyId: s.id, title: s.title, start: Date.now(), end: Date.now(), fromPage: R.page, toPage: R.page, seen: new Set(), saved: false };
   s.lastOpened = Date.now(); await patch("stories", id, { lastOpened: s.lastOpened });
   await loadMarks(); audioOpen(); await draw(); $("#rLoading").classList.add("hidden");
+  setTextView(pref("textView", "") === "1");
   showBars(true);
   if (opt.listen) { listen(true); return; }
   const hints = pref("wordHints", 0);
@@ -1247,7 +1248,7 @@ async function closeReader(fromPop){
   reader.classList.add("hidden"); $("#drawer").classList.remove("open"); document.body.style.overflow = "";
   document.body.classList.remove("turned"); if (turnLocked) { unlockScreen(); turnLocked = false; }
   if (R.turnBefore != null) { setPref("turn", R.turnBefore); R.turnBefore = null; applyTurn(); }
-  closeWordPop(); stopScroll(); spread.innerHTML = "";
+  closeWordPop(); stopScroll(); spread.innerHTML = ""; TV.on = false; TV.key = ""; $("#textView").classList.add("hidden"); reader.classList.remove("text-mode"); $("#tvBody").innerHTML = "";
   if (!fromPop) history.back();
   go(view);
   sync();
@@ -1704,7 +1705,9 @@ function pageStream(items, v){
     const t = pdfjs.Util.transform(v.transform, it.transform), fh = Math.hypot(t[2], t[3]) || 10;
     const rtl = it.dir === "rtl" && THAANA.test(it.str);
     // A moved vowel sign at the start of a piece comes with a space that isn't a real word gap.
-    const chars = [...(rtl ? it.str.replace(/^([\u07A6-\u07B0])\s+(?=[\u0780-\u07A5\u07B1])/, "$1") : it.str)]; if (rtl) chars.reverse();
+    // Some Word PDFs map the "ު" sign to a space; a space between two Thaana letters is that lost sign.
+    const str = rtl ? it.str.replace(/([\u0780-\u07A5]) (?=[\u0780-\u07A5])/g, "$1\u07AA") : it.str;
+    const chars = [...(rtl ? str.replace(/^([\u07A6-\u07B0])\s+(?=[\u0780-\u07A5\u07B1])/, "$1") : str)]; if (rtl) chars.reverse();
     const wt = c => isFili(c) ? 0 : /\s/.test(c) ? 0.5 : 1, tot = chars.reduce((a, c) => a + wt(c), 0) || 1;
     const w = (it.width || 0) * v.scale > 1 ? it.width * v.scale : 0; // a piece with no width sits at its spot
     if (w > 0 && /[\u0780-\u07A5\u07B1]/.test(it.str)) spans.push({ l: t[4], r: t[4] + w, base: t[5], fh });
@@ -2075,6 +2078,7 @@ function audioUI(){
 // Called on every page change (from updateMarkBtn).
 function audioOnPage(){
   if (!R.story) return;
+  if (TV.on) renderTextView();
   const key = shownPages().join(",");
   if (key === AU.shown) { audioUI(); return; }
   AU.shown = key;
@@ -2166,6 +2170,105 @@ async function startRecording(){
 }
 function stopRecording(discard){ const r = AU.rec; if (!r) return; r.discard = !!discard; try { r.stop(); } catch {} }
 
+/* ----- Text view: the page's words in the app's Dhivehi font -----
+   The PDF's text is rebuilt line by line (the same way Radheef finds words: letters put back in drawing
+   order with each vowel sign on its letter), then read right to left and set as paragraphs. Pages that
+   are only pictures say so. Page turns, bookmarks and recordings work as usual. */
+const TV = { on: false, key: "" };
+const isLatinRun = c => /[A-Za-z0-9]/.test(c);
+async function pageTextBlocks(n){
+  const page = await R.doc.getPage(n), v = page.getViewport({ scale: 1 });
+  const items = (await textOf(n)).items.filter(it => it.str);
+  const thaana = items.some(it => THAANA.test(it.str)), latin = items.some(it => /[A-Za-z]/.test(it.str));
+  if (!thaana && !(latin && R.rtl)) return latin ? { english: items.map(it => it.str).join(" ") } : { blocks: [] };
+  // Letters (with their vowel signs) and other characters, each at its place on the page.
+  let cl = [];
+  if (thaana) {
+    const st = pageStream(items, v), markFirst = pageMode.has(n) ? pageMode.get(n) : true; let pend = "";
+    for (const g of st) {
+      if (isFili(g.c)) { if (markFirst) pend += g.c; else if (cl.length && cl[cl.length - 1].t) cl[cl.length - 1].c += g.c; continue; }
+      if (/[\u0000-\u001f]/.test(g.c)) continue;
+      const t = THAANA.test(g.c);
+      cl.push({ c: g.c + (t && markFirst ? pend : ""), t, x: g.x, base: g.base, fh: g.fh }); if (t) pend = "";
+    }
+  } else {
+    // Old "A_" fonts: English letters in screen order.
+    for (const it of items) { const t = pdfjs.Util.transform(v.transform, it.transform), fh = Math.hypot(t[2], t[3]) || 10, w = it.width || fh * it.str.length * 0.5;
+      [...toThaana(it.str)].forEach((c, i, a) => cl.push({ c, t: THAANA.test(c), x: t[4] + (i + 0.5) / a.length * w, base: t[5], fh, legacy: true })); }
+  }
+  // Lines: characters sharing a baseline, read right to left; numbers and English words keep their own order.
+  const lines = [];
+  for (const o of cl.sort((a, b) => a.base - b.base)) {
+    const L = lines.find(L => Math.abs(L.base - o.base) < Math.max(L.fh, o.fh) * 0.5);
+    L ? (L.list.push(o), L.fh = Math.max(L.fh, o.fh)) : lines.push({ base: o.base, fh: o.fh, list: [o] });
+  }
+  const out = lines.sort((a, b) => a.base - b.base).map(L => {
+    const seq = L.list.sort((a, b) => b.x - a.x).map(o => o.c);
+    if (L.list[0]?.legacy) for (let i = 0; i < seq.length; i++) if (isFili(seq[i]) && i + 1 < seq.length) { [seq[i], seq[i + 1]] = [seq[i + 1], seq[i]]; i++; }
+    const txt = []; let run = [];
+    const flush = () => { if (run.length) { txt.push(...run.reverse()); run = []; } };
+    for (const c of seq) { if (isLatinRun(c) || (run.length && /[.,:\/-]/.test(c))) run.push(c); else { flush(); txt.push(c); } }
+    flush();
+    const s = txt.join("").replace(/\s+/g, " ").trim();
+    const xs = L.list.map(o => o.x);
+    return { s, base: L.base, fh: L.fh, l: Math.min(...xs), r: Math.max(...xs) };
+  }).filter(L => L.s && /[^\s.\-–—_•·]/.test(L.s));
+  if (!out.length) return { blocks: [] };
+  // Paragraphs: a bigger gap, or a line that stops short of the left margin, ends one; big type is a heading.
+  const fhs = out.map(L => L.fh).sort((a, b) => a - b), mfh = fhs[fhs.length >> 1];
+  const gaps = out.slice(1).map((L, i) => L.base - out[i].base).sort((a, b) => a - b), mgap = gaps[gaps.length >> 1] || mfh * 1.6;
+  const minL = Math.min(...out.map(L => L.l)), maxR = Math.max(...out.map(L => L.r)), width = maxR - minL || 1;
+  const blocks = []; let cur = null;
+  out.forEach((L, i) => {
+    const head = L.fh > mfh * 1.25 && L.s.length < 80;
+    const prev = out[i - 1];
+    const brk = !cur || head || cur.head || (prev && (L.base - prev.base > mgap * 1.45 || (prev.l - minL) > width * 0.18));
+    if (brk) { cur = { head, s: L.s }; blocks.push(cur); } else cur.s += " " + L.s;
+  });
+  return { blocks };
+}
+async function renderTextView(){
+  if (!TV.on || !R.doc || !R.story) return;
+  const pages = shownPages(), key = R.story.id + ":" + pages.join(",");
+  if (key === TV.key) return; TV.key = key;
+  const parts = [];
+  for (const n of pages) {
+    let r; try { r = await pageTextBlocks(n); } catch { r = { blocks: [] }; }
+    if (TV.key !== key) return; // the page changed meanwhile
+    if (pages.length > 1) parts.push(`<div class="tv-page">Page ${n}</div>`);
+    parts.push(r.english ? `<p dir="ltr" style="text-align:left">${esc(r.english)}</p>`
+      : r.blocks.length ? r.blocks.map(b => { const t = esc(b.s.replace(/([.،؟!])(?=[\u0780-\u07B1])/g, "$1 ")); return b.head ? `<h3>${t}</h3>` : `<p>${t}</p>`; }).join("")
+      : `<div class="tv-none">Page ${n} has no text, only pictures.<br>Tap <b>Text</b> at the top to see the page.</div>`);
+  }
+  $("#tvBody").innerHTML = parts.join("");
+  $("#textView").scrollTop = 0;
+}
+function setTextView(on){
+  TV.on = on; TV.key = ""; setPref("textView", on ? "1" : "");
+  $("#textView").classList.toggle("hidden", !on);
+  reader.classList.toggle("text-mode", on);
+  $("#rText").classList.toggle("on", on); $("#rText").setAttribute("aria-pressed", String(on));
+  if (on) { closeWordPop(); renderTextView(); }
+}
+const tvDefault = () => innerWidth >= 600 ? 24 : 21;
+function applyTextSize(){ const z = pref("textSize", tvDefault()); $("#textView").style.setProperty("--tv-size", z + "px"); $("#tvSizeNum").textContent = z; }
+applyTextSize();
+$("#rText").onclick = () => { setTextView(!TV.on); showBars(true); };
+$("#tvBigger").onclick = e => { e.stopPropagation(); setPref("textSize", Math.min(40, pref("textSize", tvDefault()) + 1)); applyTextSize(); };
+$("#tvSmaller").onclick = e => { e.stopPropagation(); setPref("textSize", Math.max(15, pref("textSize", tvDefault()) - 1)); applyTextSize(); };
+// Taps: the side edges turn the page, the middle shows or hides the bars. A sideways swipe turns too.
+$("#textView").addEventListener("click", e => {
+  if (e.target.closest("button") || getSelection()?.toString()) return;
+  const w = innerWidth, x = e.clientX;
+  if (x < w * 0.18) turn(R.rtl ? 1 : -1); else if (x > w * 0.82) turn(R.rtl ? -1 : 1);
+  else reader.classList.contains("immersive") ? showBars(false) : reader.classList.add("immersive");
+});
+let tvx = null, tvy = 0;
+$("#textView").addEventListener("touchstart", e => { if (e.touches.length === 1) { tvx = e.touches[0].clientX; tvy = e.touches[0].clientY; } else tvx = null; }, { passive: true });
+$("#textView").addEventListener("touchend", e => {
+  if (tvx == null) return; const dx = e.changedTouches[0].clientX - tvx, dy = e.changedTouches[0].clientY - tvy; tvx = null;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.8) turn((dx < 0) !== R.rtl ? 1 : -1);
+});
 /* ----- Bookmarks inside the reader ----- */
 async function loadMarks(){ R.marks = R.story ? await byStory("marks", R.story.id) : []; }
 function markPage(){ const v = pagesOf(R.page).filter(Boolean); return v.find(n => R.marks.some(m => m.page === n)) ?? v[0]; }
@@ -2511,7 +2614,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.00";
+const APP_VER = "2.01";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
