@@ -2402,40 +2402,65 @@ const fontsLoaded = new Set();
 const DV_LIB = [["bolhu-regular", "Bolhu"], ["dam-hiyani", "DAM Hiyani"], ["dam-kalhi", "DAM Kalhi"], ["dam-kathivalhi", "DAM Kathivalhi"], ["dam-madheeh", "DAM Madheeh"], ["dhivehi", "Dhivehi"], ["faagathidheli-regular", "Faagathi Dheli"], ["faagathineon-regular", "Faagathi Neon"], ["faarupunk-regular", "Faaru Punk"], ["fanara-regular", "Fanara"], ["fanaragolhi-regular", "Fanara Golhi"], ["faruma", "Faruma"], ["fiyuzu-regular", "Fiyuzu"], ["gurafiku-regular", "Gurafiku"], ["haluvidhaa-regular", "Haluvidhaa"], ["hawwa-regular", "Hawwa"], ["kanafala", "Kanafala"], ["kolhu-regular", "Kolhu"], ["lcdthaana-regular", "LCD Thaana"], ["masnooeemono-regular", "Masnooee Mono"], ["motarudhigu-regular", "Motaru Dhigu"], ["motarusquare-regular", "Motaru Square"], ["mv-amaan-xp", "Mv Amaan XP"], ["mv-boli", "MV Boli"], ["mv-eamaan-xp", "Mv Eamaan XP"], ["mv-elaaf-lite", "Mv Elaaf Lite"], ["mv-elaaf-normal", "Mv Elaaf Normal"], ["mv-galan-normal", "Mv Galan Normal"], ["mv-groupx-avas-akuru", "Mv GroupX Avas"], ["mv-iyyu-formal", "Mv Iyyu Formal"], ["mv-iyyu-nala", "Mv Iyyu Nala"], ["mv-iyyu-normal", "Mv Iyyu Normal"], ["mv-lady-luck", "Mv Lady Luck"], ["mv-mag-round-bold", "Mv MAG Round"], ["mv-mag-round-hbold", "Mv MAG Round Hollow"], ["mv-mag-round-xbold", "Mv MAG Round XBold"], ["midhilibold", "MV Midhili"], ["mv-prathama-dva", "MV Prathama Dva"], ["mv-prathama-ek", "MV Prathama Ek"], ["mv-prathama-tin", "MV Prathama Tin"], ["mv-sehga-fubaru-fancy", "Mv Sehga FB"], ["mv-sehga-old", "Mv Sehga Old"], ["mvtyper", "MV Typewriter"], ["mv-waheed", "MV Waheed"], ["sangusuruhee-2-0", "Sangu Suruhee"], ["theras-regular", "Theras"], ["zaanathedhu-regular", "Zaana Thedhu"]]; // fonts/dv/<id>.woff2 (see fonts/dv/LICENSE.txt)
 const LIB = "@lib:";
 const NOTO = "@noto", FASEYHA = "@faseyha", BUILTIN = { [NOTO]: `"Thaana"`, [FASEYHA]: `"Faseyha", "Thaana"` };
+// Loads a font face once; the same face serves the app's text and the previews in the font list.
+async function ensureFont(fam, src){
+  if (fontsLoaded.has(fam)) return;
+  const ff = new FontFace(fam, src, { unicodeRange: DV_RANGE }); await ff.load(); document.fonts.add(ff); fontsLoaded.add(fam);
+}
+const libFam = id => "DVL " + id;
 async function applyDvFont(){
   const name = pref("dvFont", "");
-  // "" = Thaana Noor (the app's own Dhivehi font, set in the page's CSS); "@noto" = Noto Sans Thaana; else a font added on this device.
-  // "@faseyha" = MV Faseyha. "@noor" was the Thaana Noor choice before it became the default.
+  // "" = Thaana Noor (the app's own Dhivehi font, set in the page's CSS); "@faseyha" = MV Faseyha; "@noto" = Noto Sans Thaana;
+  // "@lib:<id>" = one of the fonts in fonts/dv; else a font added on this device.
+  // "@noor" was the Thaana Noor choice before it became the default.
   if (name === "@noor") { setPref("dvFont", ""); document.documentElement.style.removeProperty("--dv"); return; }
   if (BUILTIN[name]) { document.documentElement.style.setProperty("--dv", BUILTIN[name]); return; }
   if (name.startsWith(LIB)) {
     const f = DV_LIB.find(x => x[0] === name.slice(LIB.length));
     if (!f) { setPref("dvFont", ""); document.documentElement.style.removeProperty("--dv"); return; }
-    const fam = "DVL " + f[0];
-    try {
-      if (!fontsLoaded.has(fam)) { const ff = new FontFace(fam, `url(fonts/dv/${f[0]}.woff2)`, { unicodeRange: DV_RANGE }); await ff.load(); document.fonts.add(ff); fontsLoaded.add(fam); }
-      document.documentElement.style.setProperty("--dv", `"${fam}", "Thaana Noor", "Thaana"`);
-    } catch { document.documentElement.style.removeProperty("--dv"); toast(`${f[1]} could not be loaded; using the built-in font`); }
+    try { await ensureFont(libFam(f[0]), `url(fonts/dv/${f[0]}.woff2)`); document.documentElement.style.setProperty("--dv", `"${libFam(f[0])}", "Thaana Noor", "Thaana"`); }
+    catch { document.documentElement.style.removeProperty("--dv"); toast(`${f[1]} could not be loaded; using the built-in font`); }
     return;
   }
   const rec = name && await get("files", "font:" + name).catch(() => null);
   if (!rec) { if (name) setPref("dvFont", ""); document.documentElement.style.removeProperty("--dv"); return; }
-  const fam = "DV " + name;
-  try {
-    if (!fontsLoaded.has(fam)) { const ff = new FontFace(fam, await rec.blob.arrayBuffer(), { unicodeRange: DV_RANGE }); await ff.load(); document.fonts.add(ff); fontsLoaded.add(fam); }
-    document.documentElement.style.setProperty("--dv", `"${fam}", "Thaana Noor", "Thaana"`);
-  } catch { document.documentElement.style.removeProperty("--dv"); toast(`${name} could not be loaded; using the built-in font`); }
+  try { await ensureFont("DV " + name, await rec.blob.arrayBuffer()); document.documentElement.style.setProperty("--dv", `"DV ${name}", "Thaana Noor", "Thaana"`); }
+  catch { document.documentElement.style.removeProperty("--dv"); toast(`${name} could not be loaded; using the built-in font`); }
 }
+// The font list: each row shows its own font. A row's font downloads when the row scrolls into view.
+const FONT_SAMPLE = "ދިވެހި ވާހަކަ";
+let fontObs = null;
 async function renderFontSetting(){
   const fonts = (await all("files")).filter(f => String(f.id).startsWith("font:"));
-  const cur = pref("dvFont", "");
-  $("#dvFont").innerHTML = `<optgroup label="Main"><option value="">Thaana Noor (default)</option><option value="${FASEYHA}">MV Faseyha</option><option value="${NOTO}">Noto Sans Thaana</option></optgroup>`
-    + `<optgroup label="More Dhivehi fonts">${DV_LIB.map(f => `<option value="${LIB}${f[0]}">${esc(f[1])}</option>`).join("")}</optgroup>`
-    + (fonts.length ? `<optgroup label="Added on this device">${fonts.map(f => `<option value="${esc(f.name)}">${esc(f.name)}</option>`).join("")}</optgroup>` : "");
-  $("#dvFont").value = BUILTIN[cur] || DV_LIB.some(f => LIB + f[0] === cur) || fonts.some(f => f.name === cur) ? cur : "";
-  $("#fontRemove").classList.toggle("hidden", !$("#dvFont").value || !!BUILTIN[$("#dvFont").value] || $("#dvFont").value.startsWith(LIB));
+  let cur = pref("dvFont", "");
+  if (!(BUILTIN[cur] || DV_LIB.some(f => LIB + f[0] === cur) || fonts.some(f => f.name === cur))) cur = "";
+  const tick = `<svg class="fl-tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+  const row = (v, name, fam, load) => `<button type="button" class="fl-row${v === cur ? " on" : ""}" role="option" aria-selected="${v === cur}" data-v="${esc(v)}"${load ? ` data-load="${esc(load)}"` : ""}>`
+    + `<span class="fl-name">${esc(name)}</span><span class="fl-sample" lang="dv" style="font-family:${esc(fam)}, 'Thaana'">${FONT_SAMPLE}</span>${tick}</button>`;
+  $("#fontList").innerHTML = `<div class="fl-group">Main</div>`
+    + row("", "Thaana Noor (default)", `"Thaana Noor"`) + row(FASEYHA, "MV Faseyha", `"Faseyha"`) + row(NOTO, "Noto Sans Thaana", `"Thaana"`)
+    + `<div class="fl-group">More Dhivehi fonts</div>` + DV_LIB.map(f => row(LIB + f[0], f[1], `"${libFam(f[0])}"`, "lib")).join("")
+    + (fonts.length ? `<div class="fl-group">Added on this device</div>` + fonts.map(f => row(f.name, f.name, `"DV ${f.name}"`, "dev")).join("") : "");
+  $("#dvFont").innerHTML = [...$("#fontList").querySelectorAll(".fl-row")].map(b => `<option value="${esc(b.dataset.v)}"></option>`).join("");
+  $("#dvFont").value = cur;
+  $("#fontRemove").classList.toggle("hidden", !cur || !!BUILTIN[cur] || cur.startsWith(LIB));
+  fontObs?.disconnect();
+  fontObs = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { fontObs.unobserve(e.target); loadRowFont(e.target); } }), { root: $("#fontList"), rootMargin: "120px 0px" }) : null;
+  $("#fontList").querySelectorAll(".fl-row[data-load]").forEach(b => fontObs ? fontObs.observe(b) : loadRowFont(b));
 }
-$("#dvFont").onchange = async e => { setPref("dvFont", e.target.value); await applyDvFont(); renderFontSetting(); };
+// Opening Appearance brings the chosen font into view in the list.
+function showChosenFont(){ const L = $("#fontList"), on = L.querySelector(".fl-row.on"); if (on && L.offsetParent) L.scrollTop = on.offsetTop - L.clientHeight / 2 + on.offsetHeight / 2; }
+$("#grp-look").addEventListener("toggle", e => { if (e.target.open) showChosenFont(); });
+async function loadRowFont(b){
+  const v = b.dataset.v;
+  try {
+    if (b.dataset.load === "lib") { const id = v.slice(LIB.length); await ensureFont(libFam(id), `url(fonts/dv/${id}.woff2)`); }
+    else { const rec = await get("files", "font:" + v); if (rec) await ensureFont("DV " + v, await rec.blob.arrayBuffer()); }
+  } catch { b.querySelector(".fl-sample").style.opacity = ".35"; }
+}
+async function chooseFont(v){ setPref("dvFont", v); await applyDvFont(); renderFontSetting(); updateSummaries(); }
+$("#fontList").onclick = e => { const b = e.target.closest(".fl-row"); if (b) chooseFont(b.dataset.v); };
+$("#dvFont").onchange = e => chooseFont(e.target.value);
 $("#fontFile").onchange = async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   if (!/\.(ttf|otf|woff2?)$/i.test(f.name)) { toast("Choose a font file (.ttf or .otf)"); return; }
@@ -2631,7 +2656,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.06";
+const APP_VER = "2.07";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
