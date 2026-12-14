@@ -174,3 +174,12 @@ alter table public.digu_players enable row level security;
 alter table public.digu_friends enable row level security;
 alter table public.digu_invites enable row level security;
 revoke all on public.digu_players, public.digu_friends, public.digu_invites from anon, authenticated;
+
+-- Public library (1.96): the library owner's stories and files are open to everyone, read only, with or without a login.
+drop policy if exists "public library read" on public.stories;
+create policy "public library read" on public.stories for select to anon, authenticated
+  using (user_id = '1710f1ec-9b66-461b-9ad5-efc45b4aab1c'::uuid);
+grant select on public.stories to anon;
+drop policy if exists "public library files read" on storage.objects;
+create policy "public library files read" on storage.objects for select to anon, authenticated
+  using (bucket_id = 'stories' and (storage.foldername(name))[1] = '1710f1ec-9b66-461b-9ad5-efc45b4aab1c');

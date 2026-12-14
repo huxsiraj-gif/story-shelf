@@ -1,5 +1,5 @@
 {
- "version": "1.95",
+ "version": "1.96",
  "apk": 22,
  "minApk": 20,
  "apkUrl": "https://huxsiraj-gif.github.io/story-shelf/dhivehi-vaahaka.apk",
@@ -9,8 +9,8 @@
    "size": 78214
   },
   "app.js": {
-   "sha256": "471ca1bf19896cd937959f3b189c4f444bb68fa0a75b109c8224ef572ca20cd6",
-   "size": 182770
+   "sha256": "afae3d5102307dd96459ff7f65872bb3e49ddc89a8ca9b278c6ba361e4aeb66e",
+   "size": 183317
   },
   "manifest.webmanifest": {
    "sha256": "db85e131d39099b351b943295285893e1da80e3caa8f3d8cb337585c3989b737",

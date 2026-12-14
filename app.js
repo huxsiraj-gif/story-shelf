@@ -109,13 +109,16 @@ async function token(force){
   Object.assign(SB, sess(await r.json())); saveSB(); return SB.at;
 }
 // One call to Supabase with the login headers; on 401 it refreshes the login once and retries.
+// Without a login (a visitor reading the public library) it calls as a guest, with the public key only.
 async function sb(path, opt = {}, ms){
+  if (!loggedIn()) return http(SB_URL + path, { ...opt, headers: { apikey: SB_KEY, ...(opt.headers || {}) } }, ms);
   for (let n = 0; ; n++) {
     const at = await token(n > 0);
     const r = await http(SB.url + path, { ...opt, headers: { apikey: SB.key, Authorization: "Bearer " + at, ...(opt.headers || {}) } }, ms);
     if (r.status !== 401 || n > 0) return r;
   }
 }
+const loggedIn = () => !!(SB && !SB.needLogin);
 async function ok(r, what){
   if (r.ok) return r;
   const j = await r.json().catch(() => ({}));
@@ -145,7 +148,12 @@ const STORE = { story: "stories", bm: "marks", log: "reads" };
 const personalOnDevice = () => isReader() || pref("personal", "device") === "device";
 // Readers (accounts the owner added in Settings) read the owner's library but can't change it; the server
 // enforces this, and the app hides the options. SB.reader = { ownerId, ownerEmail } while that is so.
-const isReader = () => !!(SB && !SB.needLogin && SB.reader);
+// Everyone except the owner reads the owner's public library (no login needed), unless an account was added as a
+// reader of another library.
+const OWNER_UID = "1710f1ec-9b66-461b-9ad5-efc45b4aab1c", OWNER_NAME = "Hussain Siraj";
+const isOwnerAdmin = () => !!(SB && SB.uid === OWNER_UID);
+const readerOf = () => isOwnerAdmin() ? null : loggedIn() && SB.reader ? SB.reader : { ownerId: OWNER_UID, ownerEmail: OWNER_NAME };
+const isReader = () => !!readerOf();
 async function refreshRole(){
   const rows = await rest.list("library_readers");
   const mine = rows.find(r => r.reader_id === SB.uid);
@@ -156,8 +164,6 @@ async function refreshRole(){
   if (was !== JSON.stringify(SB.reader)) applyRole();
 }
 // Owner admin (adding PDF stories, storage and backups) is only for the library owner's own account.
-const OWNER_UID = "1710f1ec-9b66-461b-9ad5-efc45b4aab1c";
-const isOwnerAdmin = () => !!(SB && SB.uid === OWNER_UID);
 function applyRole(){
   const r = isReader();
   $("#adminBox").classList.toggle("hidden", !isOwnerAdmin());
@@ -165,10 +171,8 @@ function applyRole(){
   $("#restoreLabel").classList.toggle("hidden", r);
   $("#dirBtn").parentElement.classList.toggle("hidden", r);
   $("#libEmptyAdd").classList.toggle("hidden", r);
-  // Only the owner changes settings: a reader's Settings keeps just Account & sync, Install and About.
-  $("#ownerSettings").classList.toggle("hidden", r);
   $("#grp-stories").classList.toggle("hidden", r);
-  $("#libEmpty p").textContent = r ? `No stories yet. ${SB.reader.ownerEmail} hasn't added any.` : isOwnerAdmin() ? "Find Dhivehi stories and books in Discover, or add your own PDFs in Owner admin (Settings)." : "Find Dhivehi stories and books in Discover.";
+  $("#libEmpty p").textContent = r ? `No stories yet. ${readerOf().ownerEmail} hasn't added any.` : isOwnerAdmin() ? "Find Dhivehi stories and books in Discover, or add your own PDFs in Owner admin (Settings)." : "Find Dhivehi stories and books in Discover.";
 }
 // Files live in the owner's folder; a reader downloads from there.
 // IDs come from this app (uuid-like). Anything else from the server or a backup file is ignored,
@@ -288,7 +292,7 @@ async function pull(){
 }
 let coversBusy = false;
 async function fetchCovers(){
-  if (coversBusy || !SB) return; coversBusy = true;
+  if (coversBusy || !SB && !isReader()) return; coversBusy = true;
   try {
     for (const s of await all("stories")) {
       if (s.cover || !s.uploaded || s.noCover) continue;
@@ -300,13 +304,13 @@ async function fetchCovers(){
 
 let syncing = false, again = false, lastErr = "", lastSync = pref("lastSync", 0);
 async function sync(){
-  if (!SB || SB.needLogin) return setStatus();
+  const guest = !loggedIn();
+  if (guest && !isReader()) return setStatus();
   if (syncing) { again = true; return; }
   syncing = true; again = false; lastErr = ""; setStatus("Syncing…");
   try {
-    await refreshRole();
-    await flush();
-    if (!(await count("queue"))) { await pull(); lastSync = Date.now(); setPref("lastSync", lastSync); }
+    if (!guest) { await refreshRole(); await flush(); }
+    if (guest || !(await count("queue"))) { await pull(); lastSync = Date.now(); setPref("lastSync", lastSync); }
   } catch (e) {
     console.warn("Sync stopped:", e);
     lastErr = e instanceof NetErr ? "Offline" : e.message;
@@ -321,13 +325,13 @@ async function setStatus(busyText){
   if (typeof updateSummaries === "function" && view === "settings") updateSummaries();
   const chip = $("#syncChip"); const waiting = await count("queue").catch(() => 0);
   let cls, txt;
-  if (!SB) [cls, txt] = ["", "Sync off"];
-  else if (SB.needLogin) [cls, txt] = ["bad", "Log in again"];
+  if (!SB && !isReader()) [cls, txt] = ["", "Sync off"];
+  else if (SB?.needLogin && isOwnerAdmin()) [cls, txt] = ["bad", "Log in again"];
   else if (busyText || syncing) [cls, txt] = ["busy", busyText || "Syncing…"];
   else if (lastErr === "Offline" || !navigator.onLine) [cls, txt] = ["warn", waiting ? `Offline · ${waiting} waiting` : "Offline"];
   else if (lastErr) [cls, txt] = ["bad", "Sync problem"];
   else if (waiting) [cls, txt] = ["busy", `${waiting} waiting`];
-  else [cls, txt] = ["ok", "Synced"];
+  else [cls, txt] = ["ok", loggedIn() ? "Synced" : "Up to date"];
   chip.className = "chip sync " + cls; chip.querySelector("span").textContent = txt;
   chip.title = lastErr || txt; chip.setAttribute("aria-label", "Sync: " + txt);
   const st = $("#acctState"); if (st) { st.innerHTML = `<i></i>${esc(txt)}`; st.className = "chip " + cls; }
@@ -508,7 +512,7 @@ function renderAccount(statusOnly){
   }
   box.innerHTML = `<div class="setrow"><div style="min-width:0"><b>Logged in</b><br><span style="color:var(--mute);font-size:14px;word-break:break-all">${esc(SB.email)}</span></div><span class="chip" id="acctState"><i></i></span></div>
     <p style="margin:6px 0 12px;font-size:13px;color:var(--mute)">${lastErr && lastErr !== "Offline" ? "Last problem: " + esc(lastErr) + "<br>" : ""}Last synced: ${lastSync ? ago(lastSync).toLowerCase() : "not yet"}</p>
-    ${isReader() ? `<p style="border-top:1px solid var(--line);margin:4px 0 12px;padding-top:12px">You are reading <b>${esc(SB.reader.ownerEmail)}</b>&#39;s library. Only they can add, change or delete stories. Your bookmarks, the page you are on and your reading log stay on this phone.</p>` : `
+    ${isReader() ? `<p style="border-top:1px solid var(--line);margin:4px 0 12px;padding-top:12px">You are reading <b>${esc(readerOf().ownerEmail)}</b>&#39;s library. Only they can add, change or delete stories. Your bookmarks, the page you are on and your reading log stay on this phone.</p>` : `
     <div class="setrow" style="border-top:1px solid var(--line);margin-top:4px;padding-top:12px"><span>Bookmarks &amp; reading position</span>
       <div class="seg" id="personalSeg"><button data-v="device">This phone only</button><button data-v="account">Shared</button></div></div>
     <p style="margin:2px 0 12px;font-size:13px;color:var(--mute)">${personalOnDevice()
@@ -818,7 +822,7 @@ const FREE_BOOKS = [
     pdf: "https://archive.org/download/sihhee-hadhiyaa/sihhee-hadhiyaa_text.pdf" },
 ];
 function renderDiscover(){ renderBooks(); }
-const onlyOwner = () => `Only ${SB?.reader?.ownerEmail || "the library owner"} can add stories to this library.`;
+const onlyOwner = () => `Only ${readerOf()?.ownerEmail || "the library owner"} can add stories to this library.`;
 
 try { localStorage.removeItem("ss-news"); } catch {} // the news list was removed in 1.54
 
@@ -1188,7 +1192,7 @@ async function openStory(id, page, opt = {}){
   if (!f) {
     $("#rLoading").textContent = `Downloading “${s.title}” (${fmtSize(s.size)})…`;
     try {
-      if (!s.uploaded || !SB || SB.needLogin) throw new Error(SB ? "this story's PDF is not on this device" : "log in on the Settings page to download it");
+      if (!s.uploaded || !loggedIn() && !isReader()) throw new Error(SB ? "this story's PDF is not on this device" : "log in on the Settings page to download it");
       f = { id, blob: await download(storyPath(s, "pdf")) };
       await put("files", f);
     } catch (e) {
@@ -2011,7 +2015,7 @@ async function pushAudio(sid, n){
 }
 // The account's list of recordings for this story; recordings that changed are fetched again when played.
 async function refreshAudioList(st){
-  if (!SB || SB.needLogin || !(st.uploaded || st.ownerId) || !navigator.onLine) return;
+  if (!loggedIn() && !isReader() || !(st.uploaded || st.ownerId) || !navigator.onLine) return;
   if ((await keys("queue")).some(k => String(k).startsWith(`aud:${st.id}:`))) return; // this phone's own changes aren't sent yet
   let pages;
   try { pages = JSON.parse(await (await download(storyPath(st, "audio.json"))).text())?.pages || {}; }
@@ -2026,7 +2030,7 @@ async function clipBlob(st, n){
   const a = audList(st)[n]; if (!a) return null;
   const c = await get("audio", audKey(st.id, n));
   if (c && c.at === a.at) return c.blob;
-  if (!SB || SB.needLogin) return null;
+  if (!loggedIn() && !isReader()) return null;
   try { const blob = await download(storyPath(st, `a${n}.${a.ext}`)); await put("audio", { id: audKey(st.id, n), storyId: st.id, page: +n, at: a.at, blob }); return blob; }
   catch { return null; }
 }
@@ -2494,7 +2498,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.95";
+const APP_VER = "1.96";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
@@ -2518,7 +2522,7 @@ function updateSummaries(){ clearTimeout(sumT); sumT = setTimeout(writeSummaries
 async function writeSummaries(){
   const set = (k, t) => { const e = $("#sum-" + k); if (e) e.textContent = t; };
   const chip = $("#syncChip")?.getAttribute("aria-label")?.replace(/^Sync: /, "") || "";
-  set("account", !SB ? "Not logged in" : SB.needLogin ? "Log in again" : isReader() ? `Reading ${SB.reader.ownerEmail}'s library` : `${SB.email} · ${chip}`);
+  set("account", !SB ? "Not logged in" : SB.needLogin ? "Log in again" : isReader() ? `Reading ${readerOf().ownerEmail}'s library` : `${SB.email} · ${chip}`);
   set("install", isStandalone() ? "Installed" : "Add to your home screen");
   const stories = await all("stories").catch(() => []), files = new Set(await keys("files").catch(() => []));
   set("stories", `${stories.length} ${stories.length === 1 ? "story" : "stories"}`);
