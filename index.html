@@ -23,8 +23,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Dhivehi Vaahaka</title>
 <style>
-@font-face{font-family:"Thaana";src:url(fonts/NotoSansThaana-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"Thaana";src:url(fonts/NotoSansThaana-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Thaana";src:url(fonts/NotoSansThaana-Regular.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0780-07BF,U+FDF2,U+060C,U+061B,U+061F}
+@font-face{font-family:"Thaana";src:url(fonts/NotoSansThaana-Bold.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0780-07BF,U+FDF2,U+060C,U+061B,U+061F}
 /* --dv: the font for Dhivehi text. Settings can put a font the reader added in front of the built-in one. */
 @font-face{font-family:"Outfit";src:url(fonts/Outfit-600.woff2) format("woff2");font-weight:600;font-display:swap}
 @font-face{font-family:"Barlow";src:url(fonts/Barlow-600.woff2) format("woff2");font-weight:600;font-display:swap}
@@ -32,9 +32,11 @@
 @font-face{font-family:"Outfit";src:url(fonts/Outfit-700.woff2) format("woff2");font-weight:700;font-display:swap}
 /* MV Faseyha: a Dhivehi font choice in Settings (Thaana letters only; numbers and Latin come from the next font). See fonts/LICENSE-MVFaseyha.txt. */
 @font-face{font-family:"Faseyha";src:url(fonts/MVFaseyha.woff2) format("woff2");font-display:swap;unicode-range:U+0780-07BF,U+FDF2,U+060C,U+061B,U+061F}
-/* Thaana Noor by Areesh (SIL Open Font License, see fonts/LICENSE-ThaanaNoor.txt): the app's default Dhivehi lettering. */
-@font-face{font-family:"Thaana Noor";src:url(fonts/ThaanaNoor-Regular.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0780-07BF,U+FDF2,U+060C,U+061B,U+061F}
-@font-face{font-family:"Thaana Noor";src:url(fonts/ThaanaNoor-Bold.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0780-07BF,U+FDF2,U+060C,U+061B,U+061F}
+/* Thaana Noor by Areesh (SIL Open Font License, see fonts/LICENSE-ThaanaNoor.txt): the app's default Dhivehi lettering.
+   "block": Dhivehi text waits a moment for it rather than showing another font first. Every font here covers only Thaana,
+   so the app's Dhivehi font can come first in any font list without touching English text. */
+@font-face{font-family:"Thaana Noor";src:url(fonts/ThaanaNoor-Regular.woff2) format("woff2");font-weight:400;font-display:block;unicode-range:U+0780-07BF,U+FDF2,U+060C,U+061B,U+061F}
+@font-face{font-family:"Thaana Noor";src:url(fonts/ThaanaNoor-Bold.woff2) format("woff2");font-weight:700;font-display:block;unicode-range:U+0780-07BF,U+FDF2,U+060C,U+061B,U+061F}
 :root{--dv:"Thaana Noor","Thaana"}
 :root{
   --brand:#0b4652;--heart:#d94a3a;
@@ -59,8 +61,8 @@
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 html{background:var(--bg)}
-body{margin:0;background:radial-gradient(900px 420px at 50% -160px,var(--glow),transparent 70%) no-repeat,var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif,var(--dv);overflow-x:hidden}
-h1,h2,h3,.serif{font-family:var(--serif),var(--dv);letter-spacing:-.005em}
+body{margin:0;background:radial-gradient(900px 420px at 50% -160px,var(--glow),transparent 70%) no-repeat,var(--bg);color:var(--ink);font:15px/1.5 var(--dv),system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden}
+h1,h2,h3,.serif{font-family:var(--dv),var(--serif);letter-spacing:-.005em}
 .dv{font-family:var(--dv),sans-serif;direction:rtl}
 .book h3,.continue h3,.item b,#rTitle{unicode-bidi:plaintext}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -586,6 +588,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 @media (max-width:480px){.shelf{grid-template-columns:repeat(2,1fr)}.stats b{font-size:19px}}
 @media (prefers-reduced-motion:reduce){.flip{display:none}.book .cover{transition:none}}
 </style>
+<link rel="preload" href="fonts/ThaanaNoor-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/ThaanaNoor-Bold.woff2" as="font" type="font/woff2" crossorigin>
 </head>
 <body>

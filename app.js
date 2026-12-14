@@ -2478,6 +2478,8 @@ $("#fontRemove").onclick = async () => {
   if (!await ask("Remove font?", `<p style="margin:0">${esc(n)} will be removed from this device and the built-in font used again.</p>`, "Remove")) return;
   await del("files", "font:" + n); setPref("dvFont", ""); await applyDvFont(); renderFontSetting();
 };
+// 2.17: everyone starts again in Thaana Noor once, whatever font was picked before; a font picked after this stays.
+if (pref("fontNoorStart", "") !== "1") { setPref("dvFont", ""); setPref("fontNoorStart", "1"); }
 applyDvFont();
 
 /* ================= Radheef (Dhivehi dictionary) ================= */
@@ -2656,7 +2658,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.16";
+const APP_VER = "2.17";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
