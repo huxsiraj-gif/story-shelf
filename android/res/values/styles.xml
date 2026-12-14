@@ -5,7 +5,8 @@
         <item name="android:colorPrimaryDark">#7a3e1d</item>
         <item name="android:colorAccent">#a3501f</item>
         <item name="android:windowBackground">@drawable/launch_bg</item>
-        <item name="android:navigationBarColor">#fffdf8</item>
+        <item name="android:navigationBarColor">@color/splash_teal</item>
+        <item name="android:statusBarColor">@color/splash_teal</item>
     </style>
     <color name="paper">#f4ede1</color>
     <color name="splash_teal">#0f5c6b</color>

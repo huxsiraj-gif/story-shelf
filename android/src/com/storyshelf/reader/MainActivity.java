@@ -136,12 +136,13 @@ public class MainActivity extends Activity {
         });
     }
 
-    // While the opening screen shows, the status bar is teal to match it.
+    // While the opening screen shows, the status and navigation bars are teal to match it.
     private boolean opening = true;
     private void endOpening() {
         if (!opening) return;
         opening = false;
         getWindow().setStatusBarColor(0xFFF4EDE1);
+        getWindow().setNavigationBarColor(0xFFFFFDF8);
         applySystemBars();
     }
 
@@ -156,8 +157,12 @@ public class MainActivity extends Activity {
                     | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                     | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         } else {
-            // dark status-bar icons on the light header (white ones on the teal opening screen)
-            decor.setSystemUiVisibility(Build.VERSION.SDK_INT >= 23 && !opening ? 0x00002000 : 0);
+            // dark status-bar icons on the light header, and dark navigation buttons on the light bar (Android 8+);
+            // white ones on the teal opening screen
+            int flags = 0;
+            if (!opening && Build.VERSION.SDK_INT >= 23) flags |= 0x00002000;
+            if (!opening && Build.VERSION.SDK_INT >= 26) flags |= 0x00000010;
+            decor.setSystemUiVisibility(flags);
         }
     }
 
@@ -171,6 +176,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         getWindow().setStatusBarColor(0xFF0F5C6B);
+        getWindow().setNavigationBarColor(0xFF0F5C6B);
         applySystemBars();
         // If the page never says its opening screen is done, go back to cream anyway.
         new Handler(getMainLooper()).postDelayed(new Runnable() { public void run() { endOpening(); } }, 6000);

@@ -2656,7 +2656,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.15";
+const APP_VER = "2.16";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
@@ -2728,7 +2728,7 @@ dropBgPhoto();
 
 /* ================= Opening screen ================= */
 {
-  // The status bar is teal while it shows (the Android app from 1.23, and browsers that colour their bar), then goes back to normal.
+  // The status bar is teal while it shows (the Android app from 1.23, its navigation bar from 1.24, and browsers that colour their bar), then goes back to normal.
   const sp = $("#splash"), hide = () => {
     if (sp.classList.contains("out")) return;
     sp.classList.add("out"); setTimeout(() => sp.remove(), 600);
