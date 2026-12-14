@@ -1,9 +1,11 @@
 package com.storyshelf.reader;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -11,6 +13,7 @@ import android.os.Vibrator;
 import android.util.Base64;
 import android.view.View;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import org.json.JSONObject;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -42,9 +45,11 @@ public class MainActivity extends Activity {
     private static final String START_URL = "https://" + HOST + "/index.html";
     private static final int PICK_PDF = 1;
     private static final int SAVE_FILE = 2;
+    private static final int ASK_MIC = 3;
 
     private WebView web;
     private ValueCallback<Uri[]> pendingPick;
+    private PermissionRequest pendingMic;   // the page asked for the microphone; waiting for Android's answer
     private boolean fullscreen = false;
     private OutputStream saveOut;
     private Updater updater;
@@ -62,6 +67,9 @@ public class MainActivity extends Activity {
         }
 
         /** A short buzz, e.g. when it is the player's turn in a game. */
+        @JavascriptInterface
+        public boolean canRecord() { return true; }   // this app version lets the page use the microphone
+
         @JavascriptInterface
         public void vibrate(long ms) {
             try {
@@ -188,6 +196,27 @@ public class MainActivity extends Activity {
         });
 
         web.setWebChromeClient(new WebChromeClient() {
+            /** Recording a reading: give the app's own page the microphone, asking Android once if needed. */
+            @Override
+            public void onPermissionRequest(PermissionRequest req) {
+                boolean ours = req.getOrigin() != null && HOST.equals(req.getOrigin().getHost());
+                boolean mic = false;
+                for (String r : req.getResources()) if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) mic = true;
+                if (!ours || !mic) { req.deny(); return; }
+                if (Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    req.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+                    return;
+                }
+                if (pendingMic != null) pendingMic.deny();
+                pendingMic = req;
+                requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, ASK_MIC);
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest req) {
+                if (req == pendingMic) pendingMic = null;
+            }
+
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (pendingPick != null) pendingPick.onReceiveValue(null);
@@ -295,6 +324,15 @@ public class MainActivity extends Activity {
         }
         pendingPick.onReceiveValue(result);
         pendingPick = null;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        if (requestCode != ASK_MIC || pendingMic == null) return;
+        PermissionRequest req = pendingMic;
+        pendingMic = null;
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) req.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+        else req.deny();
     }
 
     @Override

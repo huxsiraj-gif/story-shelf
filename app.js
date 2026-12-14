@@ -2070,7 +2070,8 @@ async function startRecording(){
   stopPlayback(); AU.on = false;
   try { AU.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
   catch {
-    if (inAndroidApp) ask("Record in the browser", `<p style="margin:0">The Android app can't use the microphone yet. Open <b>${esc(appLink())}</b> in Chrome on this phone, log in with the same account and record there. Your recordings will then play in the app too.</p>`, "OK", true);
+    if (inAndroidApp && !window.VaahakaApp?.canRecord) ask("Update the app", `<p style="margin:0">Recording needs the newest Android app. <a href="https://huxsiraj-gif.github.io/story-shelf/dhivehi-vaahaka.apk" target="_blank" rel="noopener">Download it here</a>, install it over this one, then tap Record again. Your stories and recordings stay.</p>`, "OK", true);
+    else if (inAndroidApp) ask("Allow the microphone", `<p style="margin:0">Tap Record again and choose <b>Allow</b>. If Android doesn't ask, open the phone's <b>Settings → Apps → Dhivehi Vaahaka → Permissions → Microphone</b> and allow it.</p>`, "OK", true);
     else toast("Allow the microphone to record your reading");
     return;
   }
@@ -2440,7 +2441,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "1.91";
+const APP_VER = "1.92";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
