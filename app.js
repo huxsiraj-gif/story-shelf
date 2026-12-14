@@ -883,7 +883,7 @@ async function renderBooks(){
       <span class="ttl"><b>${esc(c)}</b><small>${list.length} ${list.length === 1 ? "book" : "books"}${on ? ` · ${on} on your shelf` : ""}</small></span>${CHEV}</summary>
       <div class="grp-body ds-body">${!r && list.length > 1 && left ? `<div class="ds-actions"><button class="btn ghost" data-bookcat="${esc(c)}">Add all ${left}</button></div>` : ""}
       <div class="list dlist">` + list.map(([b, i]) => `<div class="item book"><div class="body">
-      <b dir="auto" style="text-align:start">${esc(b.title)}</b><span>${esc(b.sub)}<br>${esc(b.lic)} · ${fmtSize(b.size)} · <a href="${esc(b.page)}" target="_blank" rel="noopener">About</a></span></div>
+      <b dir="auto"${isDv(b.title) ? ' class="dvt"' : ' style="text-align:start"'}>${esc(b.title)}</b><span>${esc(b.sub)}<br>${esc(b.lic)} · ${fmtSize(b.size)} · <a href="${esc(b.page)}" target="_blank" rel="noopener">About</a></span></div>
       ${shelfBtn(have.has(b.pdf), b.pdf, r, `<button class="btn" data-book="${i}">Add</button>`)}</div>`).join("") + `</div></div></details>`;
   }).join("") + (r ? `<p class="ds-small">${esc(onlyOwner())}</p>` : "");
 }
@@ -2656,7 +2656,7 @@ setTimeout(fitBadge, 1500);
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.12";
+const APP_VER = "2.13";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */

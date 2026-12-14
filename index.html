@@ -128,7 +128,8 @@ nav.tabs button{flex:1;max-width:160px;border:0;background:transparent;padding:8
 nav.tabs button svg{width:22px;height:22px;padding:4px 16px;box-sizing:content-box;border-radius:999px;transition:background .2s}
 nav.tabs button.on{color:var(--accent);font-weight:600}
 nav.tabs button.on svg{background:var(--chip)}
-.item.vk .body b{white-space:normal;direction:rtl;text-align:right;font-family:var(--dv),system-ui,sans-serif;font-size:16px;line-height:1.6}
+/* Discover titles in Dhivehi: Thaana Noor, whatever font is chosen in Settings. */
+.item.vk .body b{white-space:normal;direction:rtl;text-align:right;font-family:"Thaana Noor","Thaana",system-ui,sans-serif;font-size:19px;line-height:1.55}
 #game{position:fixed;inset:0;z-index:30;color:#fff;background:radial-gradient(120% 80% at 50% 0%,#17707f 0%,#0f5463 38%,#0a3a45 72%,#072a33 100%);overscroll-behavior:contain}
 #game::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.18;background-image:radial-gradient(rgba(255,255,255,.35) 1px,transparent 1.2px);background-size:5px 5px;mix-blend-mode:overlay}
 #game.turned{inset:auto;top:0;left:var(--th,100vw);width:var(--tw,100vh);height:var(--th,100vw);transform-origin:0 0;transform:rotate(90deg)}
@@ -233,7 +234,9 @@ nav.tabs button.on svg{background:var(--chip)}
 .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
 .shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:22px 16px}
-.book{border:0;background:transparent;padding:0;text-align:left;color:inherit;align-self:start;display:flex;flex-direction:column}
+.book{border:0;background:transparent;padding:0;text-align:left;color:inherit}
+/* Shelf covers line up at the top of each row (not the Discover list rows, which share the class) */
+.book:not(.item){align-self:start;display:flex;flex-direction:column}
 .cover{position:relative;aspect-ratio:3/4;border-radius:3px 9px 9px 3px;overflow:hidden;background:var(--paper);box-shadow:1px 2px 3px rgba(40,20,5,.18),4px 10px 22px rgba(40,20,5,.22);transition:transform .2s}
 .book:hover .cover,.book:focus-visible .cover{transform:translateY(-4px) rotate(-1deg)}
 .cover img{width:100%;height:100%;object-fit:cover;display:block}
@@ -247,7 +250,7 @@ nav.tabs button.on svg{background:var(--chip)}
 /* Shelf titles always use Thaana Noor, whatever Dhivehi font is chosen in Settings. */
 .book h3.dvt,.continue h3.dvt{font-family:"Thaana Noor","Thaana",sans-serif}
 .book h3.dvt{font-size:22px;line-height:1.5;margin:10px 2px 4px;-webkit-line-clamp:3}.continue h3.dvt{font-size:26px;line-height:1.45;white-space:normal}
-.item .body b.dvt{font-family:var(--dv),sans-serif;direction:rtl;text-align:right}
+.item .body b.dvt{font-family:"Thaana Noor","Thaana",sans-serif;font-size:19px;line-height:1.55;direction:rtl;text-align:right}
 .search{margin:4px 0 0}
 
 /* ---------- Lists (bookmarks / history / settings) ---------- */
