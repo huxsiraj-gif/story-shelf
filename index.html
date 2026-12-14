@@ -242,20 +242,21 @@ nav.tabs button.on svg{background:var(--chip)}
 .shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:22px 16px}
 .book{border:0;background:transparent;padding:0;text-align:left;color:inherit}
 /* Shelf covers line up at the top of each row (not the Discover list rows, which share the class) */
-.book:not(.item){align-self:start;display:flex;flex-direction:column}
+.book:not(.item){align-self:start;display:flex;flex-direction:column;min-width:0}
 .cover{position:relative;aspect-ratio:3/4;border-radius:3px 9px 9px 3px;overflow:hidden;background:var(--paper);box-shadow:1px 2px 3px rgba(40,20,5,.18),4px 10px 22px rgba(40,20,5,.22);transition:transform .2s}
 .book:hover .cover,.book:focus-visible .cover{transform:translateY(-4px) rotate(-1deg)}
 .cover img{width:100%;height:100%;object-fit:cover;display:block}
 .cover::before{content:"";position:absolute;inset:0 auto 0 0;width:8px;background:linear-gradient(90deg,rgba(0,0,0,.25),rgba(255,255,255,.15) 60%,transparent);z-index:1}
 .cover .mark{position:absolute;top:-2px;right:10px;width:14px;height:26px;background:var(--ribbon);clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%);z-index:2}
 .ph{display:grid;place-items:center;background:linear-gradient(135deg,#a3501f,#5b2a10);color:#fff3e4;font-family:var(--serif);font-size:14px;padding:10px;text-align:center}
-.book h3{font-size:15px;margin:8px 0 2px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* Shelf titles: one line; a long one ends in "…" */
+.book h3{font-size:15px;margin:8px 0 2px;line-height:1.25;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .book p{margin:0 0 6px;font-size:12px;color:var(--mute)}
 /* Dhivehi titles: the Thaana font, right to left, a little larger so the marks are clear */
 .dvt{font-family:var(--dv),sans-serif;direction:rtl;text-align:right;font-weight:400;letter-spacing:0;line-height:1.6}
 /* Shelf titles always use Thaana Noor, whatever Dhivehi font is chosen in Settings. */
 .book h3.dvt,.continue h3.dvt{font-family:"Thaana Noor","Thaana",sans-serif}
-.book h3.dvt{font-size:22px;line-height:1.5;margin:10px 2px 4px;-webkit-line-clamp:3}.continue h3.dvt{font-size:26px;line-height:1.45;white-space:normal}
+.book h3.dvt{font-size:22px;line-height:1.5;margin:10px 2px 4px}.continue h3.dvt{font-size:26px;line-height:1.45;white-space:normal}
 .item .body b.dvt{font-family:"Thaana Noor","Thaana",sans-serif;font-size:19px;line-height:1.55;direction:rtl;text-align:right}
 .search{margin:4px 0 0}
 
