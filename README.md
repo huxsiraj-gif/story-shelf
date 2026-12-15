@@ -32,7 +32,7 @@ The Radheef button (in the header and in the reader) searches **Radheef** (ދި�
 
 ## Android app (APK)
 
-`android/` holds a small Android app with Dhivehi Vaahaka packed inside it: the build copies the web app into the APK, and the app shows it full screen from its own private address. It needs no network, works fully offline, and shows nothing added by a web host (such as Netlify's badge). It has its own icon, a PDF picker and the Back button working inside the app. Because the app carries its own copy, **rebuild the APK after changing the web app** (and raise `versionCode`). The built file is published at https://huxsiraj-gif.github.io/story-shelf/dhivehi-vaahaka.apk.
+`android/` holds a small Android app with Dhivehi Vaahaka packed inside it: the build copies the web app into the APK, and the app shows it full screen from its own private address. It needs no network, works fully offline. It has its own icon, a PDF picker and the Back button working inside the app. Because the app carries its own copy, **rebuild the APK after changing the web app** (and raise `versionCode`). The built file is published at https://huxsiraj-gif.github.io/story-shelf/dhivehi-vaahaka.apk.
 
 To build it (no Gradle or Android Studio needed):
 

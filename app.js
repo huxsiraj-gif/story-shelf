@@ -2646,29 +2646,9 @@ document.fonts?.ready.then(fitTitle);
 new MutationObserver(fitTitle).observe($("#installBtn"), { attributes: true, attributeFilter: ["class"] });
 fitTitle();
 
-/* ================= Room for the host's badge ================= */
-// Netlify's free plan pins a "Powered by Netlify" badge to the bottom-right corner, and it cannot be
-// turned off. When it overlaps the bottom bars, lift them above it so no button sits underneath.
-function fitBadge(){
-  const f = document.getElementById("nl-badge-frame");
-  let h = 0;
-  if (f) {
-    const r = f.getBoundingClientRect(), nav = document.querySelector("nav.tabs").getBoundingClientRect();
-    if (r.width && r.height && r.left < nav.right && r.top < innerHeight) h = Math.min(96, Math.max(0, Math.round(innerHeight - r.top)));
-  }
-  // Only ever grow: the badge opens into a taller card when tapped, and the bars should not jump about.
-  const cur = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--badge")) || 0;
-  if (!f) document.documentElement.style.removeProperty("--badge");
-  else if (h > cur || (h && innerWidth !== fitBadge.w)) document.documentElement.style.setProperty("--badge", h + "px");
-  fitBadge.w = innerWidth;
-}
-new MutationObserver(fitBadge).observe(document.body, { childList: true });
-addEventListener("resize", fitBadge);
-setTimeout(fitBadge, 1500);
-
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.20";
+const APP_VER = "2.21";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
