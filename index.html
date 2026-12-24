@@ -221,6 +221,8 @@ nav.tabs button.on svg{background:var(--chip)}
 .item.lr .body small.lr-d{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;direction:rtl;text-align:right;font-family:"Thaana Noor","Thaana",system-ui,sans-serif;font-size:14px;line-height:1.6;color:var(--muted);margin-top:2px}
 .lr-credit{font-size:12px;opacity:.8}
 .dlist .item.nv{gap:14px;align-items:center}
+.item.fy .lr-cov{width:54px;height:74px;border-radius:4px}
+.item.fy .body small.fy-a{-webkit-line-clamp:1;font-size:14px}
 .item.nv .nv-cov{width:56px;height:78px;object-fit:cover;border-radius:4px;flex:none;background:var(--chip);box-shadow:0 2px 6px rgba(60,35,10,.2)}
 .item.nv .body b{font-size:16px;white-space:normal}
 .item.nv .body span{display:block;margin-top:3px}
@@ -687,6 +689,18 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
         <button class="btn ghost hidden" id="esMore" style="width:100%;margin-top:10px">Show more</button>
       </div>
     </details>
+    <details class="grp ds" data-ds="fy">
+      <summary><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2z"/><path d="M18 8h2v10a2 2 0 0 1-2 2"/><path d="M7.5 8h7M7.5 11.5h7M7.5 15h4"/></svg></span>
+        <span class="ttl"><b>Faiythoora</b><small id="fySum">Stories from the Academy's old magazine</small></span><svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></summary>
+      <div class="grp-body ds-body">
+        <input type="search" class="ds-search" id="fyQ" placeholder="Search a title or writer" aria-label="Search Faiythoora stories" autocomplete="off">
+        <div class="cat-chips" id="fyDec" role="group" aria-label="Years"></div>
+        <p class="ds-small" id="fyNote"></p>
+        <div class="list dlist" id="fyList"></div>
+        <button class="btn ghost hidden" id="fyMore" style="width:100%;margin-top:10px">Show more</button>
+        <p class="ds-small lr-credit">Short stories from Faiythoora, kept by the MNU library (Saruna), shared with permission.</p>
+      </div>
+    </details>
     <details class="grp ds" data-ds="lr">
       <summary><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="2.5"/><path d="M12 21c-2.5-1.8-5.5-2.5-9-2.5V9c3.5 0 6.5.7 9 2.5 2.5-1.8 5.5-2.5 9-2.5v9.5c-3.5 0-6.5.7-9 2.5zM12 11.5V21"/></svg></span>
         <span class="ttl"><b>Let's Read</b><small id="lrSum">Children's picture books</small></span><svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></summary>
@@ -701,9 +715,9 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
     </details>
     <details class="grp ds" data-ds="nv">
       <summary><span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="13" height="18" rx="1.5"/><path d="M17 6h2.5a.5.5 0 0 1 .5.5v13a1.5 1.5 0 0 1-1.5 1.5H6"/><path d="M7.5 7.5h6M7.5 11h6M7.5 14.5h3.5"/></svg></span>
-        <span class="ttl"><b>Novelty</b><small id="nvSum">Dhivehi Digest and more</small></span><svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></summary>
+        <span class="ttl"><b>Old books</b><small id="nvSum">Dhivehi Digest and more</small></span><svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></summary>
       <div class="grp-body ds-body">
-        <input type="search" class="ds-search" id="nvQ" placeholder="Search a title or issue number" aria-label="Search Novelty books" autocomplete="off">
+        <input type="search" class="ds-search" id="nvQ" placeholder="Search a title or issue number" aria-label="Search old books" autocomplete="off">
         <div class="cat-chips" id="nvSer" role="group" aria-label="Series"></div>
         <p class="ds-small" id="nvNote"></p>
         <div class="list dlist" id="nvList"></div>

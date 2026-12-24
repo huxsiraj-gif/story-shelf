@@ -873,7 +873,7 @@ $("#v-discover").addEventListener("toggle", e => {
 }, true);
 document.querySelectorAll("#v-discover details[data-ds]").forEach(d => { d.open = dsOpen.has(d.dataset.ds); });
 async function renderBooks(){
-  renderVK(); renderES(); renderLR(); renderNV();
+  renderVK(); renderES(); renderLR(); renderNV(); renderFY();
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean)), r = isReader();
   const cats = [...new Set(FREE_BOOKS.map(b => b.cat))];
   $("#booksList").innerHTML = cats.map(c => {
@@ -924,6 +924,44 @@ document.addEventListener("click", async e => {
   toast(ok ? `“${book.t}” is on your shelf` : note.textContent || "Couldn't add that story");
   renderVK();
 });
+// Faiythoora: short stories from the magazine of the Academy's predecessor, kept by the MNU library (Saruna)
+// and shared with permission. The list is in dict/faiythoora.json (b: Saruna file id, t: title, ta: title in
+// English letters, a: writers, y: year, i: issue, p: pages, z: bytes, c: 1 if a cover is here, h: Saruna record).
+// Saruna's PDFs come through the helper, which knows how to reach that site.
+const FY_CAT = "Faiythoora", FY_FILE = "https://saruna.mnu.edu.mv/server/api/core/bitstreams/", FY_COV = "https://huxsiraj-gif.github.io/story-shelf/books/faiythoora/";
+let FY = null, fyShow = 20, fyDec = "", fyQ = "";
+async function renderFY(){
+  if (!FY) try { const r = await fetch("dict/faiythoora.json"); if (!r.ok) throw 0; FY = (await r.json()).sort((p, q) => q.i - p.i || byName(p.t, q.t)); }
+    catch { $("#fyNote").textContent = "Couldn't load the Faiythoora list. Check your internet and try again."; return; }
+  const r = isReader(), dec = b => b.y ? b.y.slice(0, 3) + "0s" : "";
+  if (!$("#fyDec").children.length) {
+    const n = {}; for (const b of FY) n[dec(b)] = (n[dec(b)] || 0) + 1;
+    $("#fyDec").innerHTML = `<button data-v="" class="on">All <small>${FY.length}</small></button>` + Object.keys(n).filter(Boolean).sort().map(d => `<button data-v="${d}">${d} <small>${n[d]}</small></button>`).join("");
+  }
+  const have = new Set((await all("stories")).map(s => s.src).filter(Boolean));
+  const list = FY.filter(b => (!fyDec || dec(b) === fyDec) && (storyMatch(b, fyQ) || b.ta.toLowerCase().includes(fyQ.toLowerCase())));
+  const on = FY.filter(b => have.has(FY_FILE + b.b + "/content")).length;
+  $("#fySum").textContent = `${FY.length} short stories from the Academy's old magazine${on ? ` · ${on} on your shelf` : ""}`;
+  $("#fyNote").textContent = `${list.length} ${list.length === 1 ? "story" : "stories"}${r ? " · " + onlyOwner() : ""}`;
+  $("#fyList").innerHTML = list.slice(0, fyShow).map(b => `<div class="item book vk lr fy">
+      ${b.c ? `<img class="lr-cov" loading="lazy" alt="" src="${FY_COV}${esc(b.b)}.webp">` : `<span class="lr-cov"></span>`}
+      <div class="body"><b>${esc(b.t)}</b>
+      ${b.a ? `<small class="lr-d fy-a">${esc(b.a)}</small>` : ""}<span>${b.i ? `<em class="tag">Issue ${b.i}</em>` : ""}${b.y ? esc(b.y) + " · " : ""}${b.p} ${b.p === 1 ? "page" : "pages"}</span></div>
+      ${shelfBtn(have.has(FY_FILE + b.b + "/content"), FY_FILE + b.b + "/content", r, ADD_BTN("data-fy", b.b))}</div>`).join("");
+  $("#fyMore").classList.toggle("hidden", list.length <= fyShow);
+}
+$("#fyDec").onclick = e => { const b = e.target.closest("button"); if (!b) return; fyDec = b.dataset.v; $("#fyDec").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); fyShow = 20; renderFY(); };
+$("#fyMore").onclick = () => { fyShow += 20; renderFY(); };
+let fyT; $("#fyQ").oninput = e => { clearTimeout(fyT); fyT = setTimeout(() => { fyQ = e.target.value.trim(); fyShow = 20; renderFY(); }, 200); };
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-fy]"); if (!b || b.disabled) return;
+  const book = FY?.find(x => x.b === b.dataset.fy); if (!book) return;
+  b.disabled = true; b.textContent = "Adding…";
+  const note = document.createElement("div");
+  const ok = await addFromWeb(FY_FILE + book.b + "/content", note, book.t, FY_CAT);
+  toast(ok ? `“${book.t}” is on your shelf` : note.textContent || "Couldn't add that story");
+  renderFY();
+});
 // Let's Read (The Asia Foundation): free Dhivehi children's picture books under Creative Commons licences.
 // The list is in dict/letsread.json (t: title, d: blurb, l: reading level, p: pages, lic, c: 1 if books/letsread/<id>.webp exists, pdf, m: book id).
 const LR_CAT = "Let's Read", LR_LANG = "5250369328250880", LR_COV = "https://huxsiraj-gif.github.io/story-shelf/books/letsread/";
@@ -962,13 +1000,13 @@ document.addEventListener("click", async e => {
 });
 // Novelty Printers & Publishers: their e-books (Dhivehi Digest and others), shared with permission.
 // The list is in dict/novelty.json (f: id, t: title, s: series, n: issue, p: pages, z: bytes, u: PDF path, c: 1 if a cover is here).
-const NV_CAT = "Novelty", NV_SITE = "https://books.novelty.com.mv", NV_COV = "https://huxsiraj-gif.github.io/story-shelf/books/novelty/";
+const NV_CAT = "Old books", NV_SITE = "https://books.novelty.com.mv", NV_COV = "https://huxsiraj-gif.github.io/story-shelf/books/novelty/";
 const NV_SERIES = ["Dhivehi Digest", "Ekieki Kankan Hingi Goiy", "Magey Italy Mudharris", "Binma", "Books", "Religion"];
 let NV = null, nvShow = 20, nvSer = "", nvQ = "";
 async function renderNV(){
   if (!NV) try { const r = await fetch("dict/novelty.json"); if (!r.ok) throw 0;
       NV = (await r.json()).sort((p, q) => NV_SERIES.indexOf(p.s) - NV_SERIES.indexOf(q.s) || (p.s === "Dhivehi Digest" ? q.n - p.n : p.n - q.n) || byName(p.t, q.t)); }
-    catch { $("#nvNote").textContent = "Couldn't load the Novelty list. Check your internet and try again."; return; }
+    catch { $("#nvNote").textContent = "Couldn't load the list of old books. Check your internet and try again."; return; }
   const r = isReader();
   if (!$("#nvSer").children.length) {
     const n = {}; for (const b of NV) n[b.s] = (n[b.s] || 0) + 1;
@@ -990,6 +1028,8 @@ async function renderNV(){
 $("#nvSer").onclick = e => { const b = e.target.closest("button"); if (!b) return; nvSer = b.dataset.v; $("#nvSer").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); nvShow = 20; renderNV(); };
 $("#nvMore").onclick = () => { nvShow += 20; renderNV(); };
 let nvT; $("#nvQ").oninput = e => { clearTimeout(nvT); nvT = setTimeout(() => { nvQ = e.target.value.trim(); nvShow = 20; renderNV(); }, 200); };
+// The card was called "Novelty" until 2.26: move books added then to "Old books".
+(async () => { if (isReader()) return; for (const st of await all("stories")) if (st.category === "Novelty") { await patch("stories", st.id, { category: NV_CAT }); await enqueue("story:" + st.id); } })().catch(() => {});
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-nv]"); if (!b || b.disabled) return;
   const book = NV?.find(x => x.f === b.dataset.nv); if (!book) return;
@@ -2723,7 +2763,7 @@ fitTitle();
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.25";
+const APP_VER = "2.26";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
