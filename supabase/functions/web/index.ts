@@ -1,5 +1,6 @@
 // Story Shelf helper: fetches book PDFs the app can't fetch itself because other sites don't allow it.
 //   GET ?pdf=<url>   → the PDF at that web address (or the first PDF linked from that page)
+//   GET ?saruna=<api path> → a record from the MNU library (Saruna) API, read only
 // Nothing is stored here; each request is passed straight through.
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "apikey, authorization, content-type" };
@@ -25,10 +26,27 @@ function safe(u: URL) {
   return true;
 }
 
+// The MNU library (saruna.mnu.edu.mv) leaves out the middle certificate of its chain, which browsers fetch
+// for themselves but this server doesn't. Fetch it from the address the site's certificate names, once.
+const GEOTRUST_G1 = "http://cacerts.geotrust.com/GeoTrustTLSRSACAG1.crt";
+let mnuClient: Promise<Deno.HttpClient | undefined> | null = null;
+function clientFor(u: URL) {
+  if (!/(^|\.)mnu\.edu\.mv$/i.test(u.hostname)) return Promise.resolve(undefined);
+  return mnuClient ||= (async () => {
+    try {
+      const der = new Uint8Array(await (await fetch(GEOTRUST_G1)).arrayBuffer());
+      let b = ""; for (const x of der) b += String.fromCharCode(x);
+      const pem = "-----BEGIN CERTIFICATE-----\n" + btoa(b).replace(/.{64}/g, "$&\n") + "\n-----END CERTIFICATE-----\n";
+      return Deno.createHttpClient({ caCerts: [pem] });
+    } catch { mnuClient = null; return undefined; }
+  })();
+}
+
 async function get(url: URL): Promise<Response> {
   for (let i = 0; i < 6; i++) {
     if (!safe(url)) throw new Error("That address can't be used.");
-    const r = await fetch(url, { headers: { "User-Agent": UA }, redirect: "manual" });
+    const client = await clientFor(url);
+    const r = await fetch(url, { headers: { "User-Agent": UA }, redirect: "manual", ...(client ? { client } : {}) } as RequestInit);
     const to = r.headers.get("location");
     if (r.status >= 300 && r.status < 400 && to) { url = new URL(to, url); continue; }
     return r;
@@ -65,10 +83,21 @@ async function pdf(raw: string) {
   }
 }
 
+// Saruna's public API, for finding a book's PDF: only GET, only under /server/api/, JSON back.
+async function saruna(path: string) {
+  if (!/^(core|discover)\/[\p{L}\p{M}\p{N}_\-\/?=&%.,:+ ]*$/u.test(path)) return json({ error: "Not allowed" }, 400);
+  try {
+    const r = await get(new URL("https://saruna.mnu.edu.mv/server/api/" + path));
+    const t = await r.text();
+    return new Response(t.slice(0, 3_000_000), { status: r.status, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8" } });
+  } catch (e) { return json({ error: (e as Error).message }, 502); }
+}
+
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "GET") return json({ error: "GET only" }, 405);
   const q = new URL(req.url).searchParams;
   if (q.get("pdf")) return pdf(q.get("pdf")!);
+  if (q.get("saruna")) return saruna(q.get("saruna")!);
   return json({ error: "Nothing asked for." }, 400);
 });
