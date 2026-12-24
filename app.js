@@ -387,6 +387,7 @@ async function renderLibrary(){
   const cats = [...new Set(stories.map(s => s.category).filter(Boolean))].sort();
   if (libCat && libCat !== OTHER_CAT && !cats.includes(libCat)) libCat = "";
   const hasOther = stories.some(s => !s.category);
+  if (libCat === OTHER_CAT && !hasOther) libCat = "";
   $("#libCats").classList.toggle("hidden", !cats.length);
   const order = c => { const i = STORY_CATS.indexOf(c); return i < 0 ? 99 : i; };
   cats.sort((a, b) => order(a) - order(b) || a.localeCompare(b));
@@ -411,8 +412,8 @@ const CAT_ICONS = {
   "Dheenee Foi": '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
 };
 const catIcon = v => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${CAT_ICONS[v] || '<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>'}</svg>`;
-let libCat = pref("libCat", "");
-$("#libCats").onclick = e => { const b = e.target.closest("[data-libcat]"); if (!b) return; libCat = b.dataset.libcat; setPref("libCat", libCat); renderLibrary(); };
+let libCat = OTHER_CAT; // the Library always opens on the Vaahaka chip (the library's own stories)
+$("#libCats").onclick = e => { const b = e.target.closest("[data-libcat]"); if (!b) return; libCat = b.dataset.libcat; renderLibrary(); };
 document.addEventListener("click", e => { const b = e.target.closest("[data-open]"); if (b) openStory(b.dataset.open, b.dataset.page ? +b.dataset.page : null); });
 
 /* ================= Bookmarks page ================= */
@@ -721,6 +722,7 @@ const WEB = SB_URL + "/functions/v1/web";
 // Books from Dhivehi Bahuge Academy, shared here with the Academy's permission (given to the library owner),
 // and Dhivehi religious books shared online under a Creative Commons licence or in the public domain (archive.org).
 const LIC_DBA = "With permission of Dhivehi Bahuge Academy";
+const LIC_SARUNA = "From the MNU library (Saruna), with permission";
 const FREE_BOOKS = [
   { title: "ދިވެހިބަހުގެ ގަވާއިދު", sub: "Dhivehi Bahuge Qawaaidhu: Dhivehi grammar, books 1–4 · 208 pages", lic: LIC_DBA, cat: "Grammar", size: 1888394,
     page: "https://archive.org/details/dhivehi_bahuge_qawaidhu",
@@ -830,6 +832,19 @@ const FREE_BOOKS = [
   { title: "Sihhee Hadhiyaa", sub: "Health guide · Prof. Hassan Ugail", lic: "CC BY-NC-ND 3.0", cat: "General", size: 6684256,
     page: "https://archive.org/details/sihhee-hadhiyaa",
     pdf: "https://archive.org/download/sihhee-hadhiyaa/sihhee-hadhiyaa_text.pdf" },
+  // Malas: books from the Academy's predecessor, kept by the MNU library (Saruna), shared with permission.
+  { title: "ޙުސްނީ ނުވަތަ ކެހިވެރި ލޯބި", sub: "Malas 5 (1982): Husnee nuvatha kehiveri loabi · 136 pages", lic: LIC_SARUNA, cat: "Malas", size: 13738063,
+    page: "https://saruna.mnu.edu.mv/handle/123456789/15946",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/3322feae-10fd-4b3b-b3d0-13ed54fd8218/content" },
+  { title: "އޮށްޓަރު III", sub: "Malas 28 (1990): Oshtaru III · 158 pages", lic: LIC_SARUNA, cat: "Malas", size: 22993407,
+    page: "https://saruna.mnu.edu.mv/handle/123456789/16185",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/cbbc57c0-b122-499b-b973-f88d33490543/content" },
+  { title: "ބަނޑޭރި ޙަސަންމަނިކުފާނު ހެއްދެވި އަރުމާދު ރައިވަރުގެ ދޭހަ", sub: "Malas 74 (2003): Ban'deyri H'assan manikufaanu hehdhevi arumaadhu raivaruge dheyha · 62 pages", lic: LIC_SARUNA, cat: "Malas", size: 6640706,
+    page: "https://saruna.mnu.edu.mv/handle/123456789/16167",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/0aaceb98-2b7a-4a36-9385-7f85802700c6/content" },
+  { title: "ޑޭޒީމާ", sub: "Malas 76 (2003): Daisymaa · 195 pages", lic: LIC_SARUNA, cat: "Malas", size: 825639,
+    page: "https://saruna.mnu.edu.mv/jspui/handle/123456789/555",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/550e340e-e9da-467d-8b76-0ee93e6e1502/content" },
 ];
 function renderDiscover(){ renderBooks(); }
 const onlyOwner = () => `Only ${readerOf()?.ownerEmail || "the library owner"} can add stories to this library.`;
@@ -1132,8 +1147,18 @@ document.addEventListener("click", async e => {
   renderBooks();
 });
 // Downloads a PDF from the web and puts it on the shelf like a chosen file.
+const adding = new Set(); // addresses being downloaded now, so a quick second tap doesn't add a book twice
 async function addFromWeb(url, prog, title, category){
   if (isReader()) { prog.textContent = onlyOwner(); return false; }
+  const already = () => { prog.textContent = `“${title || "That book"}” is already on your shelf`; return false; };
+  if (adding.has(url)) return already();
+  adding.add(url); // before any waiting, so a second tap sees it
+  try {
+    if ((await all("stories")).some(s => s.src === url)) return already();
+    return await addFromWebNow(url, prog, title, category);
+  } finally { adding.delete(url); }
+}
+async function addFromWebNow(url, prog, title, category){
   if (!navigator.onLine) { prog.textContent = "You're offline. Connect to the internet and try again."; return false; }
   prog.textContent = "Downloading…";
   let blob, name = "";
@@ -2763,7 +2788,7 @@ fitTitle();
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.26";
+const APP_VER = "2.27";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
