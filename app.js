@@ -873,7 +873,7 @@ $("#v-discover").addEventListener("toggle", e => {
 }, true);
 document.querySelectorAll("#v-discover details[data-ds]").forEach(d => { d.open = dsOpen.has(d.dataset.ds); });
 async function renderBooks(){
-  renderVK(); renderES();
+  renderVK(); renderES(); renderLR();
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean)), r = isReader();
   const cats = [...new Set(FREE_BOOKS.map(b => b.cat))];
   $("#booksList").innerHTML = cats.map(c => {
@@ -923,6 +923,42 @@ document.addEventListener("click", async e => {
   const ok = await addFromWeb(VK_BASE + book.f, note, book.t, VK_CAT);
   toast(ok ? `“${book.t}” is on your shelf` : note.textContent || "Couldn't add that story");
   renderVK();
+});
+// Let's Read (The Asia Foundation): free Dhivehi children's picture books under Creative Commons licences.
+// The list is in dict/letsread.json (t: title, d: blurb, l: reading level, p: pages, lic, c: 1 if books/letsread/<id>.webp exists, pdf, m: book id).
+const LR_CAT = "Let's Read", LR_LANG = "5250369328250880", LR_COV = "https://huxsiraj-gif.github.io/story-shelf/books/letsread/";
+let LR = null, lrShow = 20, lrLv = "", lrQ = "";
+async function renderLR(){
+  if (!LR) try { const r = await fetch("dict/letsread.json"); if (!r.ok) throw 0; LR = (await r.json()).sort((p, q) => byName(p.t, q.t)); }
+    catch { $("#lrNote").textContent = "Couldn't load the Let's Read list. Check your internet and try again."; return; }
+  const r = isReader();
+  if (!$("#lrLv").children.length) {
+    const n = {}; for (const b of LR) n[b.l] = (n[b.l] || 0) + 1;
+    $("#lrLv").innerHTML = `<button data-v="" class="on">All <small>${LR.length}</small></button>` + Object.keys(n).sort().map(l => `<button data-v="${esc(l)}">Level ${esc(l)} <small>${n[l]}</small></button>`).join("");
+  }
+  const have = new Set((await all("stories")).map(s => s.src).filter(Boolean));
+  const list = LR.filter(b => (!lrLv || b.l === lrLv) && storyMatch({ t: b.t + " " + b.d, a: "" }, lrQ));
+  const on = LR.filter(b => have.has(b.pdf)).length;
+  $("#lrSum").textContent = `${LR.length} children's picture books${on ? ` · ${on} on your shelf` : ""}`;
+  $("#lrNote").textContent = `${list.length} ${list.length === 1 ? "book" : "books"}${r ? " · " + onlyOwner() : ""}`;
+  $("#lrList").innerHTML = list.slice(0, lrShow).map(b => `<div class="item book vk lr">
+      ${b.c ? `<img class="lr-cov" loading="lazy" alt="" src="${LR_COV}${esc(b.id)}.webp">` : `<span class="lr-cov"></span>`}
+      <div class="body"><b>${esc(b.t)}</b>${b.d ? `<small class="lr-d">${esc(b.d)}</small>` : ""}
+      <span><em class="tag">Level ${esc(b.l || "–")}</em>${b.p} pages · ${esc(b.lic)} · <a href="https://reader.letsreadasia.org/book/${esc(b.m)}?bookLang=${LR_LANG}" target="_blank" rel="noopener">About</a></span></div>
+      ${shelfBtn(have.has(b.pdf), b.pdf, r, ADD_BTN("data-lr", b.id))}</div>`).join("");
+  $("#lrMore").classList.toggle("hidden", list.length <= lrShow);
+}
+$("#lrLv").onclick = e => { const b = e.target.closest("button"); if (!b) return; lrLv = b.dataset.v; $("#lrLv").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); lrShow = 20; renderLR(); };
+$("#lrMore").onclick = () => { lrShow += 20; renderLR(); };
+let lrT; $("#lrQ").oninput = e => { clearTimeout(lrT); lrT = setTimeout(() => { lrQ = e.target.value.trim(); lrShow = 20; renderLR(); }, 200); };
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-lr]"); if (!b || b.disabled) return;
+  const book = LR?.find(x => x.id === b.dataset.lr); if (!book) return;
+  b.disabled = true; b.textContent = "Adding…";
+  const note = document.createElement("div");
+  const ok = await addFromWeb(book.pdf, note, book.t, LR_CAT);
+  toast(ok ? `“${book.t}” is on your shelf` : note.textContent || "Couldn't add that book");
+  renderLR();
 });
 /* Esfiya.com stories are kept as compact text (books/esfiya/<id>.gz, about 75 MB for all of them, where PDFs
    would be 1.4 GB) and each one is made into a PDF on this phone when it's added (lib/esbook.js). */
@@ -2648,7 +2684,7 @@ fitTitle();
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.23";
+const APP_VER = "2.24";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
