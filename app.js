@@ -888,7 +888,7 @@ $("#v-discover").addEventListener("toggle", e => {
 }, true);
 document.querySelectorAll("#v-discover details[data-ds]").forEach(d => { d.open = dsOpen.has(d.dataset.ds); });
 async function renderBooks(){
-  renderVK(); renderES(); renderLR(); renderNV(); renderFY();
+  renderVK(); renderES(); renderLR(); renderNV(); renderFY(); renderSR();
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean)), r = isReader();
   const cats = [...new Set(FREE_BOOKS.map(b => b.cat))];
   $("#booksList").innerHTML = cats.map(c => {
@@ -976,6 +976,42 @@ document.addEventListener("click", async e => {
   const ok = await addFromWeb(FY_FILE + book.b + "/content", note, book.t, FY_CAT);
   toast(ok ? `“${book.t}” is on your shelf` : note.textContent || "Couldn't add that story");
   renderFY();
+});
+// Saruna: the rest of the MNU library's Fiction collection (books, stories from Jamaathuge Khabaru and
+// other magazines), shared with permission. dict/saruna.json is like dict/faiythoora.json, plus g: its group.
+const SR_CAT = "Saruna", SR_GROUPS = ["Books", "Short stories", "Jamaathuge Khabaru", "Other"], SR_COV = "https://huxsiraj-gif.github.io/story-shelf/books/saruna/";
+let SR = null, srShow = 20, srGrp = "", srQ = "";
+async function renderSR(){
+  if (!SR) try { const r = await fetch("dict/saruna.json"); if (!r.ok) throw 0; SR = (await r.json()).sort((p, q) => SR_GROUPS.indexOf(p.g) - SR_GROUPS.indexOf(q.g) || (q.y || "").localeCompare(p.y || "") || byName(p.t, q.t)); }
+    catch { $("#srNote").textContent = "Couldn't load the Saruna list. Check your internet and try again."; return; }
+  const r = isReader();
+  if (!$("#srGrp").children.length) {
+    const n = {}; for (const b of SR) n[b.g] = (n[b.g] || 0) + 1;
+    $("#srGrp").innerHTML = `<button data-v="" class="on">All <small>${SR.length}</small></button>` + SR_GROUPS.filter(g => n[g]).map(g => `<button data-v="${esc(g)}">${esc(g)} <small>${n[g]}</small></button>`).join("");
+  }
+  const have = new Set((await all("stories")).map(s => s.src).filter(Boolean));
+  const list = SR.filter(b => (!srGrp || b.g === srGrp) && (storyMatch(b, srQ) || b.ta.toLowerCase().includes(srQ.toLowerCase())));
+  const on = SR.filter(b => have.has(FY_FILE + b.b + "/content")).length;
+  $("#srSum").textContent = `${SR.length} novels, stories and more${on ? ` · ${on} on your shelf` : ""}`;
+  $("#srNote").textContent = `${list.length} ${list.length === 1 ? "item" : "items"}${r ? " · " + onlyOwner() : ""}`;
+  $("#srList").innerHTML = list.slice(0, srShow).map(b => `<div class="item book vk lr fy">
+      ${b.c ? `<img class="lr-cov" loading="lazy" alt="" src="${SR_COV}${esc(b.b)}.webp">` : `<span class="lr-cov"></span>`}
+      <div class="body"><b>${esc(b.t)}</b>
+      ${b.a ? `<small class="lr-d fy-a">${esc(b.a)}</small>` : ""}<span><em class="tag">${esc(b.g === "Books" ? "Book" : b.g === "Short stories" ? "Story" : b.g)}</em>${b.y ? esc(b.y) + " · " : ""}${b.p} ${b.p === 1 ? "page" : "pages"}${b.z > 8e6 ? " · " + fmtSize(b.z) : ""}</span></div>
+      ${shelfBtn(have.has(FY_FILE + b.b + "/content"), FY_FILE + b.b + "/content", r, ADD_BTN("data-sr", b.b))}</div>`).join("");
+  $("#srMore").classList.toggle("hidden", list.length <= srShow);
+}
+$("#srGrp").onclick = e => { const b = e.target.closest("button"); if (!b) return; srGrp = b.dataset.v; $("#srGrp").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); srShow = 20; renderSR(); };
+$("#srMore").onclick = () => { srShow += 20; renderSR(); };
+let srT; $("#srQ").oninput = e => { clearTimeout(srT); srT = setTimeout(() => { srQ = e.target.value.trim(); srShow = 20; renderSR(); }, 200); };
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-sr]"); if (!b || b.disabled) return;
+  const book = SR?.find(x => x.b === b.dataset.sr); if (!book) return;
+  b.disabled = true; b.textContent = "Adding…";
+  const note = document.createElement("div");
+  const ok = await addFromWeb(FY_FILE + book.b + "/content", note, book.t, SR_CAT);
+  toast(ok ? `“${book.t}” is on your shelf` : note.textContent || "Couldn't add that one");
+  renderSR();
 });
 // Let's Read (The Asia Foundation): free Dhivehi children's picture books under Creative Commons licences.
 // The list is in dict/letsread.json (t: title, d: blurb, l: reading level, p: pages, lic, c: 1 if books/letsread/<id>.webp exists, pdf, m: book id).
@@ -2788,7 +2824,7 @@ fitTitle();
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.27";
+const APP_VER = "2.28";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
