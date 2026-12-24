@@ -438,12 +438,15 @@ nav.tabs button.on svg{background:var(--chip)}
 .quick{position:absolute;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:3;display:flex;align-items:center;gap:10px;opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .25s,transform .25s}
 #reader.immersive .quick{opacity:1;transform:none;pointer-events:auto}
 /* Modern floating buttons: solid teal circles with a soft shadow; the bookmark turns red when the page is marked */
-.quick .icon-btn{width:48px;height:48px;border-radius:50%;color:#fff;background:rgba(11,70,82,.92);border:1px solid rgba(255,255,255,.22);box-shadow:0 6px 18px rgba(0,0,0,.28),0 1px 3px rgba(0,0,0,.2);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:transform .15s,background .2s}
-.quick .icon-btn:active{transform:scale(.92)}
-#reader .quick .icon-btn:hover{background:rgba(14,88,102,.96)}
-#reader .quick #qMark.on{background:#d94a3a;color:#fff;border-color:rgba(255,255,255,.35)}
-.quick #qTools{width:auto;border-radius:999px;padding:0 18px 0 14px;display:inline-flex;gap:8px;font:600 14px/1 system-ui,sans-serif;letter-spacing:.2px}
-.quick svg{width:22px;height:22px}.quick #qTools svg{width:20px;height:20px}
+.quick{padding:4px;border-radius:999px;background:rgba(28,18,11,.82);border:1px solid rgba(255,236,200,.16);box-shadow:0 8px 24px rgba(0,0,0,.30),0 1px 3px rgba(0,0,0,.22);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);gap:2px}
+.quick .icon-btn{width:44px;height:44px;border-radius:50%;color:#f7ead2;background:transparent;border:0;box-shadow:none;transition:transform .15s,background .2s,color .2s}
+.quick .icon-btn:active{transform:scale(.9)}
+#reader .quick .icon-btn:hover{background:rgba(255,236,200,.10)}
+#reader .quick #qMark.on{background:transparent;color:#f6c768}
+#reader .quick #qMark.on svg path:first-child{fill:currentColor}
+.quick .qsep{width:1px;height:22px;background:rgba(255,236,200,.18);flex:none}
+.quick #qTools{width:auto;border-radius:999px;padding:0 16px 0 12px;display:inline-flex;gap:8px;font:600 14px/1 system-ui,sans-serif;letter-spacing:.2px}
+.quick svg{width:22px;height:22px}.quick #qTools svg{width:21px;height:21px}
 .quick #qMark.on .plus{display:none}
 /* Press and hold a word: its meaning from Radheef in a panel at the bottom */
 .stage{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -541,10 +544,11 @@ nav.tabs button.on svg{background:var(--chip)}
   #reader .icon-btn.lbl{min-width:40px;min-height:40px;padding:0}#reader .icon-btn.lbl span{display:none}
   /* Sideways the corner buttons get small and slim: two round icons stacked at the right edge, see-through */
   /* Sideways: two small round buttons stacked at the right edge */
-  .quick{flex-direction:column;gap:8px;top:50%;bottom:auto;right:calc(10px + env(safe-area-inset-right,0px));transform:translate(8px,-50%)}
+  .quick{flex-direction:column;gap:2px;top:50%;bottom:auto;right:calc(10px + env(safe-area-inset-right,0px));transform:translate(8px,-50%)}
   #reader.immersive .quick{transform:translateY(-50%);opacity:.9}
   .quick .icon-btn{width:40px;height:40px}
-  .quick #qTools{width:40px;padding:0;border-radius:50%}.quick #qTools span{display:none}
+  .quick .qsep{width:22px;height:1px}
+  .quick #qTools{width:40px;padding:0;border-radius:50%;gap:0;justify-content:center}.quick #qTools span{display:none}
   .quick svg,.quick #qTools svg{width:18px;height:18px}
   #reader .bar-bot{padding-left:calc(10px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px))}
   #reader .bar-top{padding-left:calc(10px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px))}
@@ -561,10 +565,11 @@ body.turned #toast.show{transform:translate(-50%,-50%) rotate(90deg)}
 #reader.turned .bar-top .icon-btn,#reader.turned .bar-bot .icon-btn{width:40px;height:40px}
 #reader.turned .icon-btn.lbl{min-width:40px;min-height:40px;padding:0}
 #reader.turned .icon-btn.lbl span{display:none}
-#reader.turned .quick{flex-direction:column;gap:8px;top:50%;bottom:auto;right:calc(10px + env(safe-area-inset-right,0px));transform:translate(8px,-50%)}
+#reader.turned .quick{flex-direction:column;gap:2px;top:50%;bottom:auto;right:calc(10px + env(safe-area-inset-right,0px));transform:translate(8px,-50%)}
 #reader.turned.immersive .quick{transform:translateY(-50%);opacity:.9}
 #reader.turned .quick .icon-btn{width:40px;height:40px}
-#reader.turned .quick #qTools{width:40px;padding:0;border-radius:50%}
+#reader.turned .quick .qsep{width:22px;height:1px}
+#reader.turned .quick #qTools{width:40px;padding:0;border-radius:50%;gap:0;justify-content:center}
 #reader.turned .quick #qTools span{display:none}
 #reader.turned .quick svg,#reader.turned .quick #qTools svg{width:18px;height:18px}
 #reader.turned .bar-bot{padding-left:calc(10px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px))}
@@ -853,7 +858,8 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
   </div>
   <div class="quick" id="quickBar">
     <button class="icon-btn" id="qMark" aria-label="Bookmark this page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z"/><path class="plus" d="M12 7.5v5M9.5 10h5"/></svg></button>
-    <button class="icon-btn" id="qTools" aria-label="Show the tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Tools</span></button>
+    <span class="qsep" aria-hidden="true"></span>
+    <button class="icon-btn" id="qTools" aria-label="Show the tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>Tools</span></button>
   </div>
   <div class="wordpop hidden" id="wordPop" role="dialog" aria-label="Word meaning">
     <div class="wp-head">
