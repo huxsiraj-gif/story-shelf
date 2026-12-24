@@ -522,8 +522,11 @@ nav.tabs button.on svg{background:var(--chip)}
 .zoombar.inbar .zpct{min-width:50px}
 /* Upright phone: the buttons fill the top row, so the story's title gets its own line under them. */
 @media (orientation:portrait) and (max-width:699px){
-  #reader:not(.turned) .bar-top{flex-wrap:wrap;row-gap:0}
-  #reader:not(.turned) .bar-top #rClose{margin-inline-end:auto}
+  #reader:not(.turned) .bar-top{flex-wrap:wrap;row-gap:0;column-gap:2px;padding-left:6px;padding-right:6px}
+  #reader:not(.turned) .bar-top #rClose{flex:none;width:40px;margin-inline-end:4px}
+  /* The buttons share the row evenly, so they never spill onto a second line however many show. */
+  #reader:not(.turned) .bar-top .icon-btn.lbl{flex:1 1 0;min-width:0;max-width:76px;padding:5px 0;border-radius:12px}
+  #reader:not(.turned) .bar-top .icon-btn.lbl span{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:clamp(9px,2.8vw,10.5px);letter-spacing:-.1px}
   #reader:not(.turned) .bar-top .title{order:1;flex:1 0 100%;padding:0 8px 4px;text-align:center;font-size:16px}
   #reader:not(.turned) .bar-top .title.dv-title{font-size:20px;line-height:1.45;text-align:center}
   #reader:not(.turned) .textview{padding-top:calc(104px + env(safe-area-inset-top,0px))}
