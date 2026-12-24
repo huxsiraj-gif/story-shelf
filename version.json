@@ -1,16 +1,16 @@
 {
- "version": "2.24",
+ "version": "2.25",
  "apk": 25,
  "minApk": 20,
  "apkUrl": "https://huxsiraj-gif.github.io/story-shelf/dhivehi-vaahaka.apk",
  "files": {
   "index.html": {
-   "sha256": "409059e7a1367b872126005a734d3b5924426e9bf43b0a38ec126a2ae886f1bc",
-   "size": 91440
+   "sha256": "f59aae0af23828be62c77773e675ebce95054f22e300023ebbd846848d073e9a",
+   "size": 93254
   },
   "app.js": {
-   "sha256": "a5275d599e65b011693154d950f8c411e78417929342c74b3828610b46700084",
-   "size": 200833
+   "sha256": "d9631cf9f7330e8d66a0bbaf775e8836e0bac4ceda39e3345b3763ab493c485e",
+   "size": 204131
   },
   "manifest.webmanifest": {
    "sha256": "db85e131d39099b351b943295285893e1da80e3caa8f3d8cb337585c3989b737",
@@ -319,6 +319,10 @@
   "dict/letsread.json": {
    "sha256": "16bcc9804028eaa8e8aaf70e957a7b458c1dcc720018a4077d2969ca316e9bd7",
    "size": 153307
+  },
+  "dict/novelty.json": {
+   "sha256": "89208ab491c7ee0d67e1ef9e834ec3c8182cbfcbc5da2baa71a295ca32feaad3",
+   "size": 16237
   },
   "dict/radheef.json": {
    "sha256": "f61637f26cfd491f382631085cb9444d3ac2ee1542749c9cee027f5892516f3a",

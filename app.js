@@ -873,7 +873,7 @@ $("#v-discover").addEventListener("toggle", e => {
 }, true);
 document.querySelectorAll("#v-discover details[data-ds]").forEach(d => { d.open = dsOpen.has(d.dataset.ds); });
 async function renderBooks(){
-  renderVK(); renderES(); renderLR();
+  renderVK(); renderES(); renderLR(); renderNV();
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean)), r = isReader();
   const cats = [...new Set(FREE_BOOKS.map(b => b.cat))];
   $("#booksList").innerHTML = cats.map(c => {
@@ -959,6 +959,45 @@ document.addEventListener("click", async e => {
   const ok = await addFromWeb(book.pdf, note, book.t, LR_CAT);
   toast(ok ? `“${book.t}” is on your shelf` : note.textContent || "Couldn't add that book");
   renderLR();
+});
+// Novelty Printers & Publishers: their e-books (Dhivehi Digest and others), shared with permission.
+// The list is in dict/novelty.json (f: id, t: title, s: series, n: issue, p: pages, z: bytes, u: PDF path, c: 1 if a cover is here).
+const NV_CAT = "Novelty", NV_SITE = "https://books.novelty.com.mv", NV_COV = "https://huxsiraj-gif.github.io/story-shelf/books/novelty/";
+const NV_SERIES = ["Dhivehi Digest", "Ekieki Kankan Hingi Goiy", "Magey Italy Mudharris", "Binma", "Books", "Religion"];
+let NV = null, nvShow = 20, nvSer = "", nvQ = "";
+async function renderNV(){
+  if (!NV) try { const r = await fetch("dict/novelty.json"); if (!r.ok) throw 0;
+      NV = (await r.json()).sort((p, q) => NV_SERIES.indexOf(p.s) - NV_SERIES.indexOf(q.s) || (p.s === "Dhivehi Digest" ? q.n - p.n : p.n - q.n) || byName(p.t, q.t)); }
+    catch { $("#nvNote").textContent = "Couldn't load the Novelty list. Check your internet and try again."; return; }
+  const r = isReader();
+  if (!$("#nvSer").children.length) {
+    const n = {}; for (const b of NV) n[b.s] = (n[b.s] || 0) + 1;
+    $("#nvSer").innerHTML = `<button data-v="" class="on">All <small>${NV.length}</small></button>` + NV_SERIES.filter(s => n[s]).map(s => `<button data-v="${esc(s)}">${esc(s)} <small>${n[s]}</small></button>`).join("");
+  }
+  const have = new Set((await all("stories")).map(s => s.src).filter(Boolean));
+  const q = nvQ.toLowerCase();
+  const list = NV.filter(b => (!nvSer || b.s === nvSer) && (!q || b.t.toLowerCase().includes(q) || String(b.n) === q));
+  const on = NV.filter(b => have.has(NV_SITE + b.u)).length;
+  $("#nvSum").textContent = `${NV.length} e-books: Dhivehi Digest and more${on ? ` · ${on} on your shelf` : ""}`;
+  $("#nvNote").textContent = `${list.length} ${list.length === 1 ? "book" : "books"}${r ? " · " + onlyOwner() : ""}`;
+  $("#nvList").innerHTML = list.slice(0, nvShow).map(b => `<div class="item book nv">
+      ${b.c ? `<img class="nv-cov" loading="lazy" alt="" src="${NV_COV}${esc(b.f)}.webp">` : `<span class="nv-cov"></span>`}
+      <div class="body"><b>${esc(b.t)}</b>
+      <span>${b.s !== "Books" && !b.t.startsWith(b.s) ? `<em class="tag">${esc(b.s)}</em>` : ""}${b.p} pages · ${fmtSize(b.z)}</span></div>
+      ${shelfBtn(have.has(NV_SITE + b.u), NV_SITE + b.u, r, ADD_BTN("data-nv", b.f))}</div>`).join("");
+  $("#nvMore").classList.toggle("hidden", list.length <= nvShow);
+}
+$("#nvSer").onclick = e => { const b = e.target.closest("button"); if (!b) return; nvSer = b.dataset.v; $("#nvSer").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); nvShow = 20; renderNV(); };
+$("#nvMore").onclick = () => { nvShow += 20; renderNV(); };
+let nvT; $("#nvQ").oninput = e => { clearTimeout(nvT); nvT = setTimeout(() => { nvQ = e.target.value.trim(); nvShow = 20; renderNV(); }, 200); };
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-nv]"); if (!b || b.disabled) return;
+  const book = NV?.find(x => x.f === b.dataset.nv); if (!book) return;
+  b.disabled = true; b.textContent = "Adding…";
+  const note = document.createElement("div");
+  const ok = await addFromWeb(NV_SITE + book.u, note, book.t, NV_CAT);
+  toast(ok ? `“${book.t}” is on your shelf` : note.textContent || "Couldn't add that book");
+  renderNV();
 });
 /* Esfiya.com stories are kept as compact text (books/esfiya/<id>.gz, about 75 MB for all of them, where PDFs
    would be 1.4 GB) and each one is made into a PDF on this phone when it's added (lib/esbook.js). */
@@ -2684,7 +2723,7 @@ fitTitle();
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.24";
+const APP_VER = "2.25";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */

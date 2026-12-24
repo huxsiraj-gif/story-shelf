@@ -5,7 +5,7 @@
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "apikey, authorization, content-type" };
 const UA = "Mozilla/5.0 (compatible; StoryShelf/1.0)";
-const MAX_PDF = 40 * 1024 * 1024;
+const MAX_PDF = 64 * 1024 * 1024;
 
 const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8", ...extra } });
@@ -72,9 +72,9 @@ async function pdf(raw: string) {
       type = r.headers.get("content-type") || "";
     }
     const len = Number(r.headers.get("content-length") || 0);
-    if (len > MAX_PDF) return json({ error: "That PDF is too big (over 40 MB)." }, 413);
+    if (len > MAX_PDF) return json({ error: "That PDF is too big (over 64 MB)." }, 413);
     const buf = new Uint8Array(await r.arrayBuffer());
-    if (buf.length > MAX_PDF) return json({ error: "That PDF is too big (over 40 MB)." }, 413);
+    if (buf.length > MAX_PDF) return json({ error: "That PDF is too big (over 64 MB)." }, 413);
     if (String.fromCharCode(...buf.slice(0, 5)) !== "%PDF-") return json({ error: "That link isn't a PDF." }, 415);
     const name = decodeURIComponent(url.pathname.split("/").pop() || "story.pdf").replace(/[^\p{L}\p{N} ._()-]/gu, "").slice(0, 120) || "story.pdf";
     return new Response(buf, { headers: { ...CORS, "Content-Type": "application/pdf", "X-File-Name": encodeURIComponent(name), "Access-Control-Expose-Headers": "X-File-Name" } });
