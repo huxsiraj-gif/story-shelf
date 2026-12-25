@@ -845,6 +845,94 @@ const FREE_BOOKS = [
   { title: "ޑޭޒީމާ", sub: "Malas 76 (2003): Daisymaa · 195 pages", lic: LIC_SARUNA, cat: "Malas", size: 825639,
     page: "https://saruna.mnu.edu.mv/jspui/handle/123456789/555",
     pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/550e340e-e9da-467d-8b76-0ee93e6e1502/content" },
+  // Fiction: novels and story books from the MNU library (Saruna).
+  { title: "ދެ ދޫންޏާއި ރާމާމަކުނު", sub: "Dhe dhoonyaai raamaa makunu · ⁨މުޙައްމަދު ޖަމީލު⁩ · 2024 · 16 pages", lic: LIC_SARUNA, cat: "Fiction", size: 45208704,
+    page: "https://saruna.mnu.edu.mv/items/d297d962-cfec-48bf-be5e-e04e90f1ac11",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/d56d3582-1f9a-41de-9291-a3fed9c34fe1/content" },
+  { title: "ނިމުތު", sub: "Nimuthu · ⁨ފަތުޙުﷲ އަޙްމަދު⁩ · 2024 · 30 pages", lic: LIC_SARUNA, cat: "Fiction", size: 1188626,
+    page: "https://saruna.mnu.edu.mv/items/2f00829c-bed6-421b-9c05-c9a436b555bc",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/4d7beb78-563e-43ef-8ce9-767c88244303/content" },
+  { title: "ރަންދާ", sub: "Randhaa · ⁨ފަތުޙުﷲ އަޙްމަދު⁩ · 2022 · 205 pages", lic: LIC_SARUNA, cat: "Fiction", size: 1054265,
+    page: "https://saruna.mnu.edu.mv/items/dab74714-3038-41e4-8efe-0df018cae08c",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/499e5716-f3e4-42e2-b4fa-0264d96276ff/content" },
+  { title: "ކޮސްމޯ", sub: "Kosmo · ⁨ފަތުހުﷲ އަހްމަދު⁩ · 2022 · 30 pages", lic: LIC_SARUNA, cat: "Fiction", size: 653875,
+    page: "https://saruna.mnu.edu.mv/items/f49e2225-6368-4733-8588-3891ec0f6498",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/47a81def-b138-48d3-b752-d51fea307634/content" },
+  { title: "ނަސީބު", sub: "⁨ފަތުހުﷲ އަހްމަދު⁩ · 2022 · 23 pages", lic: LIC_SARUNA, cat: "Fiction", size: 495384,
+    page: "https://saruna.mnu.edu.mv/items/5aecae47-6ce3-467a-a249-0a085ae8b62a",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/faad00ad-4ee8-434e-a180-45e6b92613c3/content" },
+  { title: "މާޒީން ހިތި", sub: "Maazeen hithi · ⁨ފަތުޙުﷲ އަޙްމަދު⁩ · 2022 · 146 pages", lic: LIC_SARUNA, cat: "Fiction", size: 1049560,
+    page: "https://saruna.mnu.edu.mv/items/7822e375-572b-4518-823b-7b1f7f1f53e6",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/87b9bbe3-77aa-4cc6-a101-38e4e5e1d80a/content" },
+  { title: "ގޮތް ހުސްވެފައި", sub: "⁨ފަތުހުﷲ އަހްމަދު⁩ · 2022 · 132 pages", lic: LIC_SARUNA, cat: "Fiction", size: 817029,
+    page: "https://saruna.mnu.edu.mv/items/13f98643-9ea5-4721-a158-a23bdce0e2bc",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/c9e543c2-5791-411b-938c-455420eed7f6/content" },
+  { title: "ސަނީ", sub: "Sanee · ⁨ފަތުޙުﷲ އަޙްމަދު⁩ · 2021 · 266 pages", lic: LIC_SARUNA, cat: "Fiction", size: 1019958,
+    page: "https://saruna.mnu.edu.mv/items/1c5e7e51-833c-4c3b-9fc4-e30ebb1571ee",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/4b9c9cea-6570-412e-8d97-9c5736bc8486/content" },
+  { title: "ތޫފާން", sub: "⁨ފަތުހުﷲ އަހްމަދު⁩ · 2021 · 172 pages", lic: LIC_SARUNA, cat: "Fiction", size: 901407,
+    page: "https://saruna.mnu.edu.mv/items/02775ebd-1f81-4701-a2d7-5b81a4035fe3",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/e3e3c3e3-c27d-4040-b5d1-246758a1c0cc/content" },
+  { title: "ކާޝް", sub: "⁨ފަތުހުﷲ އަހްމަދު⁩ · 2021 · 371 pages", lic: LIC_SARUNA, cat: "Fiction", size: 1637424,
+    page: "https://saruna.mnu.edu.mv/items/0291ab93-9472-4bff-a32e-6f1a8531e77b",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/33296b56-5a1f-44f6-aef4-7ca3d0eda188/content" },
+  { title: "ޒިލާ", sub: "Zilaa · ⁨ފަތުޙުﷲ އަޙްމަދު⁩ · 2020 · 144 pages", lic: LIC_SARUNA, cat: "Fiction", size: 1290053,
+    page: "https://saruna.mnu.edu.mv/items/e30448b1-725f-4292-b472-51bcce751950",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/50c04216-5b82-46be-bf67-4356888187b0/content" },
+  { title: "ބައްޕަ ޖަޕާނުން ގެނައި ރޮބޮޓްއާއި އެކު އައިޝަތު ހޭދަކުރި ހަފްތާ", sub: "Bappa japanun genai robot aaieku Aishathu hedhakuri haftha · ⁨މުހައްމަދު ޖަމީލު⁩ · 2020 · 23 pages", lic: LIC_SARUNA, cat: "Fiction", size: 3127734,
+    page: "https://saruna.mnu.edu.mv/items/e9ccbcf4-5dd6-4095-ae2a-c959f895dffe",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/48a2e253-00ac-4084-a1b5-960a310cc930/content" },
+  { title: "ގޭގަ ތިބެމާ!", sub: "Geyga thibemaa! · NEOC partners for COVID19 response · 2020 · 11 pages", lic: LIC_SARUNA, cat: "Fiction", size: 1469853,
+    page: "https://saruna.mnu.edu.mv/items/4f00d6de-4292-4915-ba75-2bbb2b836535",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/97c9d4f4-f386-41fa-beef-fea2f6f0d1e3/content" },
+  { title: "އަފްޒަލް", sub: "⁨ފަތުހުﷲ އަހްމަދު⁩ · 2020 · 202 pages", lic: LIC_SARUNA, cat: "Fiction", size: 894925,
+    page: "https://saruna.mnu.edu.mv/items/a374e1e7-a4dc-48ed-ba57-93b24633aa27",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/c32f55f9-bcc1-4cb2-8bf6-b2f813bbe929/content" },
+  { title: "ފަޅިކޭތަ", sub: "⁨ފަތުހުﷲ އަހްމަދު⁩ · 2020 · 88 pages", lic: LIC_SARUNA, cat: "Fiction", size: 551503,
+    page: "https://saruna.mnu.edu.mv/items/8c29c245-03f9-491b-b530-e3d6bee5958c",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/867632ad-8960-4fb1-987b-344fee7acf62/content" },
+  { title: "ކޯވިޑް 19", sub: "Covid 19 · NEOC partners for COVID19 response · 2020 · 29 pages", lic: LIC_SARUNA, cat: "Fiction", size: 3133231,
+    page: "https://saruna.mnu.edu.mv/items/87173eec-0c11-4b27-a26d-93cd9301f890",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/98d5096e-7aa4-4640-9a31-cfa371c939ef/content" },
+  { title: "އުއްމީދު", sub: "U'meedhu · ⁨ފަތުޙުﷲ އަޙްމަދު⁩ · 2020 · 23 pages", lic: LIC_SARUNA, cat: "Fiction", size: 339890,
+    page: "https://saruna.mnu.edu.mv/items/682fec01-f448-4025-b3d9-97ef625b5804",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/92973051-97fa-46d4-bf9f-6a4089db38e6/content" },
+  { title: "ވީ ގޮތް", sub: "Vee goiy · ⁨ޙަސަން ޝާކިރު މުޙައްމަދު⁩ · 2019 · 63 pages", lic: LIC_SARUNA, cat: "Fiction", size: 398431,
+    page: "https://saruna.mnu.edu.mv/items/407af03c-a976-4d54-a5e5-83b0fca02a0d",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/6c73b10a-ccee-4914-bf67-1162f657a810/content" },
+  { title: "ދެ ދޫންޏާއި ރާމާމަކުނު", sub: "Dhe dhoongnaai raamaamakunu · ⁨މުޙައްމަދު ޖަމީލު⁩ · 2019 · 14 pages", lic: LIC_SARUNA, cat: "Fiction", size: 3853920,
+    page: "https://saruna.mnu.edu.mv/items/13779825-a073-48e1-aafa-01816e66d55e",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/488597e8-9a68-4e61-b901-ff269312c167/content" },
+  { title: "ފުރާވަރަށްއަރާ އުމުރުފުރައިގެ ރަހުމަތްތެރިން/އެކުވެރިންގެ ނުފޫޒް", sub: "furaavarah araa umurufuraige rahmaiytherin/ekuveringe nufooz. · ⁨ފާތިމަތު ޝެހެޒިނީ, ފާތިމަތު ޝެހެޒިނީ⁩ · 2014 · 3 pages", lic: LIC_SARUNA, cat: "Fiction", size: 83053,
+    page: "https://saruna.mnu.edu.mv/items/570c6639-2e4b-41bc-84c4-9ec27273f53d",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/10935577-2c5e-45bd-abc3-69cc1c15cd05/content" },
+  { title: "Dhon Hiyala and Ali Fulhu : by Abdullah Sadiq", sub: "⁨ފަރީޝާ އަބްދުﷲ (ތަރުޖަމާކުރީ)، މައިކަލް އޮޝީއާ (ތަރުޖަމާކުރީ)⁩ · 2004 · 131 pages", lic: LIC_SARUNA, cat: "Fiction", size: 3145589,
+    page: "https://saruna.mnu.edu.mv/items/873e571b-d7e3-40f4-a576-988a0af2cd45",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/b8f9aa99-82ed-43a9-a11c-7bf1476eb8c8/content" },
+  { title: "މަކަރު", sub: "Makaru · ⁨އަންވަރު އިބްރާހީމް⁩ · 2000 · 7 pages", lic: LIC_SARUNA, cat: "Fiction", size: 776398,
+    page: "https://saruna.mnu.edu.mv/items/d070c55e-b798-496a-8c9c-d2ed25f82eb0",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/5fd5a235-1359-49cc-96b1-43600713d6cf/content" },
+  { title: "އިންތިޒާރުގައި", sub: "Inthizaarugai · ⁨އަންވަރު އިބްރާހީމް⁩ · 2000 · 5 pages", lic: LIC_SARUNA, cat: "Fiction", size: 814316,
+    page: "https://saruna.mnu.edu.mv/items/fa52a98a-460d-41ac-a97b-b4806b76105e",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/7e22299e-1667-459c-914a-8bc767e69cb9/content" },
+  { title: "ޝައްކު", sub: "Shakku · ⁨އަންވަރު އިބްރާހީމް⁩ · 2000 · 10 pages", lic: LIC_SARUNA, cat: "Fiction", size: 812399,
+    page: "https://saruna.mnu.edu.mv/items/fbff1c41-6d19-4b0e-8c8c-23efb97238d8",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/62a2f775-3de0-476e-8390-5b1f2184d97b/content" },
+  { title: "ހަގީގަތް", sub: "Haqeegaiy · ⁨އަންވަރު އިބްރާހީމް⁩ · 2000 · 10 pages", lic: LIC_SARUNA, cat: "Fiction", size: 849535,
+    page: "https://saruna.mnu.edu.mv/items/45aaafab-d26c-4bd1-8f74-f08c9c4e2aea",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/12eeaa8b-ffb6-4b7a-b361-52213ce1437d/content" },
+  { title: "ސިޓީއަކުން ފެނުޖެހުނު ހަތަރު އުދަރެސް", sub: "Sitee akun fenu jehunu hatharu udhares · ⁨އަންވަރު އިބްރާހީމް⁩ · 2000 · 10 pages", lic: LIC_SARUNA, cat: "Fiction", size: 804175,
+    page: "https://saruna.mnu.edu.mv/items/6ff84800-0594-41ed-a5b7-5e1c1cd2d112",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/42112d9c-0f8e-4ad8-9114-4c0c1937228e/content" },
+  { title: "ޖަޒުބާތު", sub: "Jazubaathu · ⁨އާމިނަތު ފާއިޒާ⁩ · 1997 · 63 pages", lic: LIC_SARUNA, cat: "Fiction", size: 344945,
+    page: "https://saruna.mnu.edu.mv/items/3bb45871-f79c-40a7-ab9d-210141344a6a",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/76949bec-6e4a-485f-8759-9098e92d4cac/content" },
+  { title: "ޕޯރޝިއާ - ފްރެންކްހާރޓް", sub: "Porshia - Frenkheart · ⁨އާމިނަތު ފާއިޒާ⁩ · 1988 · 11 pages", lic: LIC_SARUNA, cat: "Fiction", size: 100241,
+    page: "https://saruna.mnu.edu.mv/items/0d58fe49-aa31-4b03-8921-30382a7da1a4",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/cdb27104-dca0-440e-a3a4-11c1f34261d0/content" },
+  { title: "މަންމަ", sub: "Mamma · ⁨އިބްރާހީމް ނަޢީމް⁩ · 1980 · 95 pages", lic: LIC_SARUNA, cat: "Fiction", size: 32624798,
+    page: "https://saruna.mnu.edu.mv/items/ace3cca4-9fd5-453b-b810-88346f001131",
+    pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/1448b036-559f-4caa-8fc4-fce553731af5/content" },
 ];
 function renderDiscover(){ renderBooks(); }
 const onlyOwner = () => `Only ${readerOf()?.ownerEmail || "the library owner"} can add stories to this library.`;
@@ -878,6 +966,7 @@ const DS_ICONS = {
   Basthoora: '<path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/>',
   Religious: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
   Learning: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c2 2 10 2 12 0v-5"/>',
+  Fiction: '<path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5z"/><path d="M12 6.5v13"/>',
   Dictionaries: '<path d="M4 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2z"/><circle cx="11" cy="11" r="3"/><path d="M13.2 13.2L16 16"/>',
 };
 const dsIcon = c => `<span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${DS_ICONS[c] || '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/>'}</svg></span>`;
@@ -979,7 +1068,7 @@ document.addEventListener("click", async e => {
 });
 // Saruna: the rest of the MNU library's Fiction collection (books, stories from Jamaathuge Khabaru and
 // other magazines). dict/saruna.json is like dict/faiythoora.json, plus g: its group.
-const SR_CAT = "Saruna", SR_GROUPS = ["Books", "Short stories", "Jamaathuge Khabaru", "Other"], SR_COV = "https://huxsiraj-gif.github.io/story-shelf/books/saruna/";
+const SR_CAT = "Saruna", SR_GROUPS = ["Short stories", "Jamaathuge Khabaru", "Other"], SR_COV = "https://huxsiraj-gif.github.io/story-shelf/books/saruna/";
 let SR = null, srShow = 20, srGrp = "", srQ = "";
 async function renderSR(){
   if (!SR) try { const r = await fetch("dict/saruna.json"); if (!r.ok) throw 0; SR = (await r.json()).sort((p, q) => SR_GROUPS.indexOf(p.g) - SR_GROUPS.indexOf(q.g) || (q.y || "").localeCompare(p.y || "") || byName(p.t, q.t)); }
@@ -992,7 +1081,7 @@ async function renderSR(){
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean));
   const list = SR.filter(b => (!srGrp || b.g === srGrp) && (storyMatch(b, srQ) || b.ta.toLowerCase().includes(srQ.toLowerCase())));
   const on = SR.filter(b => have.has(FY_FILE + b.b + "/content")).length;
-  $("#srSum").textContent = `${SR.length} novels, stories and more${on ? ` · ${on} on your shelf` : ""}`;
+  $("#srSum").textContent = `${SR.length} stories and more${on ? ` · ${on} on your shelf` : ""}`;
   $("#srNote").textContent = `${list.length} ${list.length === 1 ? "item" : "items"}${r ? " · " + onlyOwner() : ""}`;
   $("#srList").innerHTML = list.slice(0, srShow).map(b => `<div class="item book vk lr fy">
       ${b.c ? `<img class="lr-cov" loading="lazy" alt="" src="${SR_COV}${esc(b.b)}.webp">` : `<span class="lr-cov"></span>`}
@@ -2824,7 +2913,7 @@ fitTitle();
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.29";
+const APP_VER = "2.30";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
