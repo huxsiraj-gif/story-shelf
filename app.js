@@ -583,7 +583,14 @@ async function handleAuthLink(){
   history.replaceState(null, "", location.pathname + location.search);
   if (h.get("error_description")) { toast(h.get("error_description").replace(/\+/g, " ") + ". Ask for a new email and try again."); return; }
   const at = h.get("access_token"), type = h.get("type");
-  if (type !== "recovery") { gateMode = "login"; renderGate(); toast("Your email is confirmed. Log in to start reading."); return; }
+  if (type !== "recovery") { // the sign-in link in the email (instead of typing the code)
+    try {
+      const r = await http(SB_URL + "/auth/v1/user", { headers: { apikey: SB_KEY, Authorization: "Bearer " + at } }); const u = await r.json();
+      if (!r.ok) throw 0;
+      await startSession({ url: SB_URL, key: SB_KEY, email: u.email, uid: u.id, ...sess({ access_token: at, refresh_token: h.get("refresh_token"), expires_in: +h.get("expires_in") || 3600 }) });
+    } catch { toast("That link has expired. Ask for a new code."); renderGate(); }
+    return;
+  }
   const pw = await ask("Choose a new password", `<p style="margin:0 0 10px">At least 8 characters. Use a password only for this app.</p><input type="text" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="New password">`, "Save password");
   if (!pw) return;
   if (pw.length < 8) { toast("The password needs at least 8 characters. Open the email link again."); return; }
@@ -617,28 +624,116 @@ async function addReader(){
 }
 
 /* ================= Sign-in screen ================= */
-// Nobody sees the library without an account: until someone logs in, this screen covers the app.
-let gateMode = pref("lastEmail", "") ? "login" : "new"; // someone opening a shared link for the first time starts by making their profile
+// Nobody sees the library without an account. Signing in needs no password: type your email, get a code by
+// email, type the code. Someone new is then asked their name, which becomes their profile.
+// (The owner can still use a password: "Use a password instead".)
+let gateStep = "email", gateEmail = pref("lastEmail", ""), resendAt = 0;
+const needsName = () => loggedIn() && !SB.name && !isOwnerAdmin();
 function renderGate(){
   const g = $("#gate"); if (!g) return;
-  if (loggedIn()) { if (!g.classList.contains("hidden")) { g.classList.add("hidden"); go("library"); } return; }
-  const wasHidden = g.classList.contains("hidden"); g.classList.remove("hidden");
-  if (!wasHidden && $("#le") && $("#gateBox").dataset.mode === gateMode) return; // keep what's being typed
-  const nw = gateMode === "new"; $("#gateBox").dataset.mode = gateMode;
-  $("#gateBox").innerHTML = `<h3>${nw ? "Create your account" : SB?.needLogin ? "Log in again" : "Welcome"}</h3>
-    <p class="gsub">${nw ? "Make a free account to read the stories. Your bookmarks and reading log are kept in it, just for you." : SB?.needLogin ? "Your login has expired. Enter your password to carry on." : "Log in to read the stories."}</p>
-    ${nw ? `<div class="field"><label for="ln">Your name</label><input id="ln" type="text" maxlength="60" autocomplete="name"></div>` : ""}
-    <div class="field"><label for="le">Email</label><input id="le" type="email" autocomplete="username" value="${esc(SB?.email || pref("lastEmail", ""))}"></div>
-    <div class="field"><label for="lp">Password${nw ? " (at least 8 characters)" : ""}</label><div class="pw"><input id="lp" type="password" autocomplete="${nw ? "new-password" : "current-password"}" autocapitalize="off" spellcheck="false"><button type="button" class="icon-btn" id="lpShow" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
-    ${nw ? "" : `<p style="margin:8px 0 0;text-align:right"><a href="#" id="lforgot">Forgot password?</a></p>`}
-    <p id="lerr" style="color:#c0392b;min-height:1em;margin:10px 0"></p>
-    <button class="btn" id="lgo" style="width:100%">${nw ? "Create account" : "Log in"}</button>
-    <p class="gswitch">${nw ? `Already have an account? <a href="#" id="lswitch">Log in</a>` : `New here? <a href="#" id="lswitch">Create an account</a>`}</p>`;
-  $("#lgo").onclick = () => login(nw);
-  $("#lp").onkeydown = e => { if (e.key === "Enter") login(nw); };
-  $("#lswitch").onclick = e => { e.preventDefault(); gateMode = nw ? "login" : "new"; renderGate(); };
-  $("#lpShow").onclick = () => { const i = $("#lp"), show = i.type === "password"; i.type = show ? "text" : "password"; $("#lpShow").setAttribute("aria-pressed", show); $("#lpShow").setAttribute("aria-label", show ? "Hide password" : "Show password"); $("#lpShow").classList.toggle("on", show); };
-  if (!nw) $("#lforgot").onclick = e => { e.preventDefault(); forgotPassword(); };
+  if (loggedIn() && gateStep !== "name") { if (!g.classList.contains("hidden")) { g.classList.add("hidden"); go("library"); } return; }
+  if (!loggedIn() && gateStep === "name") gateStep = "email";
+  const box = $("#gateBox");
+  if (!g.classList.contains("hidden") && box.dataset.step === gateStep && box.firstChild) return; // keep what's being typed
+  g.classList.remove("hidden"); box.dataset.step = gateStep;
+  const err = `<p id="lerr" class="g-err"></p>`;
+  const ICON = {"email": "<path d=\"M3 6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z\"/><path d=\"M3.5 6l8.5 7 8.5-7\"/>", "code": "<rect x=\"4\" y=\"10\" width=\"16\" height=\"10\" rx=\"2\"/><path d=\"M8 10V7a4 4 0 0 1 8 0v3\"/><circle cx=\"12\" cy=\"15\" r=\"1.4\"/>", "name": "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6\"/>", "password": "<circle cx=\"8\" cy=\"15\" r=\"4\"/><path d=\"M11 12l9-9M17 6l2 2M15 8l2 2\"/>"};
+  const step = { email: 1, code: 2, name: 3 }[gateStep];
+  const top = `<div class="g-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[gateStep]}</svg></div>` +
+    (step ? `<div class="g-steps" aria-label="Step ${step} of 3">${[1, 2, 3].map(n => `<i class="${n < step ? "done" : n === step ? "on" : ""}"></i>`).join("")}</div>` : `<div class="g-steps"></div>`);
+  if (gateStep === "email") {
+    box.innerHTML = top + `<h3>${SB?.needLogin ? "Log in again" : "Welcome"}</h3>
+      <p class="gsub">${SB?.needLogin ? "Your login has expired." : "Read Dhivehi stories, free."} Type your email and we'll send you a code. No password needed.</p>
+      <label class="g-in" for="le"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON.email}</svg><input id="le" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" aria-label="Email" value="${esc(SB?.email || gateEmail)}"></label>
+      ${err}<button class="btn g-go" id="lgo">Send me a code</button>
+      <p class="gswitch"><a href="#" id="lpwd">Use a password instead</a></p>`;
+    $("#lgo").onclick = sendCode;
+    $("#le").onkeydown = e => { if (e.key === "Enter") sendCode(); };
+    $("#lpwd").onclick = e => { e.preventDefault(); gateStep = "password"; renderGate(); };
+  } else if (gateStep === "code") {
+    box.innerHTML = top + `<h3>Check your email</h3>
+      <p class="gsub">We sent a code to<br><b>${esc(gateEmail)}</b><br>Type it here. (Look in Spam if it isn't in your inbox.)</p>
+      <input id="lc" class="g-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="••••••" aria-label="Code from the email">
+      ${err}<button class="btn g-go" id="lgo">Continue</button>
+      <p class="gswitch"><a href="#" id="lresend">Send a new code</a> · <a href="#" id="lback">Change email</a></p>`;
+    $("#lgo").onclick = checkCode;
+    $("#lc").oninput = e => { e.target.value = e.target.value.replace(/\D/g, ""); };
+    $("#lc").onkeydown = e => { if (e.key === "Enter") checkCode(); };
+    $("#lresend").onclick = e => { e.preventDefault(); sendCode(true); };
+    $("#lback").onclick = e => { e.preventDefault(); gateStep = "email"; renderGate(); };
+  } else if (gateStep === "name") {
+    box.innerHTML = top + `<h3>Make your profile</h3>
+      <p class="gsub">What should we call you? Your bookmarks and reading log are kept in your profile, just for you.</p>
+      <label class="g-in" for="ln"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON.name}</svg><input id="ln" type="text" maxlength="60" autocomplete="name" placeholder="Your name" aria-label="Your name"></label>
+      ${err}<button class="btn g-go" id="lgo">Start reading</button>`;
+    const save = async () => {
+      const v = $("#ln").value.trim(), er = $("#lerr"); if (!v) { er.textContent = "Type your name."; return; }
+      er.style.color = "var(--mute)"; er.textContent = "Saving…";
+      try { await saveProfile(v); gateStep = "email"; renderGate(); toast(`Welcome, ${v}`); renderAccount(true); }
+      catch (e) { er.style.color = "#c0392b"; er.textContent = e instanceof NetErr ? "Could not connect. Check your internet connection." : e.message; }
+    };
+    $("#lgo").onclick = save; $("#ln").onkeydown = e => { if (e.key === "Enter") save(); };
+  } else { // password (mainly for the owner)
+    box.innerHTML = top + `<h3>Log in with a password</h3>
+      <div class="field"><label for="le">Email</label><input id="le" type="email" autocomplete="username" value="${esc(SB?.email || gateEmail)}"></div>
+      <div class="field"><label for="lp">Password</label><div class="pw"><input id="lp" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false"><button type="button" class="icon-btn" id="lpShow" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+      <p style="margin:8px 0 0;text-align:right"><a href="#" id="lforgot">Forgot password?</a></p>
+      ${err}<button class="btn g-go" id="lgo">Log in</button>
+      <p class="gswitch"><a href="#" id="lback">Get a code by email instead</a></p>`;
+    $("#lgo").onclick = () => login(false);
+    $("#lp").onkeydown = e => { if (e.key === "Enter") login(false); };
+    $("#lpShow").onclick = () => { const i = $("#lp"), show = i.type === "password"; i.type = show ? "text" : "password"; $("#lpShow").setAttribute("aria-pressed", show); $("#lpShow").classList.toggle("on", show); };
+    $("#lforgot").onclick = e => { e.preventDefault(); forgotPassword(); };
+    $("#lback").onclick = e => { e.preventDefault(); gateStep = "email"; renderGate(); };
+  }
+  setTimeout(() => box.querySelector("input:not([value]):not([type=password]), input[value=''], #lc, #ln")?.focus(), 50);
+}
+async function sendCode(again){
+  const email = again === true ? gateEmail : ($("#le")?.value || "").trim(), er = () => $("#lerr");
+  if (!/^\S+@\S+\.\S+$/.test(email)) { er().textContent = "Type your email address."; return; }
+  if (again === true && Date.now() < resendAt) { er().style.color = "var(--mute)"; er().textContent = `You can ask for a new code in ${Math.ceil((resendAt - Date.now()) / 1000)} seconds.`; return; }
+  er().style.color = "var(--mute)"; er().textContent = "Sending…"; $("#lgo").disabled = true;
+  try {
+    const r = await http(SB_URL + "/auth/v1/otp?redirect_to=" + encodeURIComponent(appLink()), { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email, create_user: true }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw authErr(j, r, "Sending the code");
+    gateEmail = email; setPref("lastEmail", email); resendAt = Date.now() + 60000;
+    gateStep = "code"; renderGate();
+    if (again === true) { const e2 = er(); e2.style.color = "var(--mute)"; e2.textContent = "A new code is on its way."; }
+  } catch (e) {
+    if ($("#lgo")) $("#lgo").disabled = false;
+    const m = String(e.message || e), e2 = er(); e2.style.color = "#c0392b";
+    e2.textContent = /rate|seconds|too many/i.test(m) ? "Too many codes asked for just now. Wait a minute and try again."
+      : e instanceof NetErr ? "Could not connect. Check your internet connection." : m;
+  }
+}
+async function checkCode(){
+  const code = ($("#lc")?.value || "").trim(), er = $("#lerr");
+  if (code.length < 6) { er.textContent = "Type the code from the email."; return; }
+  if (checkCode.busy) return; checkCode.busy = true;
+  er.style.color = "var(--mute)"; er.textContent = "Checking…";
+  try {
+    const r = await http(SB_URL + "/auth/v1/verify", { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ type: "email", email: gateEmail, token: code }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.access_token) throw authErr(j, r, "Checking the code");
+    await startSession({ url: SB_URL, key: SB_KEY, email: j.user?.email || gateEmail, uid: j.user.id, ...sess(j) });
+  } catch (e) {
+    const m = String(e.message || e); er.style.color = "#c0392b";
+    er.textContent = /expired|invalid|otp/i.test(m) ? "That code is wrong or has expired. Check it, or send a new code."
+      : e instanceof NetErr ? "Could not connect. Check your internet connection." : m;
+  } finally { checkCode.busy = false; }
+}
+// After any kind of login: keep the session, get the profile (or ask for a name), then sync.
+async function startSession(ses){
+  if (SB?.uid && SB.uid !== ses.uid) await wipeLocal(); // a different person: don't mix their stories
+  SB = ses; saveSB(); lastErr = ""; applyRole();
+  try { await refreshRole(); } catch {}
+  await loadProfile();
+  gateStep = needsName() ? "name" : "email";
+  renderGate(); renderAccount();
+  if (!needsName()) toast(SB.name ? `Welcome, ${SB.name}` : "Logged in");
+  try { await uploadMissing(); } catch (e) { console.warn(e); }
+  sync();
 }
 // Each account's profile: just a name for now (story_profiles; each person sees only their own, the owner sees all).
 async function loadProfile(){
@@ -665,31 +760,15 @@ async function renderMembers(){
       (rows.length ? rows.map(p => `<div class="setrow" style="padding:6px 0"><span>${esc(p.name)}</span><small style="color:var(--mute)">${new Date(p.created_at).toLocaleDateString()}</small></div>`).join("") : `<p style="margin:0;font-size:13px;color:var(--mute)">No one yet.</p>`);
   } catch { box.textContent = ""; }
 }
-async function login(create){
-  const email = $("#le").value.trim(), pw = $("#lp").value, err = $("#lerr"), name = create ? $("#ln").value.trim() : "";
-  if (create && !name) { err.textContent = "Type your name."; return; }
+async function login(){
+  const email = $("#le").value.trim(), pw = $("#lp").value, err = $("#lerr");
   if (!/^\S+@\S+\.\S+$/.test(email)) { err.textContent = "Enter your email address."; return; }
-  if (pw.length < (create ? 8 : 6)) { err.textContent = `The password needs at least ${create ? 8 : 6} characters.`; return; }
-  err.style.color = "var(--mute)"; err.textContent = create ? "Creating your account…" : "Logging in…";
-  try {
-    const ses = create ? await signUp(email, pw, name) : await signIn(email, pw);
-    setPref("lastEmail", email);
-    if (create) setPref("pendingName", name);
-    if (!ses) { gateMode = "login"; renderGate(); const e2 = $("#lerr"); e2.style.color = "var(--mute)"; e2.textContent = "Account created. Open the confirmation email we sent you, then come back and log in."; return; }
-    if (SB?.uid && SB.uid !== ses.uid) await wipeLocal(); // a different person: don't mix their stories
-    SB = ses; saveSB(); lastErr = ""; applyRole();
-    try { await refreshRole(); } catch {}
-    await loadProfile();
-    toast(SB.name ? `Welcome, ${SB.name}` : "Logged in");
-    renderAccount();
-    try { await uploadMissing(); } catch (e) { console.warn(e); }
-    sync();
-  } catch (e) {
-    const m = String(e.message || e);
-    err.style.color = "#c0392b";
+  if (pw.length < 6) { err.textContent = "Type your password."; return; }
+  err.style.color = "var(--mute)"; err.textContent = "Logging in…";
+  try { const ses = await signIn(email, pw); setPref("lastEmail", email); await startSession(ses); }
+  catch (e) {
+    const m = String(e.message || e); err.style.color = "#c0392b";
     err.textContent = /Invalid login|invalid_grant|credentials/i.test(m) ? "Wrong email or password."
-      : /not confirmed/i.test(m) ? "Please confirm your email first (check your inbox), then log in."
-      : /already registered|already exists/i.test(m) ? "There is already an account with this email. Log in instead."
       : e instanceof NetErr ? "Could not connect. Check your internet connection." : m;
   }
 }
@@ -2968,7 +3047,7 @@ fitTitle();
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.34";
+const APP_VER = "2.35";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
@@ -3054,6 +3133,7 @@ dropBgPhoto();
 /* ================= Start ================= */
 go("library");
 renderGate();
+if (loggedIn() && !SB.name && !isOwnerAdmin()) loadProfile().then(() => { if (needsName()) { gateStep = "name"; renderGate(); } });
 renderInstall();
 // Opened from the install link or QR code: show how to install (once the browser has had a moment to offer its prompt).
 if (new URLSearchParams(location.search).has("install")) {

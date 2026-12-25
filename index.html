@@ -124,10 +124,29 @@ header.top .brand small{display:block;font-size:12px;line-height:1.3;color:var(-
 #gate .sp-art{width:min(150px,40vw);height:auto;filter:drop-shadow(0 10px 20px rgba(0,0,0,.28))}
 #gate .gate-dv{font:700 40px/1.35 "Thaana Noor","Thaana",sans-serif;margin:4px 0 0}
 #gate h2{font:600 13px/1 var(--serif);letter-spacing:.32em;text-transform:uppercase;color:#f6c768;margin:6px 0 18px;padding-left:.32em}
-#gate .gate-card{width:100%;text-align:start;background:var(--card);color:var(--ink);border-radius:20px;padding:20px 18px 16px;box-shadow:0 18px 40px rgba(0,0,0,.3)}
-#gate .gate-card h3{margin:0 0 4px;font:700 20px/1.2 var(--serif)}
-#gate .gate-card .gsub{margin:0 0 12px;color:var(--mute);font-size:14px}
-#gate .gswitch{margin:14px 0 0;text-align:center;font-size:14px;color:var(--mute)}
+#gate .gate-card{position:relative;width:100%;text-align:center;background:var(--card);color:var(--ink);border-radius:26px;padding:44px 22px 18px;margin-top:30px;box-shadow:0 24px 50px -12px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.06)}
+#gate .g-badge{position:absolute;top:-30px;left:50%;transform:translateX(-50%);width:60px;height:60px;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,var(--accent),#7a3412);box-shadow:0 10px 22px -6px rgba(0,0,0,.45);border:4px solid var(--card)}
+#gate .g-badge svg{width:26px;height:26px}
+#gate .g-steps{display:flex;justify-content:center;gap:6px;margin:0 0 14px;min-height:6px}
+#gate .g-steps i{width:7px;height:7px;border-radius:7px;background:var(--line);transition:width .25s,background .25s}
+#gate .g-steps i.on{width:22px;background:var(--accent)}
+#gate .g-steps i.done{background:color-mix(in srgb,var(--accent) 55%,transparent)}
+#gate .gate-card h3{margin:0 0 6px;font:700 22px/1.2 var(--serif)}
+#gate .gate-card .gsub{margin:0 auto 18px;color:var(--mute);font-size:14px;line-height:1.5;max-width:30ch}
+#gate .gate-card .gsub b{color:var(--ink);word-break:break-all}
+#gate .g-in{display:flex;align-items:center;gap:10px;height:52px;padding:0 14px;border-radius:14px;background:var(--bg);border:1.5px solid var(--line);transition:border-color .2s,box-shadow .2s;text-align:start}
+#gate .g-in:focus-within{border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 16%,transparent)}
+#gate .g-in svg{width:20px;height:20px;flex:none;color:var(--mute)}
+#gate .g-in input{flex:1;min-width:0;border:0;background:none;outline:none;font-size:16px;color:var(--ink);padding:0;height:100%}
+#gate .g-code{width:100%;height:60px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);text-align:center;font:600 26px/1 ui-monospace,monospace;letter-spacing:.45em;padding:0 0 0 .45em;outline:none}
+#gate .g-code:focus{border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 16%,transparent)}
+#gate .g-code::placeholder{color:var(--line)}
+#gate .g-err{color:#c0392b;min-height:1.2em;margin:10px 0 8px;font-size:13.5px}
+#gate .g-go{width:100%;height:50px;border-radius:14px;font-size:16px}
+#gate .g-go:disabled{opacity:.6}
+#gate .gswitch{margin:14px 0 0;text-align:center;font-size:13.5px;color:var(--mute)}
+#gate .gate-card .field,#gate .gate-card .pw{text-align:start}
+#gate .gfoot{margin:16px 0 0;font-size:12px;color:rgba(251,243,228,.6)}
 #splash{position:fixed;inset:0;z-index:100;display:grid;place-items:center;text-align:center;padding:24px;color:#fbf3e4;transition:opacity .5s;
   background:radial-gradient(1.5px 1.5px at 18% 22%,rgba(246,199,104,.8),transparent 60%),radial-gradient(1.5px 1.5px at 82% 14%,rgba(246,199,104,.7),transparent 60%),radial-gradient(1px 1px at 70% 34%,rgba(251,243,228,.6),transparent 60%),radial-gradient(1px 1px at 28% 62%,rgba(251,243,228,.5),transparent 60%),radial-gradient(1.5px 1.5px at 88% 72%,rgba(246,199,104,.6),transparent 60%),radial-gradient(120% 75% at 50% 32%,#14707f 0%,#0f5c6b 42%,#082f3a 100%)}
 #splash .sp-in{display:flex;flex-direction:column;align-items:center;max-width:340px}
@@ -654,6 +673,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
     <div class="gate-dv" lang="dv" dir="rtl">ދިވެހި ވާހަކަ</div>
     <h2>Dhivehi Vaahaka</h2>
     <div class="gate-card" id="gateBox"></div>
+    <p class="gfoot">Your email is only used to sign you in.</p>
   </div>
 </div>
 
