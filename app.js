@@ -318,7 +318,7 @@ async function fetchCovers(){
 let syncing = false, again = false, lastErr = "", lastSync = pref("lastSync", 0);
 async function sync(){
   const guest = !loggedIn();
-  if (guest) return setStatus(); // the library is only for people who are logged in
+  if (guest && !isReader()) return setStatus();
   if (syncing) { again = true; return; }
   syncing = true; again = false; lastErr = ""; setStatus("Syncing…");
   try {
@@ -511,7 +511,11 @@ function renderAccount(statusOnly){
   const box = $("#acct");
   const loggedIn = SB && !SB.needLogin;
   if (statusOnly && !loggedIn) return; // don't wipe a half-typed login form
-  if (!loggedIn) { box.innerHTML = ""; renderGate(); return; }
+  if (!loggedIn) {
+    box.innerHTML = `<p style="margin:0 0 12px">${SB?.needLogin ? "Your login has expired. Log in again to keep syncing your bookmarks and reading log." : "You can read everything without an account. Log in (no password, just a code by email) to keep your bookmarks and reading log in your own profile, on any phone."}</p>
+      <button class="btn" id="openLogin" style="width:100%">Log in or make a profile</button>`;
+    $("#openLogin").onclick = openGate; renderGate(); return;
+  }
   renderGate();
   box.innerHTML = `<div class="setrow"><div style="min-width:0"><b>${esc(SB.name || "Logged in")}</b> <a href="#" id="editName" style="font-size:13px;margin-inline-start:6px">Edit name</a><br><span style="color:var(--mute);font-size:14px;word-break:break-all">${esc(SB.email)}</span></div><span class="chip" id="acctState"><i></i></span></div>
     <p style="margin:6px 0 12px;font-size:13px;color:var(--mute)">${lastErr && lastErr !== "Offline" ? "Last problem: " + esc(lastErr) + "<br>" : ""}Last synced: ${lastSync ? ago(lastSync).toLowerCase() : "not yet"}</p>
@@ -627,23 +631,27 @@ async function addReader(){
 // Nobody sees the library without an account. Signing in needs no password: type your email, get a code by
 // email, type the code. Someone new is then asked their name, which becomes their profile.
 // (The owner can still use a password: "Use a password instead".)
-let gateStep = "email", gateEmail = pref("lastEmail", ""), resendAt = 0;
+let gateStep = "email", gateEmail = pref("lastEmail", ""), resendAt = 0, gateOpen = false;
+// Logging in is optional for now: visitors read without an account; the sign-in card opens from Settings.
+function openGate(){ gateOpen = true; gateStep = "email"; $("#gateBox").dataset.step = ""; renderGate(); }
+function closeGate(){ gateOpen = false; $("#gate").classList.add("hidden"); }
 const needsName = () => loggedIn() && !SB.name && !isOwnerAdmin();
 function renderGate(){
   const g = $("#gate"); if (!g) return;
-  if (loggedIn() && gateStep !== "name") { if (!g.classList.contains("hidden")) { g.classList.add("hidden"); go("library"); } return; }
+  if (loggedIn() && gateStep !== "name" || !loggedIn() && !gateOpen) { if (!g.classList.contains("hidden")) { g.classList.add("hidden"); gateOpen = false; if (loggedIn()) go("library"); } return; }
   if (!loggedIn() && gateStep === "name") gateStep = "email";
   const box = $("#gateBox");
   if (!g.classList.contains("hidden") && box.dataset.step === gateStep && box.firstChild) return; // keep what's being typed
   g.classList.remove("hidden"); box.dataset.step = gateStep;
+  const closeBtn = gateStep === "name" ? "" : `<button class="icon-btn g-x" id="gx" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
   const err = `<p id="lerr" class="g-err"></p>`;
   const ICON = {"email": "<path d=\"M3 6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z\"/><path d=\"M3.5 6l8.5 7 8.5-7\"/>", "code": "<rect x=\"4\" y=\"10\" width=\"16\" height=\"10\" rx=\"2\"/><path d=\"M8 10V7a4 4 0 0 1 8 0v3\"/><circle cx=\"12\" cy=\"15\" r=\"1.4\"/>", "name": "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6\"/>", "password": "<circle cx=\"8\" cy=\"15\" r=\"4\"/><path d=\"M11 12l9-9M17 6l2 2M15 8l2 2\"/>"};
   const step = { email: 1, code: 2, name: 3 }[gateStep];
   const top = `<div class="g-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[gateStep]}</svg></div>` +
     (step ? `<div class="g-steps" aria-label="Step ${step} of 3">${[1, 2, 3].map(n => `<i class="${n < step ? "done" : n === step ? "on" : ""}"></i>`).join("")}</div>` : `<div class="g-steps"></div>`);
   if (gateStep === "email") {
-    box.innerHTML = top + `<h3>${SB?.needLogin ? "Log in again" : "Welcome"}</h3>
-      <p class="gsub">${SB?.needLogin ? "Your login has expired." : "Read Dhivehi stories, free."} Type your email and we'll send you a code. No password needed.</p>
+    box.innerHTML = closeBtn + top + `<h3>${SB?.needLogin ? "Log in again" : "Welcome"}</h3>
+      <p class="gsub">${SB?.needLogin ? "Your login has expired." : "Keep your bookmarks and reading log in your own profile."} Type your email and we'll send you a code. No password needed.</p>
       <label class="g-in" for="le"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON.email}</svg><input id="le" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" aria-label="Email" value="${esc(SB?.email || gateEmail)}"></label>
       ${err}<button class="btn g-go" id="lgo">Send me a code</button>
       <p class="gswitch"><a href="#" id="lpwd">Use a password instead</a></p>`;
@@ -651,7 +659,7 @@ function renderGate(){
     $("#le").onkeydown = e => { if (e.key === "Enter") sendCode(); };
     $("#lpwd").onclick = e => { e.preventDefault(); gateStep = "password"; renderGate(); };
   } else if (gateStep === "code") {
-    box.innerHTML = top + `<h3>Check your email</h3>
+    box.innerHTML = closeBtn + top + `<h3>Check your email</h3>
       <p class="gsub">We sent a code to<br><b>${esc(gateEmail)}</b><br>Type it here. (Look in Spam if it isn't in your inbox.)</p>
       <input id="lc" class="g-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="••••••" aria-label="Code from the email">
       ${err}<button class="btn g-go" id="lgo">Continue</button>
@@ -662,7 +670,7 @@ function renderGate(){
     $("#lresend").onclick = e => { e.preventDefault(); sendCode(true); };
     $("#lback").onclick = e => { e.preventDefault(); gateStep = "email"; renderGate(); };
   } else if (gateStep === "name") {
-    box.innerHTML = top + `<h3>Make your profile</h3>
+    box.innerHTML = closeBtn + top + `<h3>Make your profile</h3>
       <p class="gsub">What should we call you? Your bookmarks and reading log are kept in your profile, just for you.</p>
       <label class="g-in" for="ln"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON.name}</svg><input id="ln" type="text" maxlength="60" autocomplete="name" placeholder="Your name" aria-label="Your name"></label>
       ${err}<button class="btn g-go" id="lgo">Start reading</button>`;
@@ -674,7 +682,7 @@ function renderGate(){
     };
     $("#lgo").onclick = save; $("#ln").onkeydown = e => { if (e.key === "Enter") save(); };
   } else { // password (mainly for the owner)
-    box.innerHTML = top + `<h3>Log in with a password</h3>
+    box.innerHTML = closeBtn + top + `<h3>Log in with a password</h3>
       <div class="field"><label for="le">Email</label><input id="le" type="email" autocomplete="username" value="${esc(SB?.email || gateEmail)}"></div>
       <div class="field"><label for="lp">Password</label><div class="pw"><input id="lp" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false"><button type="button" class="icon-btn" id="lpShow" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
       <p style="margin:8px 0 0;text-align:right"><a href="#" id="lforgot">Forgot password?</a></p>
@@ -686,6 +694,7 @@ function renderGate(){
     $("#lforgot").onclick = e => { e.preventDefault(); forgotPassword(); };
     $("#lback").onclick = e => { e.preventDefault(); gateStep = "email"; renderGate(); };
   }
+  $("#gx")?.addEventListener("click", closeGate);
   setTimeout(() => box.querySelector("input:not([value]):not([type=password]), input[value=''], #lc, #ln")?.focus(), 50);
 }
 async function sendCode(again){
@@ -3047,7 +3056,7 @@ fitTitle();
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.36";
+const APP_VER = "2.37";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
