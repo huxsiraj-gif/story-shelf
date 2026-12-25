@@ -92,10 +92,10 @@ async function signIn(email, pw){
   return { url: SB_URL, key: SB_KEY, email, uid: j.user.id, ...sess(j) };
 }
 // New account. If the project asks new users to confirm their email first, there is no session yet.
-async function signUp(email, pw){
+async function signUp(email, pw, name){
   // The confirmation email links back to this app (where the project allows it).
   const back = `?redirect_to=${encodeURIComponent(appLink())}`;
-  const r = await http(SB_URL + "/auth/v1/signup" + back, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email, password: pw }) });
+  const r = await http(SB_URL + "/auth/v1/signup" + back, { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email, password: pw, data: { name } }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw authErr(j, r, "Creating the account");
   return j.access_token ? { url: SB_URL, key: SB_KEY, email, uid: j.user.id, ...sess(j) } : null;
@@ -104,7 +104,7 @@ async function token(force){
   if (!SB || SB.needLogin) throw new AuthErr("Not logged in");
   if (!force && SB.exp > Date.now()) return SB.at;
   const r = await http(SB.url + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: { apikey: SB.key, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: SB.rt }) });
-  if (r.status >= 400 && r.status < 500) { SB.needLogin = true; saveSB(); throw new AuthErr("Your login has expired. Please log in again."); }
+  if (r.status >= 400 && r.status < 500) { SB.needLogin = true; saveSB(); setTimeout(renderGate); throw new AuthErr("Your login has expired. Please log in again."); }
   if (!r.ok) throw new NetErr("The server is busy");
   Object.assign(SB, sess(await r.json())); saveSB(); return SB.at;
 }
@@ -318,7 +318,7 @@ async function fetchCovers(){
 let syncing = false, again = false, lastErr = "", lastSync = pref("lastSync", 0);
 async function sync(){
   const guest = !loggedIn();
-  if (guest && !isReader()) return setStatus();
+  if (guest) return setStatus(); // the library is only for people who are logged in
   if (syncing) { again = true; return; }
   syncing = true; again = false; lastErr = ""; setStatus("Syncing…");
   try {
@@ -511,21 +511,9 @@ function renderAccount(statusOnly){
   const box = $("#acct");
   const loggedIn = SB && !SB.needLogin;
   if (statusOnly && !loggedIn) return; // don't wipe a half-typed login form
-  if (!loggedIn) {
-    box.innerHTML = `<p style="margin:0 0 4px">${SB?.needLogin ? "Your login has expired. Enter your password to carry on syncing." : "Log in to keep your stories, bookmarks and reading log safe in the cloud, and the same on every phone and computer you use."}</p>
-      <div class="field"><label for="le">Email</label><input id="le" type="email" autocomplete="username" value="${esc(SB?.email || pref("lastEmail", ""))}"></div>
-      <div class="field"><label for="lp">Password</label><div class="pw"><input id="lp" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false"><button type="button" class="icon-btn" id="lpShow" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
-      <p style="margin:8px 0 0;text-align:right"><a href="#" id="lforgot">Forgot password?</a></p>
-      <p id="lerr" style="color:#c0392b;min-height:1em;margin:10px 0"></p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="lgo" style="flex:1">Log in</button><button class="btn ghost" id="lnew" style="flex:1">Create account</button></div>`;
-    $("#lgo").onclick = () => login(false);
-    $("#lnew").onclick = () => login(true);
-    $("#lp").onkeydown = e => { if (e.key === "Enter") login(false); };
-    $("#lpShow").onclick = () => { const i = $("#lp"), show = i.type === "password"; i.type = show ? "text" : "password"; $("#lpShow").setAttribute("aria-pressed", show); $("#lpShow").setAttribute("aria-label", show ? "Hide password" : "Show password"); $("#lpShow").classList.toggle("on", show); };
-    $("#lforgot").onclick = e => { e.preventDefault(); forgotPassword(); };
-    return;
-  }
-  box.innerHTML = `<div class="setrow"><div style="min-width:0"><b>Logged in</b><br><span style="color:var(--mute);font-size:14px;word-break:break-all">${esc(SB.email)}</span></div><span class="chip" id="acctState"><i></i></span></div>
+  if (!loggedIn) { box.innerHTML = ""; renderGate(); return; }
+  renderGate();
+  box.innerHTML = `<div class="setrow"><div style="min-width:0"><b>${esc(SB.name || "Logged in")}</b> <a href="#" id="editName" style="font-size:13px;margin-inline-start:6px">Edit name</a><br><span style="color:var(--mute);font-size:14px;word-break:break-all">${esc(SB.email)}</span></div><span class="chip" id="acctState"><i></i></span></div>
     <p style="margin:6px 0 12px;font-size:13px;color:var(--mute)">${lastErr && lastErr !== "Offline" ? "Last problem: " + esc(lastErr) + "<br>" : ""}Last synced: ${lastSync ? ago(lastSync).toLowerCase() : "not yet"}</p>
     ${isReader() ? `<p style="border-top:1px solid var(--line);margin:4px 0 12px;padding-top:12px">You are reading <b>${esc(readerOf().ownerEmail)}</b>&#39;s library. Only they can add, change or delete stories. ${loggedIn() ? "Your bookmarks and reading log are kept in your own account, so you see them on any phone you log in on. Nobody else sees them." : "Your bookmarks and reading log stay on this phone. Log in to keep them in your own account."}</p>` : `
     <div class="setrow" style="border-top:1px solid var(--line);margin-top:4px;padding-top:12px"><span>Bookmarks &amp; reading position</span>
@@ -533,6 +521,7 @@ function renderAccount(statusOnly){
     <p style="margin:2px 0 12px;font-size:13px;color:var(--mute)">${personalOnDevice()
       ? "The stories are shared by everyone using this account. Bookmarks, the page you are on and the reading log stay on this phone, so each person keeps their own."
       : "Bookmarks, the page you are on and the reading log are shared by every phone using this account."}</p>
+    <div id="membersBox" style="border-top:1px solid var(--line);margin:0 0 12px;padding-top:12px"></div>
     <div style="border-top:1px solid var(--line);margin:0 0 12px;padding-top:12px"><b>Readers</b>
       <p style="margin:2px 0 8px;font-size:13px;color:var(--mute)">People you add can read all your stories with their own account, but can't add, change or delete them. They each keep their own bookmarks. Ask them to install the app and tap <b>Create account</b> first.</p>
       <div class="list" id="readerList">${(SB.readers || []).map(r => `<div class="item" style="padding:6px 10px"><div class="body"><b style="font-weight:500;word-break:break-all">${esc(r.email)}</b></div><button class="icon-btn" data-unshare="${r.id}" data-email="${esc(r.email)}" aria-label="Remove reader"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>`).join("") || `<p style="margin:0;font-size:13px;color:var(--mute)">No readers yet.</p>`}</div>
@@ -564,6 +553,14 @@ function renderAccount(statusOnly){
   };
   $("#syncNow").onclick = () => sync();
   $("#logout").onclick = logout;
+  $("#editName").onclick = async e => {
+    e.preventDefault();
+    const v = await ask("Your name", `<input type="text" id="nameIn" maxlength="60" autocomplete="name" value="${esc(SB.name || "")}" style="width:100%">`, "Save");
+    if (!v || !v.trim()) return;
+    try { await saveProfile(v); renderAccount(); toast("Name saved"); } catch (er) { toast(er instanceof NetErr ? "No connection. Try again when online." : er.message); }
+  };
+  if (!SB.name) loadProfile().then(n => { if (n) renderAccount(true); });
+  if (isOwnerAdmin()) renderMembers();
   setStatus();
 }
 // Where Supabase's emails (confirmation, password reset) should bring the reader back to.
@@ -586,7 +583,7 @@ async function handleAuthLink(){
   history.replaceState(null, "", location.pathname + location.search);
   if (h.get("error_description")) { toast(h.get("error_description").replace(/\+/g, " ") + ". Ask for a new email and try again."); return; }
   const at = h.get("access_token"), type = h.get("type");
-  if (type !== "recovery") { toast("Your email is confirmed. Log in in Settings."); go("settings"); return; }
+  if (type !== "recovery") { gateMode = "login"; renderGate(); toast("Your email is confirmed. Log in to start reading."); return; }
   const pw = await ask("Choose a new password", `<p style="margin:0 0 10px">At least 8 characters. Use a password only for this app.</p><input type="text" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="New password">`, "Save password");
   if (!pw) return;
   if (pw.length < 8) { toast("The password needs at least 8 characters. Open the email link again."); return; }
@@ -619,19 +616,71 @@ async function addReader(){
   } catch (e) { const m2 = $("#readerMsg"); if (m2) { m2.style.color = "#c0392b"; m2.textContent = e instanceof NetErr ? "No connection. Try again when online." : e.message; } }
 }
 
+/* ================= Sign-in screen ================= */
+// Nobody sees the library without an account: until someone logs in, this screen covers the app.
+let gateMode = pref("lastEmail", "") ? "login" : "new"; // someone opening a shared link for the first time starts by making their profile
+function renderGate(){
+  const g = $("#gate"); if (!g) return;
+  if (loggedIn()) { if (!g.classList.contains("hidden")) { g.classList.add("hidden"); go("library"); } return; }
+  const wasHidden = g.classList.contains("hidden"); g.classList.remove("hidden");
+  if (!wasHidden && $("#le") && $("#gateBox").dataset.mode === gateMode) return; // keep what's being typed
+  const nw = gateMode === "new"; $("#gateBox").dataset.mode = gateMode;
+  $("#gateBox").innerHTML = `<h3>${nw ? "Create your account" : SB?.needLogin ? "Log in again" : "Welcome"}</h3>
+    <p class="gsub">${nw ? "Make a free account to read the stories. Your bookmarks and reading log are kept in it, just for you." : SB?.needLogin ? "Your login has expired. Enter your password to carry on." : "Log in to read the stories."}</p>
+    ${nw ? `<div class="field"><label for="ln">Your name</label><input id="ln" type="text" maxlength="60" autocomplete="name"></div>` : ""}
+    <div class="field"><label for="le">Email</label><input id="le" type="email" autocomplete="username" value="${esc(SB?.email || pref("lastEmail", ""))}"></div>
+    <div class="field"><label for="lp">Password${nw ? " (at least 8 characters)" : ""}</label><div class="pw"><input id="lp" type="password" autocomplete="${nw ? "new-password" : "current-password"}" autocapitalize="off" spellcheck="false"><button type="button" class="icon-btn" id="lpShow" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+    ${nw ? "" : `<p style="margin:8px 0 0;text-align:right"><a href="#" id="lforgot">Forgot password?</a></p>`}
+    <p id="lerr" style="color:#c0392b;min-height:1em;margin:10px 0"></p>
+    <button class="btn" id="lgo" style="width:100%">${nw ? "Create account" : "Log in"}</button>
+    <p class="gswitch">${nw ? `Already have an account? <a href="#" id="lswitch">Log in</a>` : `New here? <a href="#" id="lswitch">Create an account</a>`}</p>`;
+  $("#lgo").onclick = () => login(nw);
+  $("#lp").onkeydown = e => { if (e.key === "Enter") login(nw); };
+  $("#lswitch").onclick = e => { e.preventDefault(); gateMode = nw ? "login" : "new"; renderGate(); };
+  $("#lpShow").onclick = () => { const i = $("#lp"), show = i.type === "password"; i.type = show ? "text" : "password"; $("#lpShow").setAttribute("aria-pressed", show); $("#lpShow").setAttribute("aria-label", show ? "Hide password" : "Show password"); $("#lpShow").classList.toggle("on", show); };
+  if (!nw) $("#lforgot").onclick = e => { e.preventDefault(); forgotPassword(); };
+}
+// Each account's profile: just a name for now (story_profiles; each person sees only their own, the owner sees all).
+async function loadProfile(){
+  try {
+    const [p] = await rest.list("story_profiles", `&id=eq.${SB.uid}`);
+    if (p) { SB.name = p.name; saveSB(); return p.name; }
+    const pending = pref("pendingName", ""); // named when the account was made, before the email was confirmed
+    if (pending) { await saveProfile(pending); setPref("pendingName", null); return pending; }
+  } catch (e) { console.warn(e); }
+  return "";
+}
+async function saveProfile(name){
+  name = String(name).trim().slice(0, 60); if (!name) return;
+  await ok(await sb("/rest/v1/story_profiles?on_conflict=id", { method: "POST", headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify({ id: SB.uid, name, updated_at: new Date().toISOString() }) }), "Saving your name");
+  SB.name = name; saveSB();
+}
+async function renderMembers(){
+  const box = $("#membersBox"); if (!box) return;
+  try {
+    const rows = (await rest.list("story_profiles", "&order=created_at.desc")).filter(p => p.id !== OWNER_UID);
+    box.innerHTML = `<b>Members</b> <small style="color:var(--mute)">${rows.length}</small>
+      <p style="margin:2px 0 8px;font-size:13px;color:var(--mute)">People who have made an account. They can read every story; only you can change the library.</p>` +
+      (rows.length ? rows.map(p => `<div class="setrow" style="padding:6px 0"><span>${esc(p.name)}</span><small style="color:var(--mute)">${new Date(p.created_at).toLocaleDateString()}</small></div>`).join("") : `<p style="margin:0;font-size:13px;color:var(--mute)">No one yet.</p>`);
+  } catch { box.textContent = ""; }
+}
 async function login(create){
-  const email = $("#le").value.trim(), pw = $("#lp").value, err = $("#lerr");
+  const email = $("#le").value.trim(), pw = $("#lp").value, err = $("#lerr"), name = create ? $("#ln").value.trim() : "";
+  if (create && !name) { err.textContent = "Type your name."; return; }
   if (!/^\S+@\S+\.\S+$/.test(email)) { err.textContent = "Enter your email address."; return; }
   if (pw.length < (create ? 8 : 6)) { err.textContent = `The password needs at least ${create ? 8 : 6} characters.`; return; }
   err.style.color = "var(--mute)"; err.textContent = create ? "Creating your account…" : "Logging in…";
   try {
-    const ses = create ? await signUp(email, pw) : await signIn(email, pw);
+    const ses = create ? await signUp(email, pw, name) : await signIn(email, pw);
     setPref("lastEmail", email);
-    if (!ses) { err.textContent = "Account created. Open the confirmation email we sent you, then come back and log in."; return; }
+    if (create) setPref("pendingName", name);
+    if (!ses) { gateMode = "login"; renderGate(); const e2 = $("#lerr"); e2.style.color = "var(--mute)"; e2.textContent = "Account created. Open the confirmation email we sent you, then come back and log in."; return; }
     if (SB?.uid && SB.uid !== ses.uid) await wipeLocal(); // a different person: don't mix their stories
     SB = ses; saveSB(); lastErr = ""; applyRole();
     try { await refreshRole(); } catch {}
-    toast("Logged in. Syncing your stories…");
+    await loadProfile();
+    toast(SB.name ? `Welcome, ${SB.name}` : "Logged in");
     renderAccount();
     try { await uploadMissing(); } catch (e) { console.warn(e); }
     sync();
@@ -2919,7 +2968,7 @@ fitTitle();
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.33";
+const APP_VER = "2.34";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
@@ -3004,6 +3053,7 @@ dropBgPhoto();
 
 /* ================= Start ================= */
 go("library");
+renderGate();
 renderInstall();
 // Opened from the install link or QR code: show how to install (once the browser has had a moment to offer its prompt).
 if (new URLSearchParams(location.search).has("install")) {
