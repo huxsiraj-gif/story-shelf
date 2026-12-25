@@ -145,7 +145,10 @@ const TABLE = { story: "stories", bm: "story_bookmarks", log: "story_log" };
 const STORE = { story: "stories", bm: "marks", log: "reads" };
 // "Bookmarks & reading position": on "device" (the default) the account shares only the stories, so
 // several people can share one account and still each keep their own bookmarks, page and reading log.
-const personalOnDevice = () => isReader() || pref("personal", "device") === "device";
+const personalOnDevice = () => isReader() || pref("personal", "device") === "device"; // the page each story is open at
+// Bookmarks and the reading log belong to each person: a logged-in reader keeps theirs in their own account
+// (the server only ever shows anyone their own rows); a visitor who isn't logged in keeps them on this phone.
+const marksOnDevice = () => isReader() ? !loggedIn() : pref("personal", "device") === "device";
 // Readers (accounts the owner added in Settings) read the owner's library but can't change it; the server
 // enforces this, and the app hides the options. SB.reader = { ownerId, ownerEmail } while that is so.
 // Everyone except the owner reads the owner's public library (no login needed), unless an account was added as a
@@ -203,7 +206,7 @@ const rowOk = {
 let qseq = Date.now();
 async function enqueue(key){
   if (!SB) return; // not logged in: nothing to send (logging in uploads what is missing)
-  if (personalOnDevice() && /^(bm|log|clear):/.test(key)) return; // bookmarks and the log stay on this phone
+  if (marksOnDevice() && /^(bm|log|clear):/.test(key)) return; // bookmarks and the log stay on this phone
   if (isReader() && /^(story|aud):/.test(key)) return; // only the owner changes the library
   await tx("queue", "readwrite", async o => { const e = await wrap(o.get(key)); o.put(e ? { ...e, ver: e.ver + 1 } : { key, seq: ++qseq, ver: 1 }); });
   soon();
@@ -275,16 +278,16 @@ async function mergeInto(kind, rows){
 async function uploadMissing(){
   const [rs, rb, rl] = await Promise.all([rest.list("stories", "&select=id"), rest.list("story_bookmarks", "&select=id"), rest.list("story_log", "&select=id")]);
   const has = new Set([...rs, ...rb, ...rl].map(r => r.id));
-  if (isReader()) return; // a reader's phone never uploads into anyone's library
-  for (const st of await all("stories")) if (!has.has(st.id)) { await patch("stories", st.id, { uploaded: false, syncError: null }); await enqueue("story:" + st.id); }
-  if (personalOnDevice()) return;
+  // A reader's phone never uploads into anyone's library, only the reader's own bookmarks and log.
+  if (!isReader()) for (const st of await all("stories")) if (!has.has(st.id)) { await patch("stories", st.id, { uploaded: false, syncError: null }); await enqueue("story:" + st.id); }
+  if (marksOnDevice()) return;
   for (const m of await all("marks")) if (!has.has(m.id)) await enqueue("bm:" + m.id);
   for (const r of await all("reads")) if (!has.has(r.id)) await enqueue("log:" + r.id);
 }
 async function pull(){
   const rs = await rest.list("stories");
   let n = await mergeInto("story", rs);
-  if (!personalOnDevice()) {
+  if (!marksOnDevice()) {
     const [rb, rl] = await Promise.all([rest.list("story_bookmarks"), rest.list("story_log", "&order=started_at.desc&limit=2000")]);
     n += (await mergeInto("bm", rb)) + (await mergeInto("log", rl));
   }
@@ -452,6 +455,7 @@ document.addEventListener("click", async e => {
   const p = e.target.closest("[data-recplay]"), d = e.target.closest("[data-recdel]");
   if (p) { openStory(p.dataset.recplay, +p.dataset.page, { listen: true, sideways: true }); return; }
   if (!d) return;
+  if (isReader()) { toast("Only the library owner can delete recordings"); return; }
   const st = await get("stories", d.dataset.recdel), n = +d.dataset.page; if (!st) return;
   if (!await ask("Delete recording?", `<p style="margin:0">Your reading of page ${n} of “${esc(st.title)}” will be deleted.</p>`, "Delete")) return;
   await deleteRecording(st, n); renderBookmarks();
@@ -523,7 +527,7 @@ function renderAccount(statusOnly){
   }
   box.innerHTML = `<div class="setrow"><div style="min-width:0"><b>Logged in</b><br><span style="color:var(--mute);font-size:14px;word-break:break-all">${esc(SB.email)}</span></div><span class="chip" id="acctState"><i></i></span></div>
     <p style="margin:6px 0 12px;font-size:13px;color:var(--mute)">${lastErr && lastErr !== "Offline" ? "Last problem: " + esc(lastErr) + "<br>" : ""}Last synced: ${lastSync ? ago(lastSync).toLowerCase() : "not yet"}</p>
-    ${isReader() ? `<p style="border-top:1px solid var(--line);margin:4px 0 12px;padding-top:12px">You are reading <b>${esc(readerOf().ownerEmail)}</b>&#39;s library. Only they can add, change or delete stories. Your bookmarks, the page you are on and your reading log stay on this phone.</p>` : `
+    ${isReader() ? `<p style="border-top:1px solid var(--line);margin:4px 0 12px;padding-top:12px">You are reading <b>${esc(readerOf().ownerEmail)}</b>&#39;s library. Only they can add, change or delete stories. ${loggedIn() ? "Your bookmarks and reading log are kept in your own account, so you see them on any phone you log in on. Nobody else sees them." : "Your bookmarks and reading log stay on this phone. Log in to keep them in your own account."}</p>` : `
     <div class="setrow" style="border-top:1px solid var(--line);margin-top:4px;padding-top:12px"><span>Bookmarks &amp; reading position</span>
       <div class="seg" id="personalSeg"><button data-v="device">This phone only</button><button data-v="account">Shared</button></div></div>
     <p style="margin:2px 0 12px;font-size:13px;color:var(--mute)">${personalOnDevice()
@@ -1335,6 +1339,7 @@ async function renderThumb(doc){
   return new Promise(r => c.toBlob(r, "image/jpeg", .82));
 }
 document.addEventListener("click", async e => {
+  if (isReader() && e.target.closest("[data-dir],[data-rename],[data-remove],[data-setcat]")) { toast("Only the library owner can change stories"); return; }
   const dv = e.target.closest("[data-dir]");
   if (dv) {
     const st = await get("stories", dv.dataset.dir); const dir = st.dir === "ltr" ? "rtl" : "ltr";
@@ -1361,6 +1366,7 @@ document.addEventListener("click", async e => {
 });
 // Deletes a story with its PDF, bookmarks and recordings (reading log entries stay), here and in the cloud.
 async function removeStory(s){
+  if (isReader()) return; // only the owner deletes stories
   await del("stories", s.id); await del("files", s.id); await delWhere("marks", s.id); await delWhere("audio", s.id);
   enqueue("story:" + s.id);
   const u = urls.get(s.id); if (u) URL.revokeObjectURL(u.url); urls.delete(s.id);
@@ -2913,7 +2919,7 @@ fitTitle();
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.31";
+const APP_VER = "2.33";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
