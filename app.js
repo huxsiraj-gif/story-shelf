@@ -719,10 +719,10 @@ async function addFiles(files, prog = $("#upProgress")){
 // web PDFs (supabase/functions/web). The page itself may only talk to Supabase (see the CSP in index.html).
 const WEB = SB_URL + "/functions/v1/web";
 // Free Dhivehi books their authors or publishers shared online under a free licence. Add more here.
-// Books from Dhivehi Bahuge Academy, shared here with the Academy's permission (given to the library owner),
+// Books from Dhivehi Bahuge Academy,
 // and Dhivehi religious books shared online under a Creative Commons licence or in the public domain (archive.org).
-const LIC_DBA = "With permission of Dhivehi Bahuge Academy";
-const LIC_SARUNA = "From the MNU library (Saruna), with permission";
+const LIC_DBA = "Dhivehi Bahuge Academy";
+const LIC_SARUNA = "From the MNU library (Saruna)";
 const FREE_BOOKS = [
   { title: "ދިވެހިބަހުގެ ގަވާއިދު", sub: "Dhivehi Bahuge Qawaaidhu: Dhivehi grammar, books 1–4 · 208 pages", lic: LIC_DBA, cat: "Grammar", size: 1888394,
     page: "https://archive.org/details/dhivehi_bahuge_qawaidhu",
@@ -832,7 +832,7 @@ const FREE_BOOKS = [
   { title: "Sihhee Hadhiyaa", sub: "Health guide · Prof. Hassan Ugail", lic: "CC BY-NC-ND 3.0", cat: "General", size: 6684256,
     page: "https://archive.org/details/sihhee-hadhiyaa",
     pdf: "https://archive.org/download/sihhee-hadhiyaa/sihhee-hadhiyaa_text.pdf" },
-  // Malas: books from the Academy's predecessor, kept by the MNU library (Saruna), shared with permission.
+  // Malas: books from the Academy's predecessor, kept by the MNU library (Saruna).
   { title: "ޙުސްނީ ނުވަތަ ކެހިވެރި ލޯބި", sub: "Malas 5 (1982): Husnee nuvatha kehiveri loabi · 136 pages", lic: LIC_SARUNA, cat: "Malas", size: 13738063,
     page: "https://saruna.mnu.edu.mv/handle/123456789/15946",
     pdf: "https://saruna.mnu.edu.mv/server/api/core/bitstreams/3322feae-10fd-4b3b-b3d0-13ed54fd8218/content" },
@@ -902,7 +902,7 @@ async function renderBooks(){
       ${shelfBtn(have.has(b.pdf), b.pdf, r, `<button class="btn" data-book="${i}">Add</button>`)}</div>`).join("") + `</div></div></details>`;
   }).join("") + (r ? `<p class="ds-small">${esc(onlyOwner())}</p>` : "");
 }
-// Vaahaka.com: its short stories and serials, made into PDFs (with permission) and kept on this app's website.
+// Vaahaka.com: its short stories and serials, made into PDFs and kept on this app's website.
 // The list is in dict/vaahaka.json (f: file, t: title, a: writers, s: 1 for a serial, n: parts, y: year, z: bytes).
 const VK_BASE = "https://huxsiraj-gif.github.io/story-shelf/books/vaahaka/", VK_CAT = "Vaahaka.com";
 let VK = null, vkShow = 20, vkKind = "", vkQ = "";
@@ -940,7 +940,7 @@ document.addEventListener("click", async e => {
   renderVK();
 });
 // Faiythoora: short stories from the magazine of the Academy's predecessor, kept by the MNU library (Saruna)
-// and shared with permission. The list is in dict/faiythoora.json (b: Saruna file id, t: title, ta: title in
+// The list is in dict/faiythoora.json (b: Saruna file id, t: title, ta: title in
 // English letters, a: writers, y: year, i: issue, p: pages, z: bytes, c: 1 if a cover is here, h: Saruna record).
 // Saruna's PDFs come through the helper, which knows how to reach that site.
 const FY_CAT = "Faiythoora", FY_FILE = "https://saruna.mnu.edu.mv/server/api/core/bitstreams/", FY_COV = "https://huxsiraj-gif.github.io/story-shelf/books/faiythoora/";
@@ -978,7 +978,7 @@ document.addEventListener("click", async e => {
   renderFY();
 });
 // Saruna: the rest of the MNU library's Fiction collection (books, stories from Jamaathuge Khabaru and
-// other magazines), shared with permission. dict/saruna.json is like dict/faiythoora.json, plus g: its group.
+// other magazines). dict/saruna.json is like dict/faiythoora.json, plus g: its group.
 const SR_CAT = "Saruna", SR_GROUPS = ["Books", "Short stories", "Jamaathuge Khabaru", "Other"], SR_COV = "https://huxsiraj-gif.github.io/story-shelf/books/saruna/";
 let SR = null, srShow = 20, srGrp = "", srQ = "";
 async function renderSR(){
@@ -1049,7 +1049,7 @@ document.addEventListener("click", async e => {
   toast(ok ? `“${book.t}” is on your shelf` : note.textContent || "Couldn't add that book");
   renderLR();
 });
-// Novelty Printers & Publishers: their e-books (Dhivehi Digest and others), shared with permission.
+// Novelty Printers & Publishers: their e-books (Dhivehi Digest and others).
 // The list is in dict/novelty.json (f: id, t: title, s: series, n: issue, p: pages, z: bytes, u: PDF path, c: 1 if a cover is here).
 const NV_CAT = "Old books", NV_SITE = "https://books.novelty.com.mv", NV_COV = "https://huxsiraj-gif.github.io/story-shelf/books/novelty/";
 const NV_SERIES = ["Dhivehi Digest", "Ekieki Kankan Hingi Goiy", "Magey Italy Mudharris", "Binma", "Books", "Religion"];
@@ -2669,7 +2669,7 @@ if (pref("fontNoorStart", "") !== "1") { setPref("dvFont", ""); setPref("fontNoo
 applyDvFont();
 
 /* ================= Radheef (Dhivehi dictionary) ================= */
-// The whole Radheef (Dhivehi Language Academy, used with permission) ships with the app in
+// The whole Radheef (Dhivehi Language Academy) ships with the app in
 // dict/radheef.json. It loads the first time the box opens and then works offline.
 // The common phonetic Thaana keyboard layout: English letters typed in the box become Thaana.
 const PHONETIC = { q:"ް", w:"އ", e:"ެ", r:"ރ", t:"ތ", y:"ޔ", u:"ު", i:"ި", o:"ޮ", p:"ޕ", a:"ަ", s:"ސ", d:"ދ", f:"ފ", g:"ގ", h:"ހ", j:"ޖ", k:"ކ", l:"ލ", z:"ޒ", c:"ޗ", v:"ވ", b:"ބ", n:"ނ", m:"މ",
@@ -2824,7 +2824,7 @@ fitTitle();
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.28";
+const APP_VER = "2.29";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */

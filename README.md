@@ -26,7 +26,7 @@ Everything is kept on the device and works offline. Logging in (Settings → Acc
 
 ## Dictionary (Radheef)
 
-The Radheef button (in the header and in the reader) searches **Radheef** (ދިވެހިބަހުގެ ރަދީފު), the official Dhivehi dictionary of the Dhivehi Language Academy, **included with the Academy's permission**. All 38,778 entries are in `dict/radheef.json`; the app loads them the first time the box opens and then works offline. Typing shows exact matches with their meanings, words that start with what was typed, and for a word with an ending (ވާހަކައެއް) the closest dictionary word (ވާހަކަ). Dotted Arabic letters match their plain Dhivehi twins, following the Academy's 2024 spelling rules.
+The Radheef button (in the header and in the reader) searches **Radheef** (ދިވެހިބަހުގެ ރަދީފު), the official Dhivehi dictionary of the Dhivehi Language Academy. All 38,778 entries are in `dict/radheef.json`; the app loads them the first time the box opens and then works offline. Typing shows exact matches with their meanings, words that start with what was typed, and for a word with an ending (ވާހަކައެއް) the closest dictionary word (ވާހަކަ). Dotted Arabic letters match their plain Dhivehi twins, following the Academy's 2024 spelling rules.
 
 `dict/radheef.json` is built by `tools/build-dictionary.py` from `lexicon/radheef.jsonl` in [alee-ibrahim/dhivehi-rules](https://github.com/alee-ibrahim/dhivehi-rules).
 
@@ -67,6 +67,6 @@ What users see:
 | `brand/` | The logo (`icon.svg`) and the full logo with the names and dedication |
 | `version.json`, `tools/make-version.py`, `android/src/.../Updater.java` | Self-updating: the version list the apps check, its generator, and the Android app's updater |
 | `supabase.sql` | The Supabase tables, access rules and file bucket for Account & sync |
-| `dict/radheef.json`, `tools/build-dictionary.py` | The Radheef dictionary (Dhivehi Language Academy, used with permission) and the script that builds it |
+| `dict/radheef.json`, `tools/build-dictionary.py` | The Radheef dictionary (Dhivehi Language Academy) and the script that builds it |
 | `fonts/` | Noto Sans Thaana (SIL Open Font License) for the Dhivehi text |
 | `lib/` | PDF.js |
