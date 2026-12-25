@@ -1119,7 +1119,7 @@ async function renderBooks(){
       <span class="ttl"><b>${esc(c)}</b><small>${list.length} ${list.length === 1 ? "book" : "books"}${on ? ` · ${on} on your shelf` : ""}</small></span>${CHEV}</summary>
       <div class="grp-body ds-body">${!r && list.length > 1 && left ? `<div class="ds-actions"><button class="btn ghost" data-bookcat="${esc(c)}">Add all ${left}</button></div>` : ""}
       <div class="list dlist">` + list.map(([b, i]) => `<div class="item book"><div class="body">
-      <b dir="auto"${isDv(b.title) ? ' class="dvt"' : ' style="text-align:start"'}>${esc(b.title)}</b><span>${esc(b.sub)}<br>${esc(b.lic)} · ${fmtSize(b.size)} · <a href="${esc(b.page)}" target="_blank" rel="noopener">About</a></span></div>
+      <b dir="auto"${isDv(b.title) ? ' class="dvt"' : ' style="text-align:start"'}>${esc(b.title)}</b><span>${esc(b.sub)}<br>${esc(b.lic)} · ${fmtSize(b.size)}</span></div>
       ${shelfBtn(have.has(b.pdf), b.pdf, r, `<button class="btn" data-book="${i}">Add</button>`)}</div>`).join("") + `</div></div></details>`;
   }).join("") + (r ? `<p class="ds-small">${esc(onlyOwner())}</p>` : "");
 }
@@ -1254,7 +1254,7 @@ async function renderLR(){
   $("#lrList").innerHTML = list.slice(0, lrShow).map(b => `<div class="item book vk lr">
       ${b.c ? `<img class="lr-cov" loading="lazy" alt="" src="${LR_COV}${esc(b.id)}.webp">` : `<span class="lr-cov"></span>`}
       <div class="body"><b>${esc(b.t)}</b>${b.d ? `<small class="lr-d">${esc(b.d)}</small>` : ""}
-      <span><em class="tag">Level ${esc(b.l || "–")}</em>${b.p} pages · ${esc(b.lic)} · <a href="https://reader.letsreadasia.org/book/${esc(b.m)}?bookLang=${LR_LANG}" target="_blank" rel="noopener">About</a></span></div>
+      <span><em class="tag">Level ${esc(b.l || "–")}</em>${b.p} pages · ${esc(b.lic)}</span></div>
       ${shelfBtn(have.has(b.pdf), b.pdf, r, ADD_BTN("data-lr", b.id))}</div>`).join("");
   $("#lrMore").classList.toggle("hidden", list.length <= lrShow);
 }
@@ -3047,7 +3047,7 @@ fitTitle();
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.35";
+const APP_VER = "2.36";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
