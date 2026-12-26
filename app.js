@@ -1297,6 +1297,19 @@ const FREE_BOOKS = [
   { title: "Dhivehi Bahuge Hama Thah (Mohamed Rameez)", sub: "38 pages", lic: LIC_IA, cat: "Dhivehi language", size: 6925390,
     page: "https://archive.org/details/dhivehi-bahuge-hama-thah-mohamed-rameez",
     pdf: "https://archive.org/download/dhivehi-bahuge-hama-thah-mohamed-rameez/Dhivehi%20bahuge%20hama%20thah%20-%20Mohamed%20Rameez.pdf" },
+  // Stories and a religious book from the Internet Archive.
+  { title: "Kudakudhinge Vaahaka 1", sub: "Mohamed Shafiu · 57 pages", lic: LIC_IA, cat: "Stories", size: 3710819,
+    page: "https://archive.org/details/KudakudhingeVaahaka1_759",
+    pdf: "https://archive.org/download/KudakudhingeVaahaka1_759/KudakudhingeVaahaka1.pdf" },
+  { title: "Ibraitheri Vaahaka 1", sub: "Mohamed Shafiu · 28 pages", lic: LIC_IA, cat: "Stories", size: 1111523,
+    page: "https://archive.org/details/ibraitheri-vaahaka-1",
+    pdf: "https://archive.org/download/ibraitheri-vaahaka-1/ibraitheri-vaahaka-1.pdf" },
+  { title: "Ibraitheri Vaahaka 2", sub: "Mohamed Shafiu · 23 pages", lic: LIC_IA, cat: "Stories", size: 1259657,
+    page: "https://archive.org/details/ibraitheri-vaahaka-2",
+    pdf: "https://archive.org/download/ibraitheri-vaahaka-2/ibraitheri-vaahaka-2.pdf" },
+  { title: "Uloomul Hadith", sub: "Ahmed Faruq Mohamed · 414 pages", lic: LIC_IA, cat: "Religious", size: 2718101,
+    page: "https://archive.org/details/uloomul-hadith-dv-ahmed-faruq-mohamed",
+    pdf: "https://archive.org/download/uloomul-hadith-dv-ahmed-faruq-mohamed/uloomul-hadith-dv-ahmed-faruq-mohamed.pdf" },
 ];
 function renderDiscover(){ renderBooks(); }
 const onlyOwner = () => `Only ${readerOf()?.ownerEmail || "the library owner"} can add stories to this library.`;
@@ -1332,6 +1345,7 @@ const DS_ICONS = {
   Learning: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c2 2 10 2 12 0v-5"/>',
   Fiction: '<path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5z"/><path d="M12 6.5v13"/>',
   Classics: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',
+  Stories: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 10.5h7M8.5 13.5h4.5"/>',
   Literature: '<path d="M4 20c4-1 6-4 7-8l1-6 4-2-1 5c-1 5-5 9-11 11z"/><path d="M8 16l5-5"/>',
   History: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   "Dhivehi language": '<path d="M4 7V5h16v2M9 19h6M12 5v14"/>',
@@ -3317,7 +3331,7 @@ fitTitle();
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
 // PDF.js decoders for JPEG 2000 and JBIG2 page images (used by many scanned books).
 const PDF_WASM = new URL("lib/wasm/", location.href).href;
-const APP_VER = "2.44";
+const APP_VER = "2.45";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
