@@ -866,6 +866,7 @@ const LIC_DBA = "Dhivehi Bahuge Academy";
 const LIC_SARUNA = "From the MNU library (Saruna)";
 const LIC_ILM = "From Ilm.mv";
 const LIC_VIGANI = "Dhivehi books by Vigani";
+const LIC_IA = "From the Internet Archive";
 const FREE_BOOKS = [
   { title: "ދިވެހިބަހުގެ ގަވާއިދު", sub: "Dhivehi Bahuge Qawaaidhu: Dhivehi grammar, books 1–4 · 208 pages", lic: LIC_DBA, cat: "Grammar", size: 1888394,
     page: "https://archive.org/details/dhivehi_bahuge_qawaidhu",
@@ -1270,6 +1271,16 @@ const FREE_BOOKS = [
   { title: "Umrah ge Arkaan Adhaa Kuraane Goi", sub: "37 pages", lic: LIC_VIGANI, cat: "Religious", size: 461201,
     page: "https://archive.org/details/DhivehiBooksByVigani",
     pdf: "https://archive.org/download/DhivehiBooksByVigani/UmurahGeAlhukanAdhaakuraaneyGoiy.pdf" },
+  // Mainstream religious books in Dhivehi from the Internet Archive.
+  { title: "Riyad al-Saliheen (Dhivehi translation)", sub: "1464 pages", lic: LIC_IA, cat: "Religious", size: 12344256,
+    page: "https://archive.org/details/RiyadAlSaliheenDhivehiTranslation",
+    pdf: "https://archive.org/download/RiyadAlSaliheenDhivehiTranslation/Riyad-al-Saliheen_Dhivehi-translation.pdf" },
+  { title: "Siyarath (Dhivehi translation)", sub: "234 pages", lic: LIC_IA, cat: "Religious", size: 23125677,
+    page: "https://archive.org/details/Siyarath",
+    pdf: "https://archive.org/download/Siyarath/Siyarath_text.pdf" },
+  { title: "Sunaamee aa Gulhifaiva Fun Hithaama", sub: "Sheikh Adam Naseem · 72 pages", lic: LIC_IA, cat: "Religious", size: 1270343,
+    page: "https://archive.org/details/SunaameeAaGulhifaivaFunHithaama",
+    pdf: "https://archive.org/download/SunaameeAaGulhifaivaFunHithaama/Sunaamee-aa-gulhifaiva-fun-hithaama_text.pdf" },
 ];
 function renderDiscover(){ renderBooks(); }
 const onlyOwner = () => `Only ${readerOf()?.ownerEmail || "the library owner"} can add stories to this library.`;
@@ -1319,7 +1330,7 @@ document.querySelectorAll("#v-discover details[data-ds]").forEach(d => { d.open 
 async function renderBooks(){
   renderVK(); renderES(); renderLR(); renderNV(); renderFY(); renderSR(); renderIM();
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean)), r = isReader();
-  const cats = [...new Set(FREE_BOOKS.map(b => b.cat))];
+  const cats = [...new Set(FREE_BOOKS.map(b => b.cat))].filter(c => c !== "History"); // History has its own card
   $("#booksList").innerHTML = cats.map(c => {
     const list = FREE_BOOKS.map((b, i) => [b, i]).filter(([b]) => b.cat === c).sort(([p], [q]) => byName(p.title, q.title)), left = list.filter(([b]) => !have.has(b.pdf)).length;
     const on = list.length - left;
@@ -1507,13 +1518,15 @@ document.addEventListener("click", async e => {
 });
 // Novelty Printers & Publishers: their e-books (Dhivehi Digest and others).
 // The list is in dict/novelty.json (f: id, t: title, s: series, n: issue, p: pages, z: bytes, u: PDF path, c: 1 if a cover is here).
-const NV_CAT = "Old books", NV_SITE = "https://books.novelty.com.mv", NV_COV = "https://huxsiraj-gif.github.io/story-shelf/books/novelty/";
-const NV_SERIES = ["Dhivehi Digest", "Ekieki Kankan Hingi Goiy", "Magey Italy Mudharris", "Binma", "Books", "Religion"];
+const NV_CAT = "History", NV_SITE = "https://books.novelty.com.mv", NV_COV = "https://huxsiraj-gif.github.io/story-shelf/books/novelty/";
+const NV_SERIES = ["History", "Dhivehi Digest", "Ekieki Kankan Hingi Goiy", "Magey Italy Mudharris", "Binma", "Books", "Religion"];
 let NV = null, nvShow = 20, nvSer = "", nvQ = "";
 async function renderNV(){
   if (!NV) try { const r = await fetch("dict/novelty.json"); if (!r.ok) throw 0;
-      NV = (await r.json()).sort((p, q) => NV_SERIES.indexOf(p.s) - NV_SERIES.indexOf(q.s) || (p.s === "Dhivehi Digest" ? q.n - p.n : p.n - q.n) || byName(p.t, q.t)); }
-    catch { $("#nvNote").textContent = "Couldn't load the list of old books. Check your internet and try again."; return; }
+      // The History books from the Books list (Vigani) come first in this card.
+      const hist = FREE_BOOKS.filter(b => b.cat === "History").map(b => ({ f: b.pdf, t: b.title, s: "History", n: 0, p: parseInt(b.sub) || 0, z: b.size, u: b.pdf, c: 0 }));
+      NV = hist.concat(await r.json()).sort((p, q) => NV_SERIES.indexOf(p.s) - NV_SERIES.indexOf(q.s) || (p.s === "Dhivehi Digest" ? q.n - p.n : p.n - q.n) || byName(p.t, q.t)); }
+    catch { $("#nvNote").textContent = "Couldn't load the list of history and old books. Check your internet and try again."; return; }
   const r = isReader();
   if (!$("#nvSer").children.length) {
     const n = {}; for (const b of NV) n[b.s] = (n[b.s] || 0) + 1;
@@ -1522,27 +1535,28 @@ async function renderNV(){
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean));
   const q = nvQ.toLowerCase();
   const list = NV.filter(b => (!nvSer || b.s === nvSer) && (!q || b.t.toLowerCase().includes(q) || String(b.n) === q));
-  const on = NV.filter(b => have.has(NV_SITE + b.u)).length;
-  $("#nvSum").textContent = `${NV.length} e-books: Dhivehi Digest and more${on ? ` · ${on} on your shelf` : ""}`;
+  const nvUrl = b => b.u.startsWith("http") ? b.u : NV_SITE + b.u;
+  const on = NV.filter(b => have.has(nvUrl(b))).length;
+  $("#nvSum").textContent = `${NV.length} books: history, Dhivehi Digest and more${on ? ` · ${on} on your shelf` : ""}`;
   $("#nvNote").textContent = `${list.length} ${list.length === 1 ? "book" : "books"}${r ? " · " + onlyOwner() : ""}`;
   $("#nvList").innerHTML = list.slice(0, nvShow).map(b => `<div class="item book nv">
       ${b.c ? `<img class="nv-cov" loading="lazy" alt="" src="${NV_COV}${esc(b.f)}.webp">` : `<span class="nv-cov"></span>`}
       <div class="body"><b>${esc(b.t)}</b>
-      <span>${b.s !== "Books" && !b.t.startsWith(b.s) ? `<em class="tag">${esc(b.s)}</em>` : ""}${b.p} pages · ${fmtSize(b.z)}</span></div>
-      ${shelfBtn(have.has(NV_SITE + b.u), NV_SITE + b.u, r, ADD_BTN("data-nv", b.f))}</div>`).join("");
+      <span>${b.s !== "Books" && b.s !== "History" && !b.t.startsWith(b.s) ? `<em class="tag">${esc(b.s)}</em>` : ""}${b.p} pages · ${fmtSize(b.z)}</span></div>
+      ${shelfBtn(have.has(nvUrl(b)), nvUrl(b), r, ADD_BTN("data-nv", b.f))}</div>`).join("");
   $("#nvMore").classList.toggle("hidden", list.length <= nvShow);
 }
 $("#nvSer").onclick = e => { const b = e.target.closest("button"); if (!b) return; nvSer = b.dataset.v; $("#nvSer").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); nvShow = 20; renderNV(); };
 $("#nvMore").onclick = () => { nvShow += 20; renderNV(); };
 let nvT; $("#nvQ").oninput = e => { clearTimeout(nvT); nvT = setTimeout(() => { nvQ = e.target.value.trim(); nvShow = 20; renderNV(); }, 200); };
-// The card was called "Novelty" until 2.26: move books added then to "Old books".
-(async () => { if (isReader()) return; for (const st of await all("stories")) if (st.category === "Novelty") { await patch("stories", st.id, { category: NV_CAT }); await enqueue("story:" + st.id); } })().catch(() => {});
+// The card was called "Novelty" until 2.26 and "Old books" until 2.41: move books added then to "History".
+(async () => { if (isReader()) return; for (const st of await all("stories")) if (st.category === "Novelty" || st.category === "Old books") { await patch("stories", st.id, { category: NV_CAT }); await enqueue("story:" + st.id); } })().catch(() => {});
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-nv]"); if (!b || b.disabled) return;
   const book = NV?.find(x => x.f === b.dataset.nv); if (!book) return;
   b.disabled = true; b.textContent = "Adding…";
   const note = document.createElement("div");
-  const ok = await addFromWeb(NV_SITE + book.u, note, book.t, NV_CAT);
+  const ok = await addFromWeb(book.u.startsWith("http") ? book.u : NV_SITE + book.u, note, book.t, NV_CAT);
   toast(ok ? `“${book.t}” is on your shelf` : note.textContent || "Couldn't add that book");
   renderNV();
 });
@@ -3282,7 +3296,7 @@ fitTitle();
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.40";
+const APP_VER = "2.41";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
