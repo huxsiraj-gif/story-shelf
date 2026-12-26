@@ -1322,8 +1322,8 @@ document.addEventListener("click", async e => {
   await removeStory(s);
   toast(`“${s.title}” removed`); renderBooks(); sync();
 });
-// Discover's groups fold away; the ones left open stay open next time.
-const dsOpen = new Set(Array.isArray(pref("dsOpen", [])) ? pref("dsOpen", []) : []);
+// Discover's groups fold away: all start closed, and opening one closes the others.
+const dsOpen = new Set();
 const CHEV = '<svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>';
 const DS_ICONS = {
   Grammar: '<path d="M4 20l5-14h2l5 14M6.5 14h7"/><path d="M18 9v11"/>',
@@ -1340,10 +1340,12 @@ const DS_ICONS = {
 const dsIcon = c => `<span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${DS_ICONS[c] || '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/>'}</svg></span>`;
 $("#v-discover").addEventListener("toggle", e => {
   const d = e.target; if (!d.matches?.("details[data-ds]")) return;
-  d.open ? dsOpen.add(d.dataset.ds) : dsOpen.delete(d.dataset.ds);
-  setPref("dsOpen", [...dsOpen]);
+  if (d.open) {
+    dsOpen.add(d.dataset.ds);
+    document.querySelectorAll("#v-discover details[data-ds][open]").forEach(x => { if (x !== d) { x.open = false; dsOpen.delete(x.dataset.ds); } });
+  } else dsOpen.delete(d.dataset.ds);
 }, true);
-document.querySelectorAll("#v-discover details[data-ds]").forEach(d => { d.open = dsOpen.has(d.dataset.ds); });
+document.querySelectorAll("#v-discover details[data-ds]").forEach(d => { d.open = false; });
 async function renderBooks(){
   renderVK(); renderES(); renderLR(); renderNV(); renderFY(); renderSR(); renderIM();
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean)), r = isReader();
@@ -3313,7 +3315,7 @@ fitTitle();
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.42";
+const APP_VER = "2.43";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
