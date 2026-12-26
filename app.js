@@ -838,7 +838,7 @@ async function addFiles(files, prog = $("#upProgress")){
     prog.textContent = `Adding ${i + 1} of ${pdfs.length}: ${f.name}…`;
     try {
       const buf = await f.arrayBuffer();
-      const task = pdfjs.getDocument({ data: buf.slice(0) }), doc = await task.promise;
+      const task = pdfjs.getDocument({ data: buf.slice(0), wasmUrl: PDF_WASM }), doc = await task.promise;
       let title = f.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").trim();
       try { const m = await doc.getMetadata(); const t = m?.info?.Title?.trim(); if (t && t.length > 2 && !/^untitled|\.(docx?|pdf)$/i.test(t)) title = t; } catch {}
       const cover = await renderThumb(doc);
@@ -1890,7 +1890,7 @@ async function openStory(id, page, opt = {}){
     if (R.story?.id !== id) return; // closed while downloading
   }
   pageText.clear(); pageMode.clear();
-  R.task = pdfjs.getDocument({ data: await f.blob.arrayBuffer() }); R.doc = await R.task.promise;
+  R.task = pdfjs.getDocument({ data: await f.blob.arrayBuffer(), wasmUrl: PDF_WASM }); R.doc = await R.task.promise;
   if (!s.dir) { s.dir = await detectDir(R.doc); await patch("stories", id, { dir: s.dir }); enqueue("story:" + id); } // stories added before directions existed
   setDir(s.dir);
   R.session = { id: uuid(), storyId: s.id, title: s.title, start: Date.now(), end: Date.now(), fromPage: R.page, toPage: R.page, seen: new Set(), saved: false };
@@ -3315,7 +3315,9 @@ fitTitle();
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.43";
+// PDF.js decoders for JPEG 2000 and JBIG2 page images (used by many scanned books).
+const PDF_WASM = new URL("lib/wasm/", location.href).href;
+const APP_VER = "2.44";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */

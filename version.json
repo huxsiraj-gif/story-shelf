@@ -1,5 +1,5 @@
 {
- "version": "2.43",
+ "version": "2.44",
  "apk": 25,
  "minApk": 20,
  "apkUrl": "https://huxsiraj-gif.github.io/story-shelf/dhivehi-vaahaka.apk",
@@ -9,8 +9,8 @@
    "size": 100962
   },
   "app.js": {
-   "sha256": "da5403c2ad8ad7c8a69dbe44c4fb4528c54505630d743276e7d464c8a5d699b0",
-   "size": 260683
+   "sha256": "f89496e039118c11602c9db082e5d29861f61dd3ec8b82528eb790a486d960d7",
+   "size": 260865
   },
   "manifest.webmanifest": {
    "sha256": "db85e131d39099b351b943295285893e1da80e3caa8f3d8cb337585c3989b737",
@@ -67,6 +67,26 @@
   "lib/solitaire.js": {
    "sha256": "d7d91c784532393bcaf78f44f53c3b61aa6dba03c1df22ebd7bcf18aaa11bbe5",
    "size": 20121
+  },
+  "lib/wasm/jbig2.wasm": {
+   "sha256": "e6bee67724a7b5436fe8162638e3708cfc8d52b6342db69a49715e30ff27cfdc",
+   "size": 104852
+  },
+  "lib/wasm/jbig2_nowasm_fallback.js": {
+   "sha256": "04c795a6657a4553a64b781ea3e85256203d913c3b71b72b85fa3ce00622f458",
+   "size": 145703
+  },
+  "lib/wasm/openjpeg.wasm": {
+   "sha256": "004a0e62db930ba9ff2a22212f4554d0bb57a0635a8287caf70f98117cee14ba",
+   "size": 252032
+  },
+  "lib/wasm/openjpeg_nowasm_fallback.js": {
+   "sha256": "0f998419819da4491d8302222aa9e2ff2494685641aa2a6c21c3760c29f3e319",
+   "size": 451590
+  },
+  "lib/wasm/qcms_bg.wasm": {
+   "sha256": "663d86126d5f5fcb1c61490f94353e2a8375660b8c5498ab3ebab5a34b08800e",
+   "size": 96589
   },
   "fonts/Barlow-600.woff2": {
    "sha256": "4b52ddd4836b592df0e4832b8286956883cdc651b015126bdd18f184b7f90cc3",
