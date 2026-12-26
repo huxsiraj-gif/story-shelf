@@ -1222,7 +1222,7 @@ $("#v-discover").addEventListener("toggle", e => {
 }, true);
 document.querySelectorAll("#v-discover details[data-ds]").forEach(d => { d.open = dsOpen.has(d.dataset.ds); });
 async function renderBooks(){
-  renderVK(); renderES(); renderLR(); renderNV(); renderFY(); renderSR();
+  renderVK(); renderES(); renderLR(); renderNV(); renderFY(); renderSR(); renderIM();
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean)), r = isReader();
   const cats = [...new Set(FREE_BOOKS.map(b => b.cat))];
   $("#booksList").innerHTML = cats.map(c => {
@@ -1272,6 +1272,33 @@ document.addEventListener("click", async e => {
   const ok = await addFromWeb(VK_BASE + book.f, note, book.t, VK_CAT);
   toast(ok ? `“${book.t}” is on your shelf` : note.textContent || "Couldn't add that story");
   renderVK();
+});
+// Ilm.mv: its ibraththeri vaahaka (stories with a lesson), made into PDFs and kept on this app's website.
+// The list is in dict/ilm.json (f: file, t: title, a: writer, y: year, z: bytes, p: pages), newest first.
+const IM_BASE = "https://huxsiraj-gif.github.io/story-shelf/books/ilm/", IM_CAT = "Ilm.mv";
+let IM = null, imShow = 20, imQ = "";
+async function renderIM(){
+  if (!IM) try { const r = await fetch("dict/ilm.json"); if (!r.ok) throw 0; IM = await r.json(); }
+    catch { $("#imNote").textContent = "Couldn't load the Ilm.mv list. Check your internet and try again."; return; }
+  const r = isReader(), have = new Set((await all("stories")).map(s => s.src).filter(Boolean));
+  const list = IM.filter(b => storyMatch(b, imQ)), on = IM.filter(b => have.has(IM_BASE + b.f)).length;
+  $("#imSum").textContent = `${IM.length} stories with a lesson${on ? ` · ${on} on your shelf` : ""}`;
+  $("#imNote").textContent = `${list.length} ${list.length === 1 ? "story" : "stories"}${r ? " · " + onlyOwner() : ""}`;
+  $("#imList").innerHTML = list.slice(0, imShow).map(b => `<div class="item book vk"><div class="body"><b>${esc(b.t)}</b>
+      <span>${b.a ? esc(b.a) + " · " : ""}${b.y ? esc(b.y) + " · " : ""}${b.p} ${b.p === 1 ? "page" : "pages"}</span></div>
+      ${shelfBtn(have.has(IM_BASE + b.f), IM_BASE + b.f, r, ADD_BTN("data-im", b.f))}</div>`).join("");
+  $("#imMore").classList.toggle("hidden", list.length <= imShow);
+}
+$("#imMore").onclick = () => { imShow += 20; renderIM(); };
+let imT; $("#imQ").oninput = e => { clearTimeout(imT); imT = setTimeout(() => { imQ = e.target.value.trim(); imShow = 20; renderIM(); }, 200); };
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-im]"); if (!b || b.disabled) return;
+  const book = IM?.find(x => x.f === b.dataset.im); if (!book) return;
+  b.disabled = true; b.textContent = "Adding…";
+  const note = document.createElement("div");
+  const ok = await addFromWeb(IM_BASE + book.f, note, book.t, IM_CAT);
+  toast(ok ? `“${book.t}” is on your shelf` : note.textContent || "Couldn't add that story");
+  renderIM();
 });
 // Faiythoora: short stories from the magazine of the Academy's predecessor, kept by the MNU library (Saruna)
 // The list is in dict/faiythoora.json (b: Saruna file id, t: title, ta: title in
@@ -3160,7 +3187,7 @@ fitTitle();
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.38";
+const APP_VER = "2.39";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
