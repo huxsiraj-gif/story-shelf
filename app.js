@@ -1281,6 +1281,22 @@ const FREE_BOOKS = [
   { title: "Sunaamee aa Gulhifaiva Fun Hithaama", sub: "Sheikh Adam Naseem · 72 pages", lic: LIC_IA, cat: "Religious", size: 1270343,
     page: "https://archive.org/details/SunaameeAaGulhifaivaFunHithaama",
     pdf: "https://archive.org/download/SunaameeAaGulhifaivaFunHithaama/Sunaamee-aa-gulhifaiva-fun-hithaama_text.pdf" },
+  // Other Dhivehi literature from the Internet Archive.
+  { title: "Maldivian Poetry (Mukhtar Fahmy)", sub: "39 pages", lic: LIC_IA, cat: "Literature", size: 7606263,
+    page: "https://archive.org/details/maldivianpoetrymukhtarfahmy",
+    pdf: "https://archive.org/download/maldivianpoetrymukhtarfahmy/Maldivian%20Poetry%20MukhtarFahmy_text.pdf" },
+  { title: "Safarunaamaa (Hussain Salahuddin)", sub: "145 pages", lic: LIC_IA, cat: "Literature", size: 2783159,
+    page: "https://archive.org/details/safarunaamaa",
+    pdf: "https://archive.org/download/safarunaamaa/%DE%90%DE%A6%DE%8A%DE%A6%DE%83%DE%AA%DE%82%DE%A7%DE%89%DE%A7_text.pdf" },
+  { title: "Dhivehi Anhenunge Unufeyraan (Mohamed Shafiu)", sub: "101 pages", lic: LIC_IA, cat: "Literature", size: 5522190,
+    page: "https://archive.org/details/DhivehiAnhenungeUnufeyraan",
+    pdf: "https://archive.org/download/DhivehiAnhenungeUnufeyraan/Dhivehi-Anhenunge-Unufeyraan.pdf" },
+  { title: "Maldivian Song Lyrics, Volume 1", sub: "77 pages", lic: LIC_IA, cat: "Literature", size: 2233542,
+    page: "https://archive.org/details/maldiviansonglyricsvol1",
+    pdf: "https://archive.org/download/maldiviansonglyricsvol1/Maldivian_songlyrics-Vol1_text.pdf" },
+  { title: "Dhivehi Bahuge Hama Thah (Mohamed Rameez)", sub: "38 pages", lic: LIC_IA, cat: "Dhivehi language", size: 6925390,
+    page: "https://archive.org/details/dhivehi-bahuge-hama-thah-mohamed-rameez",
+    pdf: "https://archive.org/download/dhivehi-bahuge-hama-thah-mohamed-rameez/Dhivehi%20bahuge%20hama%20thah%20-%20Mohamed%20Rameez.pdf" },
 ];
 function renderDiscover(){ renderBooks(); }
 const onlyOwner = () => `Only ${readerOf()?.ownerEmail || "the library owner"} can add stories to this library.`;
@@ -1316,6 +1332,7 @@ const DS_ICONS = {
   Learning: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c2 2 10 2 12 0v-5"/>',
   Fiction: '<path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5z"/><path d="M12 6.5v13"/>',
   Classics: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',
+  Literature: '<path d="M4 20c4-1 6-4 7-8l1-6 4-2-1 5c-1 5-5 9-11 11z"/><path d="M8 16l5-5"/>',
   History: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   "Dhivehi language": '<path d="M4 7V5h16v2M9 19h6M12 5v14"/>',
   Dictionaries: '<path d="M4 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2z"/><circle cx="11" cy="11" r="3"/><path d="M13.2 13.2L16 16"/>',
@@ -3296,7 +3313,7 @@ fitTitle();
 
 /* ================= Version ================= */
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
-const APP_VER = "2.41";
+const APP_VER = "2.42";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
