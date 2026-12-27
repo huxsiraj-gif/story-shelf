@@ -56,7 +56,7 @@ const fmtDur = ms => { const m = Math.round(ms / 60000); if (m < 1) return "unde
 const fmtTime = t => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 function fmtDay(t){ const d = new Date(t), n = new Date(); const k = x => x.toDateString(); if (k(d) === k(n)) return "Today"; n.setDate(n.getDate() - 1); if (k(d) === k(n)) return "Yesterday"; return d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" }); }
 function ago(t){ if (!t) return "Not opened yet"; const s = (Date.now() - t) / 1000; if (s < 60) return "Just now"; if (s < 3600) return Math.floor(s / 60) + " min ago"; if (s < 86400) return Math.floor(s / 3600) + " h ago"; const d = Math.floor(s / 86400); return d === 1 ? "Yesterday" : d < 30 ? d + " days ago" : new Date(t).toLocaleDateString(); }
-let toastT; function toast(msg){ const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2600); }
+let toastT; function toast(msg){ window.gsAfter?.(); const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2600); }
 const urls = new Map();
 function coverURL(s){ if (!s.cover) return null; let u = urls.get(s.id); if (!u || u.blob !== s.cover) { if (u) URL.revokeObjectURL(u.url); u = { blob: s.cover, url: URL.createObjectURL(s.cover) }; urls.set(s.id, u); } return u.url; }
 function coverHTML(s, cls = ""){ const u = coverURL(s); return u ? `<img class="${cls}" src="${u}" alt="" loading="lazy">` : `<div class="ph ${cls}">${esc(s.title)}</div>`; }
@@ -1661,6 +1661,87 @@ document.addEventListener("click", async e => {
   toast(ok ? `“${book.t}” is on your shelf` : note.textContent || "Couldn't add that story");
   renderES();
 });
+// One search over every Discover collection: type a title or writer and see matches from all of them together.
+// Each result keeps its collection's own Add button, so adding works just as it does inside the groups.
+const GS_SRC = [
+  { k: "vk", name: "Vaahaka.com", kind: "Stories", list: () => VK, url: b => VK_BASE + b.f, btn: b => ADD_BTN("data-vk", b.f), meta: b => [b.a, b.s ? `Serial · ${b.n} parts` : "Short story", b.y] },
+  { k: "es", name: "Esfiya.com", kind: "Stories", list: () => ES, url: b => ES_BASE + b.f + ".gz", btn: b => ADD_BTN("data-es", b.f), meta: b => [b.c, b.a, b.y] },
+  { k: "im", name: "Ilm.mv", kind: "Stories", list: () => IM, url: b => IM_BASE + b.f, btn: b => ADD_BTN("data-im", b.f), meta: b => [b.a, b.y, b.p + " pages"] },
+  { k: "fy", name: "Faiythoora", kind: "Stories", list: () => FY, url: b => FY_FILE + b.b + "/content", btn: b => ADD_BTN("data-fy", b.b), meta: b => [b.a, b.i && "Issue " + b.i, b.y], alt: b => b.ta },
+  { k: "sr", name: "Saruna", kind: "Stories", list: () => SR, url: b => FY_FILE + b.b + "/content", btn: b => ADD_BTN("data-sr", b.b), meta: b => [b.a, b.g, b.y], alt: b => b.ta },
+  { k: "lr", name: "Let's Read", kind: "Books", list: () => LR, url: b => b.pdf, btn: b => ADD_BTN("data-lr", b.id), meta: b => ["Level " + b.l, b.p + " pages"], alt: b => b.d },
+  { k: "nv", name: "History", kind: "Books", list: () => NV, url: b => b.u.startsWith("http") ? b.u : NV_SITE + b.u, btn: b => ADD_BTN("data-nv", b.f), meta: b => [b.s !== "Books" && b.s, b.p + " pages"] },
+  { k: "bk", name: "Books", kind: "Books", list: () => FREE_BOOKS.map((b, i) => ({ t: b.title, a: b.sub, i, cat: b.cat, pdf: b.pdf, lic: b.lic })), alt: b => b.lic, url: b => b.pdf, btn: b => `<button class="btn" data-book="${b.i}">Add</button>`, meta: b => [b.cat, b.a] },
+];
+let gsQ = "", gsKind = "", gsShow = 30, gsLoaded = null, gsT;
+// Dhivehi written in English letters ("vaahaka", "hith", "dhivehi") to Thaana, so such a search finds Thaana titles too.
+const GS_CON = { th: "ތ", dh: "ދ", sh: "ށ", lh: "ޅ", ch: "ޗ", gn: "ޏ", ny: "ޏ", zh: "ޜ", h: "ހ", n: "ނ", r: "ރ", b: "ބ", k: "ކ", v: "ވ", w: "ވ", m: "މ", f: "ފ", l: "ލ", g: "ގ", s: "ސ", d: "ޑ", z: "ޒ", t: "ޓ", y: "ޔ", p: "ޕ", j: "ޖ", q: "ޤ", c: "ކ", x: "ކްސ" };
+const GS_VOW = { aa: "ާ", ee: "ީ", oo: "ޫ", ey: "ޭ", oa: "ޯ", ai: "ައި", au: "ައު", a: "ަ", i: "ި", u: "ު", e: "ެ", o: "ޮ" };
+function gsLatin(q){
+  if (!/[a-z]/i.test(q)) return "";
+  return q.toLowerCase().split(/(\s+)/).map(w => {
+    let out = "", i = 0, lastCon = false;
+    const take = map => { for (const n of [2, 1]) { const k = w.slice(i, i + n); if (n <= k.length && map[k]) { i += n; return map[k]; } } return null; };
+    while (i < w.length) {
+      const v = take(GS_VOW);
+      if (v) { out += (lastCon ? "" : "އ") + v; lastCon = false; continue; }
+      const c = take(GS_CON);
+      if (c) { if (lastCon) out += "ް"; out += c; lastCon = true; continue; }
+      if (lastCon) out += "ް"; out += w[i++]; lastCon = false;
+    }
+    return lastCon ? out + "ް" : out;
+  }).join("");
+}
+const gsNorm = t => fold(String(t || "")).toLowerCase();
+// 0: the title starts with it, 1: a word in the title does, 2: the title has it, 3: the writer or other details have it.
+function gsScore(b, src, qs){
+  const t = gsNorm(b.t), other = gsNorm([b.a, src.alt?.(b)].join(" "));
+  let best = 9;
+  for (const q of qs) {
+    if (!q) continue;
+    const s = t.startsWith(q) ? 0 : (" " + t).includes(" " + q) ? 1 : t.includes(q) ? 2 : other.includes(q) ? 3 : 9;
+    if (s < best) best = s;
+  }
+  return best;
+}
+const gsMark = (text, qs) => {
+  const raw = String(text || ""), low = gsNorm(raw);
+  for (const q of qs) { const i = q ? low.indexOf(q) : -1; if (i >= 0 && low.length === raw.length) return esc(raw.slice(0, i)) + "<mark>" + esc(raw.slice(i, i + q.length)) + "</mark>" + esc(raw.slice(i + q.length)); }
+  return esc(raw);
+};
+async function gsRender(){
+  const on = gsQ.length > 0;
+  $("#gsBox").classList.toggle("hidden", !on); $("#dsMain").classList.toggle("hidden", on);
+  $("#gsTip").classList.toggle("hidden", on); $("#gsX").classList.toggle("hidden", !on);
+  if (!on) return;
+  if (!GS_SRC.every(s => s.list())) {
+    $("#gsNote").textContent = "Searching…"; $("#gsList").innerHTML = ""; $("#gsKind").innerHTML = "";
+    await (gsLoaded ||= Promise.allSettled([renderVK(), renderES(), renderIM(), renderFY(), renderSR(), renderLR(), renderNV()]));
+    if (!gsQ) return gsRender();
+  }
+  const qs = [...new Set([gsNorm(gsQ), gsNorm(toThaana(gsQ)), gsNorm(gsLatin(gsQ))])].filter(Boolean);
+  const r = isReader(), have = new Set((await all("stories")).map(s => s.src).filter(Boolean));
+  let hits = [];
+  for (const src of GS_SRC) for (const b of src.list() || []) { const sc = gsScore(b, src, qs); if (sc < 9) hits.push({ b, src, sc }); }
+  const n = { Stories: 0, Books: 0 }; for (const h of hits) n[h.src.kind]++;
+  $("#gsKind").innerHTML = [["", "All", hits.length], ["Stories", "Stories", n.Stories], ["Books", "Books", n.Books]]
+    .map(([v, l, c]) => `<button data-v="${v}"${v === gsKind ? ' class="on"' : ""}>${l} <small>${c.toLocaleString("en")}</small></button>`).join("");
+  if (gsKind) hits = hits.filter(h => h.src.kind === gsKind);
+  hits.sort((p, q) => p.sc - q.sc || byName(p.b.t, q.b.t));
+  $("#gsNote").textContent = hits.length ? `${hits.length.toLocaleString("en")} ${hits.length === 1 ? "match" : "matches"} for “${gsQ}”${r ? " · " + onlyOwner() : ""}`
+    : `Nothing found for “${gsQ}”. Try fewer letters, or another spelling.`;
+  $("#gsList").innerHTML = hits.slice(0, gsShow).map(({ b, src }) => `<div class="item book vk"><div class="body"><b>${gsMark(b.t, qs)}</b>
+      <span><em class="gs-src">${esc(src.name)}</em>${src.meta(b).filter(Boolean).map(x => `<bdi>${gsMark(x, qs)}</bdi>`).join(" · ")}</span></div>
+      ${shelfBtn(have.has(src.url(b)), src.url(b), r, src.btn(b))}</div>`).join("");
+  $("#gsMore").classList.toggle("hidden", hits.length <= gsShow);
+}
+$("#gsQ").addEventListener("input", e => { clearTimeout(gsT); gsT = setTimeout(() => { gsQ = e.target.value.trim(); gsShow = 30; gsRender(); }, 180); });
+$("#gsQ").addEventListener("keydown", e => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") { e.target.value = ""; gsQ = ""; gsRender(); } });
+$("#gsX").onclick = () => { $("#gsQ").value = ""; gsQ = ""; gsKind = ""; gsRender(); $("#gsQ").focus(); };
+$("#gsKind").onclick = e => { const b = e.target.closest("button"); if (!b) return; gsKind = b.dataset.v; gsShow = 30; gsRender(); };
+$("#gsMore").onclick = () => { gsShow += 30; gsRender(); };
+// Adding or removing ends with a message; refresh the results then so their buttons show the new state.
+window.gsAfter = () => { if (gsQ) setTimeout(gsRender, 50); };
 try { localStorage.removeItem("ss-kids"); } catch {} // the children's storybooks list was removed in 1.51
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-book]"); if (!b || b.disabled) return;
@@ -3331,7 +3412,7 @@ fitTitle();
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
 // PDF.js decoders for JPEG 2000 and JBIG2 page images (used by many scanned books).
 const PDF_WASM = new URL("lib/wasm/", location.href).href;
-const APP_VER = "2.45";
+const APP_VER = "2.46";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
