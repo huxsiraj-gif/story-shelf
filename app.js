@@ -1361,7 +1361,7 @@ $("#v-discover").addEventListener("toggle", e => {
 }, true);
 document.querySelectorAll("#v-discover details[data-ds]").forEach(d => { d.open = false; });
 async function renderBooks(){
-  renderVK(); renderES(); renderLR(); renderNV(); renderFY(); renderSR(); renderIM();
+  renderVK(); renderES(); renderLR(); renderNV(); renderFY(); renderSR(); renderIM(); renderSE();
   const have = new Set((await all("stories")).map(s => s.src).filter(Boolean)), r = isReader();
   const cats = [...new Set(FREE_BOOKS.map(b => b.cat))].filter(c => c !== "History"); // History has its own card
   $("#booksList").innerHTML = cats.map(c => {
@@ -1380,7 +1380,7 @@ async function renderBooks(){
 const VK_BASE = "https://huxsiraj-gif.github.io/story-shelf/books/vaahaka/", VK_CAT = "Vaahaka.com";
 let VK = null, vkShow = 20, vkKind = "", vkQ = "";
 // Search by title (Thaana, or typed on the phonetic keyboard in English letters) or by writer.
-function storyMatch(b, q){ if (!q) return true; const t = fold(b.t), w = (b.a || "").toLowerCase(); return t.includes(fold(q)) || t.includes(fold(toThaana(q))) || w.includes(q.toLowerCase()); }
+function storyMatch(b, q){ if (!q) return true; const t = fold(b.t), w = (b.a || "").toLowerCase(), lat = gsLatin(q); return t.toLowerCase().includes(fold(q).toLowerCase()) || t.includes(fold(toThaana(q))) || (lat && t.includes(fold(lat))) || w.includes(q.toLowerCase()); }
 const ADD_BTN = (attr, v) => `<button class="btn" ${attr}="${esc(v)}">+ Add</button>`;
 async function renderVK(){
   if (!VK) try { const r = await fetch("dict/vaahaka.json"); if (!r.ok) throw 0; VK = (await r.json()).sort((p, q) => byName(p.t, q.t)); }
@@ -1661,6 +1661,30 @@ document.addEventListener("click", async e => {
   toast(ok ? `“${book.t}” is on your shelf` : note.textContent || "Couldn't add that story");
   renderES();
 });
+// Sense Magazine: its free health articles, listed here and opened on sensemv.com (Sense asks readers to sign in there).
+// The list is in dict/sense.json (s: slug, t: title, x: summary, c: topic, a: writer, d: date, m: minutes to read), newest first.
+const SE_SITE = "https://sensemv.com/article/";
+let SE = null, seShow = 20, seCat = "", seQ = "";
+const seLink = b => `<a class="btn ghost se-open" href="${SE_SITE + encodeURIComponent(b.s)}" target="_blank" rel="noopener">Read<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>`;
+const seDate = d => { try { return new Date(d + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); } catch { return d; } };
+async function renderSE(){
+  if (!SE) try { const r = await fetch("dict/sense.json"); if (!r.ok) throw 0; SE = await r.json(); }
+    catch { $("#seNote").textContent = "Couldn't load the Sense list. Check your internet and try again."; return; }
+  if (!$("#seCat").children.length) {
+    const n = {}; for (const b of SE) n[b.c] = (n[b.c] || 0) + 1;
+    $("#seCat").innerHTML = `<button data-v="" class="on">All <small>${SE.length.toLocaleString("en")}</small></button>` + Object.keys(n).filter(Boolean).sort((p, q) => n[q] - n[p]).map(c => `<button data-v="${esc(c)}"><span class="dvt">${esc(c)}</span> <small>${n[c]}</small></button>`).join("");
+  }
+  const list = SE.filter(b => (!seCat || b.c === seCat) && (storyMatch(b, seQ) || storyMatch({ t: b.x + " " + b.c }, seQ)));
+  $("#seSum").textContent = `${SE.length.toLocaleString("en")} free health articles`;
+  $("#seNote").textContent = `${list.length.toLocaleString("en")} ${list.length === 1 ? "article" : "articles"}`;
+  $("#seList").innerHTML = list.slice(0, seShow).map(b => `<div class="item book vk"><div class="body"><b>${esc(b.t)}</b>
+      ${b.x ? `<small class="se-x">${esc(b.x)}</small>` : ""}<span><em class="tag">${esc(b.c)}</em><bdi>${esc(b.a)}</bdi>${b.a ? " · " : ""}<bdi>${seDate(b.d)}</bdi>${b.m ? ` · <bdi>${b.m} min</bdi>` : ""}</span></div>
+      ${seLink(b)}</div>`).join("");
+  $("#seMore").classList.toggle("hidden", list.length <= seShow);
+}
+$("#seCat").onclick = e => { const b = e.target.closest("button"); if (!b) return; seCat = b.dataset.v; $("#seCat").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); seShow = 20; renderSE(); };
+$("#seMore").onclick = () => { seShow += 20; renderSE(); };
+let seT; $("#seQ").oninput = e => { clearTimeout(seT); seT = setTimeout(() => { seQ = e.target.value.trim(); seShow = 20; renderSE(); }, 200); };
 // One search over every Discover collection: type a title or writer and see matches from all of them together.
 // Each result keeps its collection's own Add button, so adding works just as it does inside the groups.
 const GS_SRC = [
@@ -1671,6 +1695,7 @@ const GS_SRC = [
   { k: "sr", name: "Saruna", kind: "Stories", list: () => SR, url: b => FY_FILE + b.b + "/content", btn: b => ADD_BTN("data-sr", b.b), meta: b => [b.a, b.g, b.y], alt: b => b.ta },
   { k: "lr", name: "Let's Read", kind: "Books", list: () => LR, url: b => b.pdf, btn: b => ADD_BTN("data-lr", b.id), meta: b => ["Level " + b.l, b.p + " pages"], alt: b => b.d },
   { k: "nv", name: "History", kind: "Books", list: () => NV, url: b => b.u.startsWith("http") ? b.u : NV_SITE + b.u, btn: b => ADD_BTN("data-nv", b.f), meta: b => [b.s !== "Books" && b.s, b.p + " pages"] },
+  { k: "se", name: "Sense", kind: "Articles", list: () => SE, link: seLink, meta: b => [b.c, b.a, seDate(b.d)], alt: b => b.x + " " + b.c },
   { k: "bk", name: "Books", kind: "Books", list: () => FREE_BOOKS.map((b, i) => ({ t: b.title, a: b.sub, i, cat: b.cat, pdf: b.pdf, lic: b.lic })), alt: b => b.lic, url: b => b.pdf, btn: b => `<button class="btn" data-book="${b.i}">Add</button>`, meta: b => [b.cat, b.a] },
 ];
 let gsQ = "", gsKind = "", gsShow = 30, gsLoaded = null, gsT;
@@ -1716,15 +1741,15 @@ async function gsRender(){
   if (!on) return;
   if (!GS_SRC.every(s => s.list())) {
     $("#gsNote").textContent = "Searching…"; $("#gsList").innerHTML = ""; $("#gsKind").innerHTML = "";
-    await (gsLoaded ||= Promise.allSettled([renderVK(), renderES(), renderIM(), renderFY(), renderSR(), renderLR(), renderNV()]));
+    await (gsLoaded ||= Promise.allSettled([renderVK(), renderES(), renderIM(), renderFY(), renderSR(), renderLR(), renderNV(), renderSE()]));
     if (!gsQ) return gsRender();
   }
   const qs = [...new Set([gsNorm(gsQ), gsNorm(toThaana(gsQ)), gsNorm(gsLatin(gsQ))])].filter(Boolean);
   const r = isReader(), have = new Set((await all("stories")).map(s => s.src).filter(Boolean));
   let hits = [];
   for (const src of GS_SRC) for (const b of src.list() || []) { const sc = gsScore(b, src, qs); if (sc < 9) hits.push({ b, src, sc }); }
-  const n = { Stories: 0, Books: 0 }; for (const h of hits) n[h.src.kind]++;
-  $("#gsKind").innerHTML = [["", "All", hits.length], ["Stories", "Stories", n.Stories], ["Books", "Books", n.Books]]
+  const n = { Stories: 0, Books: 0, Articles: 0 }; for (const h of hits) n[h.src.kind]++;
+  $("#gsKind").innerHTML = [["", "All", hits.length], ["Stories", "Stories", n.Stories], ["Books", "Books", n.Books], ["Articles", "Articles", n.Articles]]
     .map(([v, l, c]) => `<button data-v="${v}"${v === gsKind ? ' class="on"' : ""}>${l} <small>${c.toLocaleString("en")}</small></button>`).join("");
   if (gsKind) hits = hits.filter(h => h.src.kind === gsKind);
   hits.sort((p, q) => p.sc - q.sc || byName(p.b.t, q.b.t));
@@ -1732,7 +1757,7 @@ async function gsRender(){
     : `Nothing found for “${gsQ}”. Try fewer letters, or another spelling.`;
   $("#gsList").innerHTML = hits.slice(0, gsShow).map(({ b, src }) => `<div class="item book vk"><div class="body"><b>${gsMark(b.t, qs)}</b>
       <span><em class="gs-src">${esc(src.name)}</em>${src.meta(b).filter(Boolean).map(x => `<bdi>${gsMark(x, qs)}</bdi>`).join(" · ")}</span></div>
-      ${shelfBtn(have.has(src.url(b)), src.url(b), r, src.btn(b))}</div>`).join("");
+      ${src.link ? src.link(b) : shelfBtn(have.has(src.url(b)), src.url(b), r, src.btn(b))}</div>`).join("");
   $("#gsMore").classList.toggle("hidden", hits.length <= gsShow);
 }
 $("#gsQ").addEventListener("input", e => { clearTimeout(gsT); gsT = setTimeout(() => { gsQ = e.target.value.trim(); gsShow = 30; gsRender(); }, 180); });
@@ -3412,7 +3437,7 @@ fitTitle();
 // One version for the website and the Android app (android/AndroidManifest.xml versionName matches).
 // PDF.js decoders for JPEG 2000 and JBIG2 page images (used by many scanned books).
 const PDF_WASM = new URL("lib/wasm/", location.href).href;
-const APP_VER = "2.46";
+const APP_VER = "2.47";
 $("#appVer").textContent = `Dhivehi Vaahaka v${APP_VER} · ${inAndroidApp ? "Android app" : "web app"}`;
 
 /* ================= Married date (About) ================= */
